@@ -95,6 +95,11 @@ export class LetterRepository {
     return rows[0] ? (JSON.parse(rows[0].data) as Sender) : null;
   }
 
+  /** Deletes a sender (used for the placeholder of an offline scan once it is no longer needed). */
+  async deleteSender(id: string): Promise<void> {
+    await this.db.execute('DELETE FROM senders WHERE id = ?', [id]);
+  }
+
   /** Returns all senders. */
   async listSenders(): Promise<Sender[]> {
     const rows = await this.db.query<DataRow>('SELECT data FROM senders ORDER BY rowid');

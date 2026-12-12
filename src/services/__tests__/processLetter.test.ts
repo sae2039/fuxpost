@@ -123,6 +123,25 @@ describe('retryWaiting', () => {
     expect(letter?.title).toBe('Kfz-Steuer 2027');
     expect(deps.ai.received[0]).toContain('[IBAN_1]');
   });
+  it('removes a waiting scan that turns out not to be a letter, with its pages and placeholder sender', async () => {
+    const deps = await setup();
+    deps.network.online = false;
+    await processLetter(deps, input);
+    deps.network.online = true;
+    deps.ai.response = { ...validAnalysis(), isLetter: false };
+    expect(await retryWaiting(deps)).toBe(1);
+    expect(await deps.repo.listLetters()).toEqual([]);
+    expect(await deps.repo.listSenders()).toEqual([]);
+    expect(deps.files.deleted).toEqual(['file://p1.jpg', 'file://p2.jpg']);
+  });
+  it('removes the placeholder sender after a successful analysis', async () => {
+    const deps = await setup();
+    deps.network.online = false;
+    await processLetter(deps, input);
+    deps.network.online = true;
+    await retryWaiting(deps);
+    expect((await deps.repo.listSenders()).map((s) => s.name)).not.toContain('Unbekannter Absender');
+  });
   it('does nothing while offline', async () => {
     const deps = await setup();
     deps.network.online = false;

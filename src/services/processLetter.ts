@@ -169,7 +169,19 @@ export const processLetter = async (deps: ServiceDeps, input: CaptureInput): Pro
 };
 
 /**
- * Analyses all letters that were saved offline; returns how many succeeded.
+ * Deletes the placeholder sender of an offline scan when no letter uses it any more.
+ * @param deps Services. @param senderId Former sender of the letter.
+ */
+const dropUnusedPlaceholder = async (deps: ServiceDeps, senderId: string): Promise<void> => {
+  const sender = await deps.repo.getSender(senderId);
+  if (!sender || sender.shortName !== '?') return;
+  if ((await deps.repo.listLetters()).some((l) => l.senderId === senderId)) return;
+  await deps.repo.deleteSender(senderId);
+};
+
+/**
+ * Analyses all letters that were saved offline; returns how many were resolved.
+ * A scan that turns out not to be a letter is removed with its page images, like in processLetter.
  * @param deps Services.
  */
 export const retryWaiting = async (deps: ServiceDeps): Promise<number> => {
@@ -180,8 +192,14 @@ export const retryWaiting = async (deps: ServiceDeps): Promise<number> => {
   for (const l of waiting) {
     const analysis = await analyzeSafely(deps, textForAi(l.originalText, settings.privacyMode));
     if (!analysis) continue;
-    const sender = await findOrCreateSender(deps, analysis);
-    await deps.repo.saveLetter({ ...applyAnalysis(l, analysis, sender, deps.clock.now()), privacyModeActive: settings.privacyMode });
+    if (!analysis.isLetter) {
+      for (const p of await deps.repo.listPages(l.id)) await deps.files.delete(p.imagePath);
+      await deps.repo.deleteLetter(l.id);
+    } else {
+      const sender = await findOrCreateSender(deps, analysis);
+      await deps.repo.saveLetter({ ...applyAnalysis(l, analysis, sender, deps.clock.now()), privacyModeActive: settings.privacyMode });
+    }
+    await dropUnusedPlaceholder(deps, l.senderId);
     done += 1;
   }
   return done;
