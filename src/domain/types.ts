@@ -1,0 +1,114 @@
+/** @file types.ts — Core data types of Fuxpost (letters, senders, timeline, settings), shared by all layers. */
+
+/** Kind of letter as detected by the analysis (spec E9). */
+export type LetterType =
+  | 'invoice'
+  | 'reminder_notice'
+  | 'assessment'
+  | 'hearing'
+  | 'contract'
+  | 'appointment'
+  | 'info'
+  | 'advertising';
+
+/** What an amount in a letter means (spec H6). */
+export type AmountKind = 'to_pay' | 'refund' | 'installment_info' | 'threatened' | 'none';
+
+/** How an amount gets paid (spec H6). */
+export type PaymentMethod = 'transfer' | 'direct_debit' | 'already_paid' | 'none';
+
+/** Traffic-light priority of a letter (spec E5). */
+export type TrafficLight = 'red' | 'yellow' | 'green';
+
+/** Lifecycle status of a letter (spec H5, E3 offline case). */
+export type LetterStatus = 'open' | 'in_progress' | 'done' | 'waiting_for_connection';
+
+/** Reason chosen in the done sheet (spec H5). */
+export type DoneReason = 'paid' | 'answered' | 'nothing_to_do' | 'filed';
+
+/** One scanned or imported letter with everything the letter card shows. */
+export type Letter = {
+  id: string;
+  senderId: string;
+  title: string;
+  letterType: LetterType;
+  folder: string;
+  receivedOn: string;
+  dueDate: string | null;
+  dueRelativeDays: number | null;
+  dueSource: string | null;
+  amountValue: number | null;
+  amountCurrency: string;
+  amountKind: AmountKind;
+  paymentMethod: PaymentMethod;
+  amountSource: string | null;
+  iban: string | null;
+  paymentReference: string | null;
+  reference: string | null;
+  actionRequired: boolean;
+  trafficLightManual: TrafficLight | null;
+  status: LetterStatus;
+  doneReason: DoneReason | null;
+  verified: boolean;
+  confidenceDue: number;
+  confidenceAmount: number;
+  originalText: string;
+  todo: string;
+  explanation: string;
+  isSample: boolean;
+  aiAnalyzedAt: string | null;
+  privacyModeActive: boolean;
+};
+
+/** Sender of letters, learns its default folder (spec A1, A2). */
+export type Sender = {
+  id: string;
+  name: string;
+  shortName: string;
+  address: string;
+  reference: string | null;
+  defaultFolder: string | null;
+};
+
+/** Kind of an entry in the letter timeline (spec A3). */
+export type TimelineEventKind = 'received' | 'verified' | 'reminder' | 'reply' | 'done' | 'reopened';
+
+/** One entry in the timeline of a letter (spec A3). */
+export type TimelineEvent = {
+  id: string;
+  letterId: string;
+  date: string;
+  kind: TimelineEventKind;
+  text: string;
+};
+
+/** Personal sender data used in letters (spec P1). */
+export type Profile = {
+  name: string;
+  street: string;
+  city: string;
+  email: string;
+  phone: string;
+};
+
+/** Default reminder offsets (spec H4, P4). */
+export type ReminderDefaults = { d7: boolean; d2: boolean; d0: boolean };
+
+/** App-wide settings, stored as a single row (spec P1–P6). */
+export type Settings = {
+  onboardingDone: boolean;
+  theme: 'light' | 'dark';
+  lockEnabled: boolean;
+  pinHash: string | null;
+  pinSalt: string | null;
+  privacyMode: boolean;
+  hideAmountsOnLockScreen: boolean;
+  pushEnabled: boolean;
+  defaultReminders: ReminderDefaults;
+  profile: Profile;
+  signaturePath: string | null;
+  customFolders: string[];
+};
+
+/** Letter content for the editor, the DIN 5008 preview and sending. */
+export type DraftContent = { to: string; subject: string; body: string };

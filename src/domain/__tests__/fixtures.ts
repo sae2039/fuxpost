@@ -1,0 +1,69 @@
+/** @file fixtures.ts — Test helpers that build domain objects with sensible defaults. */
+import type { Letter, Sender, Profile } from '../types';
+
+/**
+ * Builds a letter for tests; any field can be overridden.
+ * @param overrides Fields that differ from the default open invoice.
+ */
+export const makeLetter = (overrides: Partial<Letter> = {}): Letter => ({
+  id: 'l1',
+  senderId: 's1',
+  title: 'Kfz-Steuer 2027',
+  letterType: 'assessment',
+  folder: 'Auto',
+  receivedOn: '2026-11-12',
+  dueDate: '2026-11-18',
+  dueRelativeDays: null,
+  dueSource: 'bis zum 18.11.2026 zu entrichten',
+  amountValue: 187,
+  amountCurrency: 'EUR',
+  amountKind: 'to_pay',
+  paymentMethod: 'transfer',
+  amountSource: 'auf 187,00 EUR festgesetzt',
+  iban: null,
+  paymentReference: 'Kfz-Steuer KFZ 4711-26',
+  reference: 'KFZ 4711-26',
+  actionRequired: true,
+  trafficLightManual: null,
+  status: 'open',
+  doneReason: null,
+  verified: false,
+  confidenceDue: 0.96,
+  confidenceAmount: 0.99,
+  originalText: 'Bescheid über die Festsetzung der Kraftfahrzeugsteuer.',
+  todo: '187,00 € Kfz-Steuer bis Mi., 18.11. überweisen.',
+  explanation: 'Das Hauptzollamt hat die Kfz-Steuer berechnet.',
+  isSample: false,
+  aiAnalyzedAt: null,
+  privacyModeActive: true,
+  ...overrides,
+});
+
+/**
+ * Builds a sender for tests.
+ * @param overrides Fields that differ from the default customs office.
+ */
+export const makeSender = (overrides: Partial<Sender> = {}): Sender => ({
+  id: 's1',
+  name: 'Hauptzollamt Düsseldorf',
+  shortName: 'HZA',
+  address: 'Hauptzollamt Düsseldorf\nKraftfahrzeugsteuer\nPostfach 10 12 51\n40003 Düsseldorf',
+  reference: 'KFZ 4711-26',
+  defaultFolder: null,
+  ...overrides,
+});
+
+/** A filled-in profile for draft and DIN 5008 tests. */
+export const sampleProfile: Profile = {
+  name: 'Ali E.',
+  street: 'Musterstraße 1',
+  city: '40822 Mettmann',
+  email: 'ali@example.de',
+  phone: '0151 23456789',
+};
+
+/**
+ * Creates a local date at midnight (month is 1-based).
+ * @param y Year. @param m Month 1–12. @param d Day of month.
+ */
+export const day = (y: number, m: number, d: number): Date => new Date(y, m - 1, d);
