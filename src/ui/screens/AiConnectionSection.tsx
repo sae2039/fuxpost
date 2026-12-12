@@ -17,6 +17,8 @@ import { TYPE } from '../theme/tokens';
 export const AiConnectionSection = () => {
   const c = useTheme();
   const conn = useApp((s) => s.settings.aiConnection);
+  const lastError = useApp((s) => s.settings.aiLastError);
+  const statusText = lastError ? 'Gestört' : conn?.provider === 'custom' && conn.baseUrl ? conn.baseUrl : 'Verbunden';
   const run = useApp((s) => s.run);
   const nav = useRootNavigation();
   const [confirm, setConfirm] = useState(false);
@@ -38,11 +40,17 @@ export const AiConnectionSection = () => {
               <View style={styles.text}>
                 <Text style={[styles.name, { color: c.text }]}>{`${AI_PROVIDERS[conn.provider].label} · ${conn.model}`}</Text>
                 <View style={styles.status}>
-                  <View style={[styles.dot, { backgroundColor: c.traffic.green.dot }]} />
-                  <Text style={[styles.meta, { color: c.muted }]}>{conn.baseUrl && conn.provider === 'custom' ? conn.baseUrl : 'Verbunden'}</Text>
+                  <View style={[styles.dot, { backgroundColor: lastError ? c.traffic.red.dot : c.traffic.green.dot }]} />
+                  <Text style={[styles.meta, { color: c.muted }]}>{statusText}</Text>
                 </View>
               </View>
             </View>
+            {lastError ? (
+              <View accessibilityLiveRegion="polite" style={[styles.problem, { backgroundColor: c.traffic.red.bg }]}>
+                <Text style={[styles.warn, { color: c.traffic.red.fg }]}>{lastError}</Text>
+                <Text style={[styles.meta, { color: c.traffic.red.fg }]}>Neue Briefe warten, bis die Verbindung wieder klappt. Prüfe sie unter „Ändern“.</Text>
+              </View>
+            ) : null}
             <BodyText muted>Der Schlüssel liegt nur im geschützten Speicher dieses Handys.</BodyText>
             {!confirm ? (
               <View style={styles.actions}>
@@ -77,4 +85,5 @@ const styles = StyleSheet.create({
   meta: { fontSize: TYPE.small },
   actions: { flexDirection: 'row', gap: 10 },
   warn: { fontSize: TYPE.small, fontWeight: '700' },
+  problem: { borderRadius: 12, padding: 12, gap: 4 },
 });

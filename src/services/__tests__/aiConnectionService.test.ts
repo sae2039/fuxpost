@@ -50,6 +50,12 @@ describe('saveAiConnection', () => {
     expect(deps.aiKey.value).toBe('k');
     expect(JSON.stringify(s)).not.toContain('"k"');
   });
+  it('speichern_loescht_alten_fehler', async () => {
+    const deps = await createServiceTestDeps();
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), aiLastError: 'Der API-Schlüssel stimmt nicht.' });
+    await saveAiConnection(deps, OPENAI, 'k');
+    expect((await deps.repo.getSettings()).aiLastError).toBeNull();
+  });
   it('aendern_laesst_datenschutz', async () => {
     const deps = await createServiceTestDeps();
     await saveAiConnection(deps, OPENAI, 'k');

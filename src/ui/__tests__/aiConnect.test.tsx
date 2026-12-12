@@ -87,6 +87,17 @@ describe('AI connection assistant', () => {
   });
 });
 
+describe('AI error in the profile', () => {
+  it('fehler_im_profil', async () => {
+    const deps = await seededDeps({ settings: { aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null }, aiLastError: AI_ERROR_MESSAGES.auth } });
+    await renderApp(deps);
+    await fireEvent.press(await screen.findByLabelText('Profil'));
+    const p = within(await screen.findByTestId('screen-profile'));
+    expect(p.getByText(AI_ERROR_MESSAGES.auth)).toBeTruthy();
+    expect(p.queryByText('Verbunden')).toBeNull();
+  });
+});
+
 describe('waiting letters after connecting', () => {
   it('vorschau_vor_dem_nachholen', async () => {
     const deps = await seededDeps({ letters: [makeLetter({ status: 'waiting_for_connection', originalText: 'Zahlung auf DE89 3704 0044 0532 0130 00.' })], senders: [makeSender()] });

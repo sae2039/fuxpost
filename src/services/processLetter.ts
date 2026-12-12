@@ -6,6 +6,7 @@ import { parseAnalysis, type AnalysisResult } from '../domain/analysisSchema';
 import { resolveFolder } from '../domain/folders';
 import { toIsoDate } from '../domain/dates';
 import { logEvent, type ServiceDeps } from './deps';
+import { AiError, type AiErrorKind } from '../platform/ai/aiErrors';
 
 /** Minimum OCR confidence before text may go to the AI in privacy mode. */
 const MIN_OCR_CONFIDENCE = 0.55;
@@ -65,10 +66,24 @@ const analyzeSafely = async (deps: ServiceDeps, text: string, settings: Settings
   if (!(await previewAccepted(deps, redacted, settings))) return null;
   try {
     const restored = restoreAnalysis(parseAnalysis(await deps.ai.analyze(redacted)), tokens);
+    await rememberAiError(deps, null);
     return { result: restored.analysis, unknownGroups: new Set(restored.unknown.map((u) => u.group)) };
-  } catch {
+  } catch (e) {
+    if (e instanceof AiError && !PASSING_ERRORS.includes(e.kind)) await rememberAiError(deps, e.message);
     return null;
   }
+};
+
+/** Failures that pass by themselves; they are not shown in the profile. */
+const PASSING_ERRORS: AiErrorKind[] = ['network', 'timeout', 'noConnection'];
+
+/**
+ * Stores (or clears) the message of the last lasting AI failure, so the profile can tell why letters wait.
+ * @param deps Services. @param message Message, or null after a success.
+ */
+const rememberAiError = async (deps: ServiceDeps, message: string | null): Promise<void> => {
+  const settings = await deps.repo.getSettings();
+  if (settings.aiLastError !== message) await deps.repo.saveSettings({ ...settings, aiLastError: message });
 };
 
 /**

@@ -2,7 +2,7 @@
 import { processLetter, retryWaiting } from '../processLetter';
 import { createServiceTestDeps } from '../testing/testDeps';
 import { makeSender, validAnalysis } from '../../domain/__tests__/fixtures';
-import { AiError } from '../../platform/ai/aiErrors';
+import { AiError, AI_ERROR_MESSAGES } from '../../platform/ai/aiErrors';
 
 const IBAN = 'DE89 3704 0044 0532 0130 00';
 const input = { imagePaths: ['file://p1.jpg', 'file://p2.jpg'], source: 'Kamera' };
@@ -177,6 +177,21 @@ describe('processLetter with own AI connection', () => {
     const r = await processLetter(deps, input);
     expect(r.kind).toBe('waiting');
     expect(deps.ai.received).toEqual([]);
+  });
+  it('ki_fehler_wird_gemerkt', async () => {
+    const deps = await setup();
+    deps.ai.error = new AiError('auth');
+    await processLetter(deps, input);
+    expect((await deps.repo.getSettings()).aiLastError).toBe(AI_ERROR_MESSAGES.auth);
+    deps.ai.error = null;
+    await processLetter(deps, input);
+    expect((await deps.repo.getSettings()).aiLastError).toBeNull();
+  });
+  it('netzfehler_wird_nicht_gemerkt', async () => {
+    const deps = await setup();
+    deps.ai.error = new AiError('network');
+    await processLetter(deps, input);
+    expect((await deps.repo.getSettings()).aiLastError).toBeNull();
   });
   it('nachholen_zeigt_vorschau_einmal', async () => {
     const deps = await connected();

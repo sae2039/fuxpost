@@ -44,7 +44,7 @@ export const saveAiConnection = async (deps: ServiceDeps, conn: AiConnection, ke
   else await deps.aiKey.clear();
   const settings = await deps.repo.getSettings();
   const clean: AiConnection = { provider: conn.provider, model: conn.model.trim(), baseUrl: conn.baseUrl?.trim() || null };
-  await deps.repo.saveSettings({ ...settings, aiConnection: clean, privacyMode: settings.aiConnection === null ? true : settings.privacyMode });
+  await deps.repo.saveSettings({ ...settings, aiConnection: clean, aiLastError: null, privacyMode: settings.aiConnection === null ? true : settings.privacyMode });
   return retryWaiting(deps);
 };
 

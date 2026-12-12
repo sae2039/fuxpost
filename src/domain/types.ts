@@ -117,6 +117,8 @@ export type Settings = {
   aiConnection: AiConnection | null;
   /** True once the user saw the preview of the text that goes to the AI. */
   aiPreviewSeen: boolean;
+  /** Message of the last lasting AI failure (key, model, credit …); null after the next success. */
+  aiLastError: string | null;
 };
 
 /** Letter content for the editor, the DIN 5008 preview and sending. */

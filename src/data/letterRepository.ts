@@ -31,6 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backup: { enabled: false, account: null, lastBackupAt: null, lastError: null },
   aiConnection: null,
   aiPreviewSeen: false,
+  aiLastError: null,
 };
 
 type DataRow = { data: string };
