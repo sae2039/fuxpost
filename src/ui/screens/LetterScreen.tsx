@@ -5,6 +5,9 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useApp } from '../../state/AppContext';
 import type { Letter, TimelineEvent } from '../../domain/types';
 import { deleteLetter } from '../../services/letterActions';
+import { buildThread } from '../../domain/thread';
+import { ChatThread } from '../components/ChatThread';
+import { useRootNavigation } from '../navigation/rootNavigation';
 import type { RootStackParamList } from '../navigation/types';
 import { Screen, Card, BodyText } from '../components/Screen';
 import { useFolderLabel, useT } from '../i18n';
@@ -71,6 +74,9 @@ export const LetterScreen = (props: Props) => {
   const today = useNow();
   const letter = useLetter(letterId);
   const events = useApp((s) => s.events[letterId] ?? NO_EVENTS);
+  const letters = useApp((s) => s.letters);
+  const sent = useApp((s) => s.sent);
+  const nav = useRootNavigation();
   useFollowUpAfterScan(props);
 
   if (!letter) return <Screen testID="screen-letter" title="" onBack={() => navigation.goBack()}>{null}</Screen>;
@@ -92,6 +98,11 @@ export const LetterScreen = (props: Props) => {
       <DebitBanner letter={letter} />
       <FactsCard letter={letter} today={today} />
       <ExplanationCard letter={letter} />
+      <ChatThread
+        entries={buildThread({ letter, letters, drafts: sent })}
+        currentId={letter.id}
+        onOpen={(e) => (e.kind === 'sent' ? nav.openSentLetter(e.id) : nav.openLetter(e.id))}
+      />
       <TimelineCard events={events} />
       <Text style={[styles.hint, { color: c.muted }]}>{t('letter.noLegalAdvice')}</Text>
     </Screen>

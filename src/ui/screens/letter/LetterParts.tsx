@@ -22,7 +22,7 @@ import { AmountSection } from './AmountSection';
 import { letterStyles as styles } from './letterStyles';
 import { explainInLanguage } from '../../../services/explainService';
 import { isLanguage, LANGUAGE_NATIVE_NAME } from '../../../i18n/languages';
-import { useLanguage, useT } from '../../i18n';
+import { useExplanationLanguage, useT } from '../../i18n';
 
 /**
  * Sender row (opens the sender sheet), title and traffic-light/status badges.
@@ -153,7 +153,7 @@ const useExplainAgain = (letterId: string, active: Parameters<typeof explainInLa
 export const ExplanationCard = ({ letter }: { letter: Letter }) => {
   const c = useTheme();
   const t = useT();
-  const active = useLanguage();
+  const active = useExplanationLanguage();
   const openSheet = useApp((s) => s.openSheet);
   const { sameLanguage, hasNative, letterLangName } = explainLanguages(letter, active);
   const [mode, setMode] = useState<ExplainMode>(hasNative ? 'native' : 'letter');

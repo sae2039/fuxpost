@@ -61,7 +61,7 @@ describe('send', () => {
   it('uses_the_chosen_layout_and_stores_it', async () => {
     const deps = await setup();
     const rec = await send(deps, draft, 'print', 'modern');
-    expect(deps.output.calls[0].arg).toContain('#F26B1D');
+    expect(deps.output.calls[0].arg).toContain('#1F4E79');
     expect(rec.layout).toBe('modern');
     expect((await deps.repo.listSentDrafts())[0].layout).toBe('modern');
   });

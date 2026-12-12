@@ -1,4 +1,4 @@
-/** @file openAiCompatible.ts — Adapter for OpenAI, Mistral and any OpenAI-compatible server (chat completions with strict JSON schema). */
+/** @file openAiCompatible.ts — Adapter for OpenAI, Mistral and any OpenAI-compatible server (chat completions with strict JSON schema; no temperature, newer models reject 0). */
 import type { AiClient } from '../ports';
 import type { AiConnection } from '../../domain/aiConnection';
 import { AI_PROVIDERS } from '../../domain/aiConnection';
@@ -16,10 +16,9 @@ export const createOpenAiCompatibleClient = (conn: AiConnection, key: string, fe
     const base = (conn.baseUrl ?? AI_PROVIDERS[conn.provider].baseUrl ?? '').trim().replace(/\/+$/, '');
     const data = (await postJson(fetchFn, `${base}/chat/completions`, key ? { Authorization: `Bearer ${key}` } : {}, {
       model: conn.model,
-      temperature: 0,
       messages: [{ role: 'system', content: task.system }, { role: 'user', content: task.user }],
       response_format: { type: 'json_schema', json_schema: { name: task.name, strict: true, schema: task.schema } },
-    })) as ChatResponse;
+    }, key)) as ChatResponse;
     return parseModelJson(data.choices?.[0]?.message?.content);
   },
 });

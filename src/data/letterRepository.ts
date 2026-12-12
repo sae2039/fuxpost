@@ -48,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   aiPreviewSeen: false,
   aiLastError: null,
   language: null,
+  explanationLanguage: null,
   letterLayout: 'din5008',
 };
 

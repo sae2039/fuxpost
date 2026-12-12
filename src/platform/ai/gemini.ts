@@ -18,7 +18,7 @@ export const createGeminiClient = (conn: AiConnection, key: string, fetchFn: typ
       systemInstruction: { parts: [{ text: task.system }] },
       contents: [{ role: 'user', parts: [{ text: task.user }] }],
       generationConfig: { temperature: 0, responseMimeType: 'application/json', responseJsonSchema: task.schema },
-    })) as GeminiResponse;
+    }, key)) as GeminiResponse;
     return parseModelJson(data.candidates?.[0]?.content?.parts?.[0]?.text);
   },
 });

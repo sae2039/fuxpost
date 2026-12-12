@@ -1,16 +1,18 @@
 /** @file AiConnectScreen.tsx — Assistant that connects the user's own AI: choose a provider, get a key, pick a model, test, save. */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Text, View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useApp, useDeps } from '../../state/AppContext';
 import { AI_PROVIDERS, validateConnection, type AiConnection, type AiProvider } from '../../domain/aiConnection';
-import { saveAiConnection, testAiConnection } from '../../services/aiConnectionService';
+import { ConnectionTestError, saveAiConnection, testAiConnection } from '../../services/aiConnectionService';
+import { listModels } from '../../platform/ai/listModels';
 import type { RootStackParamList } from '../navigation/types';
 import { Screen, Card, BodyText } from '../components/Screen';
 import { Button, IconButton } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { TextField } from '../components/TextField';
 import { Fuxi } from '../icons/Fuxi';
+import { FuxiFamily } from '../icons/FuxiFamily';
 import { Icon, type IconName } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { useErrorText, useT } from '../i18n';
@@ -19,24 +21,34 @@ import { TYPE } from '../theme/tokens';
 /** Providers in the order the assistant lists them. */
 const PROVIDER_ORDER: AiProvider[] = ['mistral', 'openai', 'gemini', 'anthropic', 'custom'];
 
-/**
- * Icon of a provider card.
- * @param provider Provider.
- */
-const providerIcon = (provider: AiProvider): IconName => (provider === 'custom' ? 'server' : 'sparkle');
+/** Brand colour and initial of each hosted provider; an own server gets the server icon. */
+const BRAND: Record<Exclude<AiProvider, 'custom'>, { color: string; initial: string }> = {
+  mistral: { color: '#FA520F', initial: 'M' },
+  openai: { color: '#10A37F', initial: 'O' },
+  gemini: { color: '#4285F4', initial: 'G' },
+  anthropic: { color: '#D97757', initial: 'A' },
+};
 
 /** Result of "Verbindung testen". */
-type Probe = { state: 'idle' } | { state: 'busy' } | { state: 'ok' } | { state: 'failed'; message: string };
+type Probe = { state: 'idle' } | { state: 'busy' } | { state: 'ok' } | { state: 'failed'; message: string; detail: string | null };
 
 /**
- * Round tinted badge with the provider icon.
+ * Round badge in the colour of the provider with its initial (own server: server icon).
  * @param props provider and size.
  */
 export const ProviderBadge = ({ provider, size = 44 }: { provider: AiProvider; size?: number }) => {
   const c = useTheme();
+  if (provider === 'custom') {
+    return (
+      <View style={[styles.badge, { width: size, height: size, borderRadius: size / 3, backgroundColor: c.tint }]}>
+        <Icon name={'server' satisfies IconName} color={c.tintText} size={size / 2} />
+      </View>
+    );
+  }
+  const { color, initial } = BRAND[provider];
   return (
-    <View style={[styles.badge, { width: size, height: size, borderRadius: size / 3, backgroundColor: c.tint }]}>
-      <Icon name={providerIcon(provider)} color={c.tintText} size={size / 2} />
+    <View style={[styles.badge, { width: size, height: size, borderRadius: size / 3, backgroundColor: color }]}>
+      <Text accessible={false} style={{ color: '#FFFFFF', fontSize: size / 2, fontWeight: '800' }}>{initial}</Text>
     </View>
   );
 };
@@ -50,7 +62,7 @@ const ProviderList = ({ onPick }: { onPick: (p: AiProvider) => void }) => {
   return (
     <>
       <View style={styles.intro}>
-        <Fuxi mood="hero" size={96} />
+        <FuxiFamily size={150} />
         <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Welche KI soll Fuxi nutzen?</Text>
         <BodyText muted>Du verbindest dein eigenes Konto. Namen, Anschrift, IBAN und Kennnummern ersetzt Fuxpost vorher auf dem Handy durch Platzhalter.</BodyText>
       </View>
@@ -124,19 +136,28 @@ const KeyCard = ({ provider, value, onChange, stored }: { provider: AiProvider; 
   );
 };
 
+/** Most model chips shown at once; the free field stays for any other name. */
+const MAX_MODEL_CHIPS = 12;
+
+/** Model list of the provider's server. */
+type ModelList = { models: string[]; state: 'idle' | 'loading' | 'ok' | 'failed' };
+
 /**
- * Model chips with the free model field.
- * @param props Provider, model and change handler.
+ * Model chips (from the server when loaded, else the suggestions) with the free model field.
+ * @param props Provider, model, change handler and the model list state.
  */
-const ModelCard = ({ provider, value, onChange }: { provider: AiProvider; value: string; onChange: (v: string) => void }) => {
+const ModelCard = ({ provider, value, onChange, list }: { provider: AiProvider; value: string; onChange: (v: string) => void; list: ModelList }) => {
   const c = useTheme();
-  const { models } = AI_PROVIDERS[provider];
+  const models = list.state === 'ok' && list.models.length > 0 ? list.models : AI_PROVIDERS[provider].models;
+  const shown = [...new Set([...models.slice(0, MAX_MODEL_CHIPS), ...(models.includes(value) ? [value] : [])])];
   return (
     <Card>
       <Text style={[styles.step, { color: c.text }]}>Modell</Text>
-      {models.length > 0 ? (
+      {list.state === 'loading' ? <Text style={[styles.help, { color: c.muted }]}>Modelle werden geladen …</Text> : null}
+      {list.state === 'failed' ? <Text style={[styles.help, { color: c.muted }]}>Die Modellliste konnte nicht geladen werden. Trage den Modellnamen selbst ein.</Text> : null}
+      {shown.length > 0 ? (
         <View style={styles.chips}>
-          {models.map((m) => <Chip key={m} label={m} selected={value === m} onPress={() => onChange(m)} />)}
+          {shown.map((m) => <Chip key={m} label={m} selected={value === m} onPress={() => onChange(m)} />)}
         </View>
       ) : null}
       <TextField label="Modellname" value={value} onChangeText={onChange} autoCapitalize="none" autoCorrect={false} placeholder={provider === 'custom' ? 'z. B. llama3.1' : undefined} />
@@ -144,8 +165,43 @@ const ModelCard = ({ provider, value, onChange }: { provider: AiProvider; value:
   );
 };
 
+/** How long typing must pause before the model list is asked for. */
+const LIST_DELAY_MS = 400;
+
 /**
- * Result card of "Verbindung testen" with Fuxi.
+ * Loads the model list of the provider once the key (or the server address) is there; the first model is chosen unless the user chose one.
+ * @param conn Connection as typed. @param typedKey Key as typed. @param stored True when a key is already stored. @param onFirst Called with the first model.
+ */
+const useModelList = (conn: AiConnection, typedKey: string, stored: boolean, onFirst: (model: string) => void): ModelList => {
+  const deps = useDeps();
+  const [list, setList] = useState<ModelList>({ models: [], state: 'idle' });
+  const { provider, baseUrl } = conn;
+  useEffect(() => {
+    const info = AI_PROVIDERS[provider];
+    const ready = provider === 'custom' ? /^https?:\/\/\S+$/i.test(baseUrl?.trim() ?? '') : Boolean(typedKey.trim()) || stored;
+    if (!ready) { setList({ models: [], state: 'idle' }); return undefined; }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      setList((l) => ({ ...l, state: 'loading' }));
+      void (async () => {
+        try {
+          const key = typedKey.trim() || (stored ? (await deps.aiKey.get()) ?? '' : '');
+          const models = await listModels({ provider, model: '', baseUrl: provider === 'custom' ? baseUrl : info.baseUrl }, key, deps.fetch);
+          if (cancelled) return;
+          setList({ models, state: 'ok' });
+          if (models.length > 0) onFirst(models[0]);
+        } catch {
+          if (!cancelled) setList({ models: [], state: 'failed' });
+        }
+      })();
+    }, LIST_DELAY_MS);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [provider, baseUrl, typedKey, stored]);
+  return list;
+};
+
+/**
+ * Result card of "Verbindung testen": a failure shows the sad Fuxi and a warning icon, only a success shows the tick.
  * @param props Finished probe.
  */
 const ProbeResult = ({ probe }: { probe: Probe }) => {
@@ -154,11 +210,15 @@ const ProbeResult = ({ probe }: { probe: Probe }) => {
   const ok = probe.state === 'ok';
   const tone = ok ? c.traffic.green : c.traffic.red;
   return (
-    <View accessibilityLiveRegion="polite" style={[styles.result, { backgroundColor: tone.bg }]}>
-      <Fuxi mood={ok ? 'hero' : 'guard'} size={56} />
+    <View accessibilityLiveRegion="polite" testID={ok ? 'probe-ok' : 'probe-failed'} style={[styles.result, { backgroundColor: tone.bg }]}>
+      <Fuxi mood={ok ? 'hero' : 'sad'} size={56} />
       <View style={styles.providerText}>
-        <Text style={[styles.resultTitle, { color: tone.fg }]}>{ok ? 'Verbindung klappt' : 'Das hat nicht geklappt'}</Text>
+        <View style={styles.resultHead}>
+          <Icon name={ok ? 'check' : 'alert'} color={tone.fg} size={20} />
+          <Text style={[styles.resultTitle, { color: tone.fg }]}>{ok ? 'Verbindung klappt' : 'Das hat nicht geklappt'}</Text>
+        </View>
         <Text style={[styles.help, { color: tone.fg }]}>{probe.state === 'failed' ? probe.message : 'Fuxi hat den Probebrief verstanden.'}</Text>
+        {probe.state === 'failed' && probe.detail ? <Text style={[styles.help, { color: tone.fg }]}>{`Antwort des Anbieters: ${probe.detail}`}</Text> : null}
       </View>
     </View>
   );
@@ -176,9 +236,10 @@ const savedToast = (count: number): string => {
 /**
  * Test and save of the form; keeps the error and the probe state.
  * @param conn Connection as typed. @param typedKey Key as typed. @param stored True when only the stored connection is changed.
- * @param canPreview Whether the preview sheet can open. @param onSaved Called after saving.
+ * @param canPreview Whether the preview sheet can open. @param models Models the provider listed (fallbacks of the test).
+ * @param onSaved Called after saving. @param onModel Called with the model that passed the test.
  */
-const useConnectionActions = (conn: AiConnection, typedKey: string, stored: boolean, canPreview: boolean, onSaved: () => void) => {
+const useConnectionActions = (conn: AiConnection, typedKey: string, stored: boolean, canPreview: boolean, models: string[], onSaved: () => void, onModel: (model: string) => void) => {
   const deps = useDeps();
   const t = useT();
   const errorText = useErrorText();
@@ -202,8 +263,9 @@ const useConnectionActions = (conn: AiConnection, typedKey: string, stored: bool
     const k = await checkedKey();
     if (k === null) return;
     setProbe({ state: 'busy' });
-    const r = await testAiConnection(conn, k, deps.fetch);
-    setProbe(r.ok ? { state: 'ok' } : { state: 'failed', message: t(r.key) });
+    const r = await testAiConnection(conn, k, deps.fetch, models);
+    if (r.ok) onModel(r.model);
+    setProbe(r.ok ? { state: 'ok' } : { state: 'failed', message: t(r.key), detail: r.detail });
   };
 
   /** Tests with the sample letter, then stores the connection; the key goes to the Keychain / Keystore. */
@@ -215,9 +277,9 @@ const useConnectionActions = (conn: AiConnection, typedKey: string, stored: bool
     // Waiting letters go out only after the preview; where no sheet can open (onboarding) they keep waiting.
     const n = await run(async (d) => {
       try {
-        return await saveAiConnection(canPreview ? { ...d, confirmSend } : d, conn, k);
+        return await saveAiConnection(canPreview ? { ...d, confirmSend } : d, conn, k, models);
       } catch (e) {
-        setProbe({ state: 'failed', message: errorText(e) });
+        setProbe({ state: 'failed', message: errorText(e), detail: e instanceof ConnectionTestError ? e.detail : null });
         throw e;
       }
     }, savedToast);
@@ -239,15 +301,18 @@ const ConnectionForm = ({ provider, current, canPreview, onSaved }: { provider: 
   const [model, setModel] = useState(same?.model ?? info.defaultModel);
   const [baseUrl, setBaseUrl] = useState(same?.baseUrl ?? '');
   const [key, setKey] = useState('');
+  const chosen = useRef(same !== null);
   const conn: AiConnection = { provider, model, baseUrl: provider === 'custom' ? baseUrl : info.baseUrl };
-  const actions = useConnectionActions(conn, key, same !== null, canPreview, onSaved);
+  const list = useModelList(conn, key, same !== null, (first) => { if (!chosen.current) setModel(first); });
+  const pickModel = (m: string) => { chosen.current = true; setModel(m); };
+  const actions = useConnectionActions(conn, key, same !== null, canPreview, list.models, onSaved, setModel);
 
   return (
     <>
       <FormHead provider={provider} />
       {provider === 'custom' ? <ServerCard value={baseUrl} onChange={setBaseUrl} /> : null}
       <KeyCard provider={provider} value={key} onChange={setKey} stored={same !== null} />
-      <ModelCard provider={provider} value={model} onChange={setModel} />
+      <ModelCard provider={provider} value={model} onChange={pickModel} list={list} />
       {actions.error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{actions.error}</Text> : null}
       <ProbeResult probe={actions.probe} />
       <Text style={[styles.help, { color: c.muted }]}>Vor dem Speichern schickt Fuxpost einen erfundenen Probebrief an die KI und prüft, ob sie ihn richtig liest.</Text>
@@ -334,6 +399,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   error: { fontSize: TYPE.small, fontWeight: '700' },
   result: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 18, padding: 14 },
+  resultHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   resultTitle: { fontSize: TYPE.body, fontWeight: '800' },
   actions: { flexDirection: 'row', gap: 10 },
 });

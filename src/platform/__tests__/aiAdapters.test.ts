@@ -56,6 +56,11 @@ describe('OpenAI-compatible adapter', () => {
     expect(calls[0].body.response_format).toEqual({ type: 'json_schema', json_schema: { name: 'letter_analysis', strict: true, schema: ANALYSIS_JSON_SCHEMA } });
     expect(calls[0].body.messages).toEqual([{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: '[NAME_1] Text' }]);
   });
+  it('openai_ohne_temperature', async () => {
+    const calls: Call[] = [];
+    await createAiClient(CONNECTIONS.openai.conn, 'k', fakeFetch(200, openAiBody('{}'), calls)).generateJson(t('x'));
+    expect(calls[0].body).not.toHaveProperty('temperature');
+  });
   it('mistral_basis_url', async () => {
     const calls: Call[] = [];
     await createAiClient({ provider: 'mistral', model: 'mistral-small-latest', baseUrl: null }, 'k', fakeFetch(200, openAiBody('{}'), calls)).generateJson(t('x'));
@@ -134,6 +139,34 @@ describe.each(Object.entries(CONNECTIONS))('errors of %s', (_name, { conn, ok })
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe('Fehlerdetails', () => {
+  const generate = (status: number, body: string) => createAiClient(CONNECTIONS.openai.conn, 'sk-secret', fakeFetch(status, body)).generateJson(t('x'));
+  it('429_insufficient_quota', async () => {
+    await expectKind(generate(429, '{"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}'), 'quota');
+  });
+  it('429_sonst_rate', async () => {
+    await expectKind(generate(429, '{"error":{"code":"rate_limit_exceeded","message":"slow down"}}'), 'rate');
+  });
+  it('400_mit_meldung_hat_detail', async () => {
+    const e = await generate(400, '{"error":{"message":"bad param"}}').then(() => null, (err: unknown) => err);
+    expect((e as AiError).kind).toBe('invalid');
+    expect((e as AiError).detail).toBe('bad param');
+  });
+  it('schluessel_wird_aus_detail_entfernt', async () => {
+    const e = await generate(401, '{"error":{"message":"Incorrect API key provided: sk-secret."}}').then(() => null, (err: unknown) => err);
+    expect((e as AiError).detail).not.toContain('sk-secret');
+    expect((e as AiError).detail).toContain('***');
+  });
+  it('detail_wird_gekuerzt', async () => {
+    const e = await generate(400, JSON.stringify({ error: { message: 'x'.repeat(500) } })).then(() => null, (err: unknown) => err);
+    expect((e as AiError).detail?.length).toBeLessThanOrEqual(160);
+  });
+  it('ohne_koerper_kein_detail', async () => {
+    const e = await generate(500, 'kaputt').then(() => null, (err: unknown) => err);
+    expect((e as AiError).detail).toBeNull();
   });
 });
 

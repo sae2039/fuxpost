@@ -27,6 +27,24 @@ describe('writeLetterWithAi', () => {
     expect(deps.ai.received[0]).toContain('[NAME_1]');
     expect(draft.body).toContain('Anna Beispiel');
   });
+  it('antwort_schickt_geschwaerzten_briefkontext', async () => {
+    const deps = await setup(true);
+    deps.ai.response = { to: 'Stadt', subject: 'Antwort', body: 'Mit freundlichen Grüßen\n[NAME_1]' };
+    const draft = await writeLetterWithAi(deps, 'Ich brauche mehr Zeit', { title: 'Mahnung für Anna Beispiel', text: 'Frau Anna Beispiel, Aktenzeichen 4711/Ab, zahlen Sie bis 15.01.2027' });
+    expect(deps.ai.received[0]).toContain('Mahnung für [NAME_1]');
+    expect(deps.ai.received[0]).toContain('Ich brauche mehr Zeit');
+    expect(deps.ai.received[0]).toContain('15.01.2027');
+    expect(deps.ai.received[0]).not.toContain('Anna');
+    expect(deps.ai.received[0]).not.toContain('4711/Ab');
+    expect(draft.body).toContain('Anna Beispiel');
+  });
+  it('eigener_text_in_fremder_sprache', async () => {
+    const deps = await setup(false);
+    deps.ai.response = { to: 'Amt', subject: 'Frist', body: 'Sehr geehrte Damen und Herren' };
+    await writeLetterWithAi(deps, 'من به زمان بیشتری نیاز دارم', { title: 'Mahnung', text: 'Zahlen Sie bis morgen' });
+    expect(deps.ai.received[0]).toContain('من به زمان بیشتری نیاز دارم');
+    expect(deps.ai.received[0]).toContain('Zahlen Sie bis morgen');
+  });
   it('ohne_verbindung_fehler', async () => {
     const deps = await setup(false);
     await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), aiConnection: null });

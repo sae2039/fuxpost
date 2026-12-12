@@ -60,3 +60,9 @@ export const detectDeviceLanguage = (locale: string): Language => {
  * @param setting Chosen language or null. @param deviceLocale Device locale.
  */
 export const resolveLanguage = (setting: Language | null, deviceLocale: string): Language => setting ?? detectDeviceLanguage(deviceLocale);
+
+/**
+ * The language of the second explanation of a letter: the explicit choice, else the app language.
+ * @param explanation Chosen explanation language or null. @param app Chosen app language or null. @param deviceLocale Device locale.
+ */
+export const resolveExplanationLanguage = (explanation: Language | null, app: Language | null, deviceLocale: string): Language => explanation ?? resolveLanguage(app, deviceLocale);

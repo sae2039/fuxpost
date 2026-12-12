@@ -6,16 +6,23 @@ import { restoreText } from '../domain/restore';
 import { AiError } from '../platform/ai/aiErrors';
 import type { ServiceDeps } from './deps';
 
+/** Separator that cannot occur in typed or scanned text; lets description and letter text share one redaction. */
+const PART_SEPARATOR = '\u0001';
+
 /**
- * Asks the AI for a letter; in privacy mode the description is redacted and the answer filled back in.
- * @param deps Services. @param description What the user wants to write.
+ * Asks the AI for a letter; in privacy mode description and letter text are redacted together and the answer filled back in.
+ * @param deps Services. @param description What the user wants to write (any language).
+ * @param reply The received letter this answers (title and text), if any.
  */
-export const writeLetterWithAi = async (deps: ServiceDeps, description: string): Promise<DraftContent> => {
+export const writeLetterWithAi = async (deps: ServiceDeps, description: string, reply?: { title: string; text: string }): Promise<DraftContent> => {
   const settings = await deps.repo.getSettings();
   if (!settings.aiConnection) throw new AiError('noConnection');
-  const { redacted, tokens } = settings.privacyMode ? redact(description, settings.profile) : { redacted: description, tokens: {} };
+  const joined = [description, reply?.title ?? '', reply?.text ?? ''].join(PART_SEPARATOR);
+  const { redacted, tokens } = settings.privacyMode ? redact(joined, settings.profile) : { redacted: joined, tokens: {} };
+  const [shownDescription, shownTitle, shownText] = redacted.split(PART_SEPARATOR);
   const profile = settings.privacyMode ? { ...settings.profile, name: tokenFor(tokens, settings.profile.name), street: '', city: '' } : settings.profile;
-  const letter = parseWrittenLetter(await deps.ai.generateJson(writeLetterTask(redacted, profile)));
+  const context = reply ? { letterTitle: shownTitle, letterText: shownText } : undefined;
+  const letter = parseWrittenLetter(await deps.ai.generateJson(writeLetterTask(shownDescription, profile, context)));
   return { to: restoreText(letter.to, tokens), subject: restoreText(letter.subject, tokens), body: restoreText(letter.body, tokens) };
 };
 

@@ -130,6 +130,8 @@ export type Settings = {
   aiLastError: string | null;
   /** App and native language; null = device language. */
   language: Language | null;
+  /** Language of the second explanation of letters; null = the app language. */
+  explanationLanguage: Language | null;
   /** Default look of new letters. */
   letterLayout: LetterLayout;
 };

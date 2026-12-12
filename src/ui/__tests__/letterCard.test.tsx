@@ -79,6 +79,46 @@ describe('S4 letter card', () => {
     expect(await card().findByText('The customs office calculated the car tax.')).toBeTruthy();
     expect((await deps.repo.getLetter('l1'))?.nativeLanguage).toBe('en');
   });
+  it('explains in the explanation language while the app stays German', async () => {
+    const deps = await seededDeps({
+      letters: [makeLetter({ explanationNative: 'اداره گمرک مالیات خودرو را حساب کرده است.', todoNative: 'پرداخت کن', nativeLanguage: 'fa' })],
+      senders: [sender],
+      settings: { language: 'de', explanationLanguage: 'fa' },
+    });
+    await renderApp(deps);
+    await fireEvent.press(await screen.findByText('Kfz-Steuer 2027'));
+    await screen.findByTestId('explain-native');
+    expect(card().getByTestId('explanation-text').props.children).toBe('اداره گمرک مالیات خودرو را حساب کرده است.');
+    expect(card().getByTestId('explain-native').props.accessibilityLabel).toContain('فارسی');
+  });
+  it('explains again in the explanation language', async () => {
+    const deps = await seededDeps({
+      letters: [makeLetter()],
+      senders: [sender],
+      settings: { language: 'de', explanationLanguage: 'fa', aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null } },
+    });
+    deps.ai.responses.letter_explanation = { explanationNative: 'توضیح تازه', todoNative: 'کار' };
+    await renderApp(deps);
+    await fireEvent.press(await screen.findByText('Kfz-Steuer 2027'));
+    await fireEvent.press(await screen.findByTestId('explain-again'));
+    expect(await card().findByText('توضیح تازه')).toBeTruthy();
+    expect((await deps.repo.getLetter('l1'))?.nativeLanguage).toBe('fa');
+  });
+  it('shows the thread of a letter and its reply as chat bubbles', async () => {
+    const deps = await seededDeps({ letters: [makeLetter()], senders: [sender] });
+    await deps.repo.saveSentDraft({ id: 'd1', letterId: 'l1', way: 'pdf', to: 'Hauptzollamt Düsseldorf', subject: 'Antrag auf Ratenzahlung', body: 'Text', sentAt: '2026-11-16T10:00:00.000Z', layout: 'din5008' });
+    await renderApp(deps);
+    await fireEvent.press(await screen.findByText('Kfz-Steuer 2027'));
+    expect(await screen.findByTestId('bubble-received-l1')).toBeTruthy();
+    const sent = await screen.findByTestId('bubble-sent-d1');
+    expect(within(sent).getByText('Antrag auf Ratenzahlung')).toBeTruthy();
+    await fireEvent.press(sent);
+    expect(await screen.findByTestId('screen-sent-letter')).toBeTruthy();
+  });
+  it('shows no thread card for a letter without replies', async () => {
+    await openLetter(makeLetter());
+    expect(screen.queryByTestId('thread-card')).toBeNull();
+  });
   it('has one simple explanation when letter and native language are the same', async () => {
     await openLetter(makeLetter());
     expect(card().queryByTestId('explain-native')).toBeNull();
