@@ -34,7 +34,7 @@ export const PROBE_MISREAD = de['ai.probeMisread'];
 /** Outcome of the connection test; key names the message for the user's language, message is its German text. */
 type TestResult = { ok: true; model: string } | { ok: false; message: string; key: MessageKey; detail: string | null };
 
-/** How many further models are tried when the chosen one is unknown to the provider. */
+/** How many further models are tried when the chosen one is unknown to the provider or cannot do the task. */
 const MAX_FALLBACK_MODELS = 3;
 
 /**
@@ -65,7 +65,7 @@ const probeModel = async (conn: AiConnection, key: string, fetchFn: typeof fetch
 };
 
 /**
- * Tests the connection; when the provider does not know the chosen model, the next models of the list are tried (at most 3).
+ * Tests the connection; when the provider does not know the chosen model or rejects the request for it (e.g. no structured output), the next models of the list are tried (at most 3).
  * @param conn Connection to test. @param key API key as typed. @param fetchFn fetch implementation.
  * @param candidates Models the provider listed; the chosen model is tried first, the rest in this order.
  */
@@ -73,7 +73,7 @@ export const testAiConnection = async (conn: AiConnection, key: string, fetchFn:
   const others = candidates.filter((m) => m !== conn.model).slice(0, MAX_FALLBACK_MODELS);
   let result = await probeModel(conn, key, fetchFn);
   for (const model of others) {
-    if (result.ok || result.key !== 'ai.model') break;
+    if (result.ok || (result.key !== 'ai.model' && result.key !== 'ai.invalid')) break;
     result = await probeModel({ ...conn, model }, key, fetchFn);
   }
   return result;

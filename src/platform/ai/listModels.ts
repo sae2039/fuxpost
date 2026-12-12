@@ -6,7 +6,9 @@ import { getJson } from './aiErrors';
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/models';
 /** Model ids that are not chat models. */
-const NOT_CHAT = /embed|tts|whisper|image|dall|moderation|realtime|audio|transcribe|rerank/i;
+const NOT_CHAT = /embed|tts|whisper|image|dall|moderation|realtime|audio|transcribe|rerank|instruct|davinci|babbage|codex|search|computer-use|deep-research|-pro\b|ocr|guard/i;
+/** Newer chat model families first (OpenAI lists models in no useful order; old ones cannot return a JSON schema). */
+const PREFERRED = [/^gpt-5/i, /^gpt-4\.1/i, /^gpt-4o/i, /^o\d/i];
 /** Models per request page (Gemini lists 50 by default). */
 const PAGE_SIZE = 200;
 
@@ -15,6 +17,18 @@ const PAGE_SIZE = 200;
  * @param ids Candidate ids.
  */
 const chatModels = (ids: unknown[]): string[] => [...new Set(ids.filter((id): id is string => typeof id === 'string' && id.length > 0 && !NOT_CHAT.test(id)))];
+
+/**
+ * Puts newer model families first; the order inside a family stays as the server sent it.
+ * @param ids Chat model ids.
+ */
+const preferNewer = (ids: string[]): string[] => {
+  const rank = (id: string): number => {
+    const i = PREFERRED.findIndex((p) => p.test(id));
+    return i === -1 ? PREFERRED.length : i;
+  };
+  return ids.map((id, order) => ({ id, order })).sort((a, b) => rank(a.id) - rank(b.id) || a.order - b.order).map((e) => e.id);
+};
 
 /**
  * Array behind a key of an answer, or [] when the shape is unexpected.
@@ -44,5 +58,5 @@ export const listModels = async (conn: AiConnection, key: string, fetchFn: typeo
   }
   const base = (conn.baseUrl ?? AI_PROVIDERS[conn.provider].baseUrl ?? '').trim().replace(/\/+$/, '');
   const data = await getJson(fetchFn, `${base}/models`, key ? { Authorization: `Bearer ${key}` } : {}, key);
-  return chatModels(listOf(data, 'data').map((m) => (m as { id?: unknown }).id));
+  return preferNewer(chatModels(listOf(data, 'data').map((m) => (m as { id?: unknown }).id)));
 };

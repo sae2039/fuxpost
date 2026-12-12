@@ -107,7 +107,7 @@ describe('Anthropic adapter', () => {
     expect(calls[0].headers['x-api-key']).toBe('k');
     expect(calls[0].headers['anthropic-version']).toBe('2023-06-01');
     expect(calls[0].body).toMatchObject({ model: 'claude-opus-5-5', system: SYSTEM_PROMPT, messages: [{ role: 'user', content: 'Text' }] });
-    expect(calls[0].body.output_config).toEqual({ effort: 'low', format: { type: 'json_schema', schema: ANALYSIS_JSON_SCHEMA } });
+    expect(calls[0].body.output_config).toEqual({ format: { type: 'json_schema', schema: ANALYSIS_JSON_SCHEMA } });
     expect(calls[0].body).not.toHaveProperty('temperature');
   });
   it('anthropic_refusal', async () => {
