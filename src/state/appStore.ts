@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS } from '../data/letterRepository';
 import { hashPin, isValidPinFormat } from '../domain/pin';
 import { createSampleLetter } from '../domain/sampleLetter';
 import type { AppDeps } from './appDeps';
+import type { OutgoingLetter } from '../services/sendService';
 
 /** Time in the background after which the app locks again (spec P6). */
 export const RELOCK_AFTER_MS = 5 * 60_000;
@@ -20,7 +21,10 @@ export type SheetState =
   | { kind: 'remind'; letterId: string }
   | { kind: 'done'; letterId: string }
   | { kind: 'advertising'; letterId: string }
-  | { kind: 'sender'; senderId: string };
+  | { kind: 'sender'; senderId: string }
+  | { kind: 'send'; outgoing: OutgoingLetter }
+  | { kind: 'signature' }
+  | { kind: 'senderProfile'; onDone: () => void };
 
 /** State and actions of the app. */
 export type AppState = {

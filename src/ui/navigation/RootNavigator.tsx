@@ -1,4 +1,4 @@
-/** @file RootNavigator.tsx — Root stack (tabs, letter card, processing) and the bottom tabs. */
+/** @file RootNavigator.tsx — Root stack (tabs, letter card, processing, reply, new letter, editor, sent) and the bottom tabs. */
 import React from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -10,6 +10,10 @@ import { WriteScreen } from '../screens/WriteScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { LetterScreen } from '../screens/LetterScreen';
 import { ProcessingScreen } from '../screens/ProcessingScreen';
+import { ReplyScreen } from '../screens/ReplyScreen';
+import { NewLetterScreen } from '../screens/NewLetterScreen';
+import { EditorScreen } from '../screens/EditorScreen';
+import { SentScreen } from '../screens/SentScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<TabParamList>();
@@ -27,12 +31,16 @@ const MainTabs = () => (
 );
 
 /**
- * Root stack; letter card and processing cover the tab bar.
+ * Root stack; every screen above the tabs covers the tab bar.
  */
 export const RootNavigator = () => (
   <Stack.Navigator screenOptions={{ headerShown: false }}>
     <Stack.Screen name="Tabs" component={MainTabs} />
     <Stack.Screen name="Letter" component={LetterScreen} />
     <Stack.Screen name="Processing" component={ProcessingScreen} options={{ gestureEnabled: false }} />
+    <Stack.Screen name="Reply" component={ReplyScreen} />
+    <Stack.Screen name="NewLetter" component={NewLetterScreen} />
+    <Stack.Screen name="Editor" component={EditorScreen} />
+    <Stack.Screen name="Sent" component={SentScreen} options={{ gestureEnabled: false }} />
   </Stack.Navigator>
 );

@@ -1,0 +1,81 @@
+/** @file ReplyScreen.tsx — Reply to a letter: options that fit the letter type, then 1–2 chip questions, then "Brief schreiben lassen" (spec W1–W3, K7). */
+import React, { useState } from 'react';
+import { Pressable, Text, View, StyleSheet } from 'react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { replyOptionsFor, REPLY_OPTION_LABEL, REPLY_QUESTIONS, NEUTRALITY_NOTE, type ReplyOption } from '../../domain/templates';
+import type { RootStackParamList } from '../navigation/types';
+import { Screen, Card } from '../components/Screen';
+import { ScreenHeader } from '../components/ScreenHeader';
+import { Button } from '../components/Button';
+import { Chip } from '../components/Chip';
+import { Icon } from '../icons/Icon';
+import { useTheme } from '../theme/useTheme';
+import { TYPE } from '../theme/tokens';
+import { useLetter, useOpenEditor, useSender } from '../hooks';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'Reply'>;
+
+/**
+ * Reply screen; keeps option and answers while the editor is open.
+ * @param props Letter id.
+ */
+export const ReplyScreen = ({ route, navigation }: Props) => {
+  const c = useTheme();
+  const letter = useLetter(route.params.letterId);
+  const sender = useSender(letter?.senderId);
+  const openEditor = useOpenEditor();
+  const [option, setOption] = useState<ReplyOption | null>(null);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  if (!letter) return <Screen testID="screen-reply"><Text style={{ color: c.text }}>Dieser Brief ist nicht mehr da.</Text></Screen>;
+
+  const questions = option ? REPLY_QUESTIONS[option] : [];
+  const ready = option !== null && questions.every((q) => Boolean(answers[q.id]));
+
+  /** Goes back from the questions to the options, or leaves the screen. */
+  const back = () => {
+    if (option) { setOption(null); setAnswers({}); return; }
+    navigation.goBack();
+  };
+
+  return (
+    <Screen testID="screen-reply" header={<ScreenHeader title="Antworten" onBack={back} />}>
+      <Text style={[styles.small, { color: c.muted }]}>{`An ${sender?.name ?? 'Absender'} · ${letter.title}`}</Text>
+      {!option ? (
+        <>
+          <Text style={[styles.title, { color: c.text }]}>Was möchtest du antworten?</Text>
+          {replyOptionsFor(letter.letterType).map((o) => (
+            <Pressable key={o} onPress={() => setOption(o)} accessibilityRole="button" style={[styles.option, { backgroundColor: c.card, borderColor: c.border }]}>
+              <Text style={[styles.optionText, { color: c.text }]}>{REPLY_OPTION_LABEL[o]}</Text>
+              <Icon name="chevronRight" color={c.muted} />
+            </Pressable>
+          ))}
+          <Text style={[styles.small, { color: c.muted }]}>{NEUTRALITY_NOTE}</Text>
+        </>
+      ) : (
+        <>
+          <Text style={[styles.title, { color: c.text }]}>{REPLY_OPTION_LABEL[option]}</Text>
+          {questions.map((q) => (
+            <Card key={q.id}>
+              <Text style={[styles.question, { color: c.text }]}>{q.label}</Text>
+              <View style={styles.chips}>
+                {q.choices.map((ch) => (
+                  <Chip key={ch} label={ch} selected={answers[q.id] === ch} onPress={() => setAnswers({ ...answers, [q.id]: ch })} />
+                ))}
+              </View>
+            </Card>
+          ))}
+          <Button label="Brief schreiben lassen" icon="write" disabled={!ready} onPress={() => openEditor({ kind: 'reply', letterId: letter.id, option, answers })} />
+        </>
+      )}
+    </Screen>
+  );
+};
+
+const styles = StyleSheet.create({
+  small: { fontSize: TYPE.small },
+  title: { fontSize: 22, fontWeight: '800' },
+  option: { flexDirection: 'row', alignItems: 'center', borderRadius: 18, borderWidth: 1, padding: 16, gap: 10, minHeight: 56 },
+  optionText: { flex: 1, fontSize: TYPE.body, fontWeight: '800' },
+  question: { fontSize: TYPE.body, fontWeight: '800' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+});

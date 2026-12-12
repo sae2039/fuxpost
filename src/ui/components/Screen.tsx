@@ -6,18 +6,29 @@ import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 
 /**
- * Full screen with theme background; scrolls unless `fixed` is set.
- * @param props Test id, footer below the scroll area, children.
+ * Full screen with theme background and a scrolling body.
+ * @param props Test id, fixed header above and footer below the scroll area, children.
  */
-export const Screen = ({ testID, footer, children }: { testID: string; footer?: React.ReactNode; children: React.ReactNode }) => {
+export const Screen = ({ testID, header, footer, children }: { testID: string; header?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode }) => {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      {header}
+      <ScrollView contentContainerStyle={[styles.content, footer ? styles.withFooter : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       {footer}
     </View>
   );
+};
+
+/**
+ * Bar fixed at the bottom of a screen (primary action).
+ * @param props children.
+ */
+export const FooterBar = ({ children }: { children: React.ReactNode }) => {
+  const c = useTheme();
+  const insets = useSafeAreaInsets();
+  return <View style={[styles.footer, { backgroundColor: c.card, borderColor: c.border, paddingBottom: insets.bottom + 10 }]}>{children}</View>;
 };
 
 /**
@@ -48,6 +59,8 @@ export const BodyText = ({ muted = false, children }: { muted?: boolean; childre
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 14, paddingBottom: 140 },
+  withFooter: { paddingBottom: 24 },
+  footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 10, flexDirection: 'row', gap: 10 },
   card: { borderRadius: 18, borderWidth: 1, padding: 16, gap: 10 },
   section: { fontSize: TYPE.section, fontWeight: '800', marginTop: 4 },
   body: { fontSize: TYPE.body, lineHeight: 23 },

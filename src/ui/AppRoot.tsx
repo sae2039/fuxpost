@@ -40,7 +40,10 @@ const Gate = ({ navRef }: { navRef: RootNavigationRef }) => {
   const navState = useRef<NavigationState | undefined>(undefined);
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
-  if (!onboardingDone) return <OnboardingScreen />;
+  if (!onboardingDone) {
+    navState.current = undefined;
+    return <OnboardingScreen />;
+  }
   if (locked) return <LockScreen />;
   const base = isDark ? DarkTheme : DefaultTheme;
   return (

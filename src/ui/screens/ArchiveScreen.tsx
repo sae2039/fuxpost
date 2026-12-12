@@ -13,6 +13,7 @@ import { Icon, folderIcon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import { useNow } from '../hooks';
+import { SEND_WAY_LABEL } from '../../services/sendService';
 import { useRootNavigation } from '../navigation/rootNavigation';
 
 const ALL = 'Alle';
@@ -29,6 +30,7 @@ export const ArchiveScreen = () => {
   const letters = useApp((s) => s.letters);
   const senders = useApp((s) => s.senders);
   const customFolders = useApp((s) => s.settings.customFolders);
+  const sent = useApp((s) => s.sent);
   const [query, setQuery] = useState('');
   const [folder, setFolder] = useState(ALL);
   const [filters, setFilters] = useState<ArchiveFilters>(NO_FILTERS);
@@ -44,6 +46,9 @@ export const ArchiveScreen = () => {
       .sort((a, b) => b.letter.receivedOn.localeCompare(a.letter.receivedOn));
   }, [letters, senders, query, folder, filters, today.getTime()]);
 
+  const sentRows = folder === SENT_FOLDER && !Object.values(filters).some(Boolean)
+    ? sent.filter((d) => !query.trim() || `${d.subject} ${d.to} ${d.body}`.toLowerCase().includes(query.trim().toLowerCase()))
+    : [];
   const senderName = (id: string) => senders.find((s) => s.id === id)?.name ?? 'Unbekannter Absender';
 
   return (
@@ -70,7 +75,16 @@ export const ArchiveScreen = () => {
           <Chip key={k} label={FILTER_LABEL[k]} selected={filters[k]} onPress={() => setFilters({ ...filters, [k]: !filters[k] })} />
         ))}
       </View>
-      <Text style={[styles.count, { color: c.muted }]}>{`${results.length} Treffer`}</Text>
+      <Text style={[styles.count, { color: c.muted }]}>{`${results.length + sentRows.length} Treffer`}</Text>
+      {sentRows.map((d) => (
+        <Pressable key={d.id} onPress={() => { if (d.letterId) nav.openLetter(d.letterId); }} accessibilityRole="button" style={[styles.row, { backgroundColor: c.card, borderColor: c.border }]}>
+          <Icon name="send" color={c.accentText} />
+          <View style={styles.rowTexts}>
+            <Text style={[styles.rowTitle, { color: c.text }]}>{d.subject}</Text>
+            <Text style={[styles.small, { color: c.muted }]}>{`An ${d.to} · ${formatGerman(new Date(d.sentAt))} · ${SEND_WAY_LABEL[d.way]}`}</Text>
+          </View>
+        </Pressable>
+      ))}
       {results.map(({ hit, letter }) => (
         <Pressable key={letter.id} onPress={() => nav.openLetter(letter.id)} accessibilityRole="button" style={[styles.row, { backgroundColor: c.card, borderColor: c.border }]}>
           <TrafficDot light={calcTrafficLight(letter, today)} />
@@ -81,7 +95,7 @@ export const ArchiveScreen = () => {
           </View>
         </Pressable>
       ))}
-      {results.length === 0 ? <Text style={[styles.small, { color: c.muted }]}>Nichts gefunden. Probier ein anderes Wort.</Text> : null}
+      {results.length + sentRows.length === 0 ? <Text style={[styles.small, { color: c.muted }]}>Nichts gefunden. Probier ein anderes Wort.</Text> : null}
     </Screen>
   );
 };

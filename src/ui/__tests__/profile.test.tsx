@@ -1,0 +1,99 @@
+/** @file profile.test.tsx — Profile tab (F1): profile data, signature pad, switches, app lock PIN, delete all data. */
+import { screen, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { renderApp, seededDeps } from '../testing/renderApp';
+import { makeLetter, makeSender } from '../../domain/__tests__/fixtures';
+import { strokesToPath } from '../components/SignaturePad';
+
+/**
+ * Starts the app and opens the profile tab.
+ * @param deps Test dependencies.
+ */
+const openProfile = async (deps: Awaited<ReturnType<typeof seededDeps>>) => {
+  await renderApp(deps);
+  await fireEvent.press(await screen.findByLabelText('Profil'));
+  return within(await screen.findByTestId('screen-profile'));
+};
+
+describe('strokesToPath', () => {
+  it('turns strokes into an SVG path', () => {
+    expect(strokesToPath([[[0, 0], [10, 5]]])).toBe('M0.0 0.0 L10.0 5.0');
+    expect(strokesToPath([[[1, 2]], [[3, 4], [5, 6]]])).toBe('M1.0 2.0 M3.0 4.0 L5.0 6.0');
+    expect(strokesToPath([])).toBe('');
+  });
+});
+
+describe('F1 profile', () => {
+  it('saves the profile and keeps it after a restart', async () => {
+    const deps = await seededDeps();
+    const p = await openProfile(deps);
+    await fireEvent.changeText(p.getByLabelText('Name'), 'Ali E.');
+    await fireEvent.changeText(p.getByLabelText('Straße und Hausnummer'), 'Musterstraße 1');
+    await fireEvent.changeText(p.getByLabelText('PLZ und Ort'), '40822 Mettmann');
+    await fireEvent.changeText(p.getByLabelText('E-Mail'), 'ali@example.de');
+    await fireEvent.press(p.getByText('Profil speichern'));
+    await waitFor(async () => expect((await deps.repo.getSettings()).profile.city).toBe('40822 Mettmann'));
+    await screen.unmount();
+    const again = await openProfile(deps);
+    expect(again.getByLabelText('Name').props.value).toBe('Ali E.');
+  });
+
+  it('draws, clears and stores the signature', async () => {
+    const deps = await seededDeps();
+    const p = await openProfile(deps);
+    await fireEvent.press(p.getByText('Unterschrift zeichnen'));
+    const sheet = within(await screen.findByTestId('sheet-signature'));
+    const pad = sheet.getByTestId('signature-pad');
+    expect(sheet.getByLabelText('Übernehmen').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent(pad, 'responderGrant', { nativeEvent: { locationX: 1, locationY: 2 } });
+    await fireEvent(pad, 'responderMove', { nativeEvent: { locationX: 3, locationY: 4 } });
+    await fireEvent.press(sheet.getByText('Löschen'));
+    expect(sheet.getByLabelText('Übernehmen').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent(pad, 'responderGrant', { nativeEvent: { locationX: 0, locationY: 0 } });
+    await fireEvent(pad, 'responderMove', { nativeEvent: { locationX: 10, locationY: 5 } });
+    await fireEvent.press(sheet.getByLabelText('Übernehmen'));
+    await waitFor(async () => expect((await deps.repo.getSettings()).signaturePath).toBe('M0.0 0.0 L10.0 5.0'));
+  });
+
+  it('writes every switch to the settings', async () => {
+    const deps = await seededDeps();
+    const p = await openProfile(deps);
+    await fireEvent(p.getByLabelText('Dunkler Modus'), 'valueChange', true);
+    await fireEvent(p.getByLabelText('7 Tage vorher'), 'valueChange', false);
+    await fireEvent(p.getByLabelText('Datenschutz-Modus'), 'valueChange', false);
+    await fireEvent(p.getByLabelText('Beträge auf Sperrbildschirm ausblenden'), 'valueChange', true);
+    await waitFor(async () => {
+      const s = await deps.repo.getSettings();
+      expect(s.theme).toBe('dark');
+      expect(s.defaultReminders).toEqual({ d7: false, d2: true, d0: true });
+      expect(s.privacyMode).toBe(false);
+      expect(s.hideAmountsOnLockScreen).toBe(true);
+    });
+  });
+
+  it('asks for the PIN twice when the lock is switched on without PIN', async () => {
+    const deps = await seededDeps();
+    const p = await openProfile(deps);
+    await fireEvent(p.getByLabelText('App-Sperre'), 'valueChange', true);
+    await fireEvent.changeText(await p.findByLabelText('Neue PIN'), '1234');
+    await fireEvent.changeText(p.getByLabelText('PIN wiederholen'), '1243');
+    await fireEvent.press(p.getByText('PIN speichern'));
+    expect(await p.findByText('Die PINs stimmen nicht überein.')).toBeTruthy();
+    await fireEvent.changeText(p.getByLabelText('PIN wiederholen'), '1234');
+    await fireEvent.press(p.getByText('PIN speichern'));
+    await waitFor(async () => {
+      const s = await deps.repo.getSettings();
+      expect(s.lockEnabled).toBe(true);
+      expect(s.pinHash).toBe('sha(salt1:1234)');
+    });
+  });
+
+  it('deletes all data only after the second confirmation', async () => {
+    const deps = await seededDeps({ letters: [makeLetter()], senders: [makeSender()] });
+    const p = await openProfile(deps);
+    await fireEvent.press(p.getByText('Alle Daten löschen'));
+    expect(await deps.repo.listLetters()).toHaveLength(1);
+    await fireEvent.press(await p.findByText('Endgültig löschen'));
+    expect(await screen.findByText('Nie wieder eine Frist verpassen – und jeden Brief verstehen')).toBeTruthy();
+    expect(await deps.repo.listLetters()).toEqual([]);
+  });
+});

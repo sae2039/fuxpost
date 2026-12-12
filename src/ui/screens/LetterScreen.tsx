@@ -20,6 +20,7 @@ import { Icon, folderIcon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import { useLetter, useNow, useSender } from '../hooks';
+import { useRootNavigation } from '../navigation/rootNavigation';
 
 /** Confidence below which a value is marked "Bitte prüfen" (spec H2). */
 export const CHECK_THRESHOLD = 0.8;
@@ -62,6 +63,7 @@ export const LetterScreen = ({ route, navigation }: Props) => {
   const openSheet = useApp((s) => s.openSheet);
   const showToast = useApp((s) => s.showToast);
   const [showOriginal, setShowOriginal] = useState(false);
+  const nav = useRootNavigation();
 
   useEffect(() => {
     if (advertising) openSheet({ kind: 'advertising', letterId });
@@ -221,6 +223,7 @@ export const LetterScreen = ({ route, navigation }: Props) => {
         ) : (
           <>
             <Button grow label="Erinnern" variant="secondary" icon="bell" onPress={() => openSheet({ kind: 'remind', letterId: letter.id })} />
+            <Button grow label="Antworten" variant="secondary" icon="write" onPress={() => nav.openReply(letter.id)} />
             <Button grow label="Erledigt" icon="check" onPress={() => openSheet({ kind: 'done', letterId: letter.id })} />
           </>
         )}

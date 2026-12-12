@@ -10,6 +10,9 @@ import { RemindSheet } from './RemindSheet';
 import { DoneSheet } from './DoneSheet';
 import { AdvertisingSheet } from './AdvertisingSheet';
 import { SenderSheet } from './SenderSheet';
+import { SendSheet } from './SendSheet';
+import { SignatureSheet } from './SignatureSheet';
+import { SenderProfileSheet } from './SenderProfileSheet';
 
 /**
  * Shows the sheet named in the store, or nothing.
@@ -27,6 +30,9 @@ export const SheetHost = () => {
     case 'done': return <DoneSheet letterId={sheet.letterId} />;
     case 'advertising': return <AdvertisingSheet letterId={sheet.letterId} />;
     case 'sender': return <SenderSheet senderId={sheet.senderId} />;
+    case 'send': return <SendSheet outgoing={sheet.outgoing} />;
+    case 'signature': return <SignatureSheet />;
+    case 'senderProfile': return <SenderProfileSheet onDone={sheet.onDone} />;
     default: {
       const unreachable: never = sheet;
       return unreachable;

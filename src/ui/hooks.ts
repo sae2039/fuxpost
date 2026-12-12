@@ -1,6 +1,8 @@
-/** @file hooks.ts — Small UI hooks: current date from the injected clock, a letter with its sender, and shared labels. */
+/** @file hooks.ts — Small UI hooks: current date from the injected clock, a letter with its sender, opening the editor, shared labels. */
 import { useApp, useDeps } from '../state/AppContext';
 import type { Letter, LetterStatus, Sender } from '../domain/types';
+import { hasSenderData, type DraftSource } from './draftSource';
+import { useRootNavigation } from './navigation/rootNavigation';
 
 /** German status words used in lists and the sender sheet. */
 export const STATUS_LABEL: Record<LetterStatus, string> = {
@@ -20,6 +22,19 @@ export const useNow = (): Date => useDeps().clock.now();
  * @param id Letter id.
  */
 export const useLetter = (id: string): Letter | undefined => useApp((s) => s.letters.find((l) => l.id === id));
+
+/**
+ * Returns a function that opens the editor; asks once for the sender data first when the profile is empty (lazy profiling).
+ */
+export const useOpenEditor = (): ((source: DraftSource) => void) => {
+  const profile = useApp((s) => s.settings.profile);
+  const openSheet = useApp((s) => s.openSheet);
+  const nav = useRootNavigation();
+  return (source) => {
+    if (hasSenderData(profile)) nav.openEditor(source);
+    else openSheet({ kind: 'senderProfile', onDone: () => nav.openEditor(source) });
+  };
+};
 
 /**
  * Returns a sender by id.
