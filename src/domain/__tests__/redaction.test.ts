@@ -1,5 +1,6 @@
 /** @file redaction.test.ts — Tests for on-device redaction of sensitive numbers before AI analysis (spec P6). */
 import { redact } from '../redaction';
+import type { Profile } from '../types';
 
 describe('redact', () => {
   it('replaces an IBAN and keeps it locally', () => {
@@ -32,10 +33,61 @@ describe('redact', () => {
   });
   it('does not take phone, customer or invoice numbers for a tax id', () => {
     const text = 'Telefon +49 211 123 456, Fax 02111234567, Kundennummer 12345678901, Rechnungs-Nr. 31 234 567 890';
-    expect(redact(text).redacted).toBe(text);
+    const r = redact(text);
+    expect(r.redacted).not.toContain('STEUER_ID');
+    expect(r.redacted).toContain('Rechnungs-Nr. 31 234 567 890');
   });
   it('keeps amounts and deadlines', () => {
     const text = 'auf 187,00 EUR festgesetzt, bis zum 18.11.2026 zu entrichten';
     expect(redact(text).redacted).toBe(text);
+  });
+});
+
+const profile = (over: Partial<Profile> = {}): Profile => ({ name: '', street: '', city: '', email: '', phone: '', ...over });
+
+describe('redact with profile and new kinds', () => {
+  it('name_aus_profil', () => {
+    const r = redact('Sehr geehrte Frau Beispiel, Anna Beispiel', profile({ name: 'Anna Beispiel' }));
+    expect(r.redacted).not.toMatch(/Beispiel|Anna/);
+    expect(r.redacted).toContain('[NAME_1]');
+    expect(Object.values(r.tokens)).toContain('Anna Beispiel');
+  });
+  it('adresse_aus_profil', () => {
+    const r = redact('Lindenweg 5\n80331  München', profile({ street: 'Lindenweg 5', city: '80331 München' }));
+    expect(r.redacted).not.toMatch(/Lindenweg|München/);
+    expect(r.redacted).toContain('[ADRESSE_1]');
+    expect(r.redacted).toContain('[ADRESSE_2]');
+  });
+  it('name_kurz_und_leer', () => {
+    expect(redact('Alle Unterlagen', profile({ name: 'Al' })).redacted).toBe('Alle Unterlagen');
+    expect(redact('Hallo Welt', profile()).redacted).toBe('Hallo Welt');
+  });
+  it('email', () => {
+    expect(redact('Mail an a.b@example.de bitte').redacted).toBe('Mail an [EMAIL_1] bitte');
+  });
+  it('gleiches_original_gleicher_platzhalter', () => {
+    expect(redact('a.b@example.de und a.b@example.de').redacted).toBe('[EMAIL_1] und [EMAIL_1]');
+  });
+  it('telefon', () => {
+    const r = redact('Tel. 089 1234567 oder +49 170 1234567');
+    expect(r.redacted).toBe('Tel. [TELEFON_1] oder [TELEFON_2]');
+    expect(r.redacted).not.toContain('STEUER_ID');
+  });
+  it('bic_nach_stichwort', () => {
+    expect(redact('BIC: COBADEFFXXX').redacted).toBe('BIC: [BIC_1]');
+    expect(redact('BERLINER STADTWERKE').redacted).toBe('BERLINER STADTWERKE');
+  });
+  it('karte_luhn', () => {
+    expect(redact('Karte 4111 1111 1111 1111').redacted).toBe('Karte [KARTE_1]');
+    expect(redact('Karte 4111 1111 1111 1112').redacted).toBe('Karte 4111 1111 1111 1112');
+  });
+  it('kundennr', () => {
+    expect(redact('Kundennummer: K-48151623').redacted).toBe('Kundennummer: [KUNDENNR_1]');
+  });
+  it('vertragsnr', () => {
+    expect(redact('Vertrags-Nr. 2023/7781').redacted).toBe('Vertrags-Nr. [VERTRAGSNR_1]');
+  });
+  it('absender_bleibt', () => {
+    expect(redact('Finanzamt München', profile({ name: 'Anna Beispiel' })).redacted).toBe('Finanzamt München');
   });
 });

@@ -1,0 +1,45 @@
+/** @file aiConnection.test.ts — Tests the provider catalogue and the connection form rules. */
+import { AI_PROVIDERS, validateConnection, type AiProvider } from '../aiConnection';
+
+describe('validateConnection', () => {
+  it('schluessel_pflicht', () => {
+    expect(validateConnection({ provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null }, ' ')).toBe('Bitte gib deinen API-Schlüssel ein.');
+  });
+  it('custom_ohne_schluessel_ok', () => {
+    expect(validateConnection({ provider: 'custom', model: 'llama3.1', baseUrl: 'http://192.168.1.5:11434/v1' }, '')).toBeNull();
+  });
+  it('custom_url_pflicht', () => {
+    expect(validateConnection({ provider: 'custom', model: 'llama3.1', baseUrl: 'ftp://x' }, '')).toBe('Bitte gib eine Adresse mit http:// oder https:// ein.');
+    expect(validateConnection({ provider: 'custom', model: 'llama3.1', baseUrl: null }, '')).toBe('Bitte gib eine Adresse mit http:// oder https:// ein.');
+  });
+  it('modell_pflicht', () => {
+    expect(validateConnection({ provider: 'mistral', model: ' ', baseUrl: null }, 'k')).toBe('Bitte wähle ein Modell.');
+  });
+  it('gueltig', () => {
+    expect(validateConnection({ provider: 'anthropic', model: 'claude-opus-5-5', baseUrl: null }, 'k')).toBeNull();
+  });
+});
+
+describe('AI_PROVIDERS', () => {
+  it('katalog_vollstaendig', () => {
+    const ids = Object.keys(AI_PROVIDERS) as AiProvider[];
+    expect(ids).toEqual(['mistral', 'openai', 'gemini', 'anthropic', 'custom']);
+    for (const id of ids) {
+      const p = AI_PROVIDERS[id];
+      if (id === 'custom') {
+        expect(p.keyUrl).toBeNull();
+        expect(p.keyRequired).toBe(false);
+      } else {
+        expect(p.models).toContain(p.defaultModel);
+        expect(p.keyUrl).toMatch(/^https:\/\//);
+        expect(p.keyRequired).toBe(true);
+      }
+    }
+    expect(AI_PROVIDERS.openai.defaultModel).toBe('gpt-4.1-mini');
+    expect(AI_PROVIDERS.mistral.defaultModel).toBe('mistral-small-latest');
+    expect(AI_PROVIDERS.gemini.defaultModel).toBe('gemini-2.5-flash');
+    expect(AI_PROVIDERS.anthropic.defaultModel).toBe('claude-opus-5-5');
+    expect(AI_PROVIDERS.openai.baseUrl).toBe('https://api.openai.com/v1');
+    expect(AI_PROVIDERS.mistral.baseUrl).toBe('https://api.mistral.ai/v1');
+  });
+});

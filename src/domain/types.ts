@@ -1,4 +1,5 @@
 /** @file types.ts — Core data types of Fuxpost (letters, senders, timeline, settings), shared by all layers. */
+import type { AiConnection } from './aiConnection';
 
 /** Kind of letter as detected by the analysis (spec E9). */
 export type LetterType =
@@ -112,6 +113,10 @@ export type Settings = {
   signaturePath: string | null;
   customFolders: string[];
   backup: BackupState;
+  /** The user's own AI model; null until connected. The API key is never stored here. */
+  aiConnection: AiConnection | null;
+  /** True once the user saw the preview of the text that goes to the AI. */
+  aiPreviewSeen: boolean;
 };
 
 /** Letter content for the editor, the DIN 5008 preview and sending. */
