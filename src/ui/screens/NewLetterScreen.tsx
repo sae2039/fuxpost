@@ -1,17 +1,18 @@
-/** @file NewLetterScreen.tsx — New letter: describe the matter, the template is detected, then up to three short fields (spec W4, W5, K8). */
+/** @file NewLetterScreen.tsx — New letter: describe the matter; either Fuxi (AI) writes the whole letter, or the template is detected and up to three short fields follow (spec W4, W5, K8, K5). */
 import React, { useState } from 'react';
-import { Text, View, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useApp } from '../../state/AppContext';
 import { detectTemplate, NEW_TEMPLATE_FIELDS, NEW_TEMPLATE_LABEL, NEUTRALITY_NOTE, type NewTemplate } from '../../domain/templates';
+import { writeLetterWithAi } from '../../services/letterWriter';
 import type { RootStackParamList } from '../navigation/types';
-import { Screen } from '../components/Screen';
-import { ScreenHeader } from '../components/ScreenHeader';
+import { Screen, Card, BodyText, SmallText, SectionTitle } from '../components/Screen';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { TextField } from '../components/TextField';
-import { useTheme } from '../theme/useTheme';
-import { TYPE } from '../theme/tokens';
 import { useOpenEditor } from '../hooks';
+import { useRootNavigation } from '../navigation/rootNavigation';
+import { useT } from '../i18n';
 
 const EXAMPLES = ['Handyvertrag kündigen', 'Vermieter: Heizung kaputt', 'Neue Adresse mitteilen', 'Vollmacht zum Abholen', 'Fristwahrender Widerspruch'];
 
@@ -24,11 +25,46 @@ type Props = NativeStackScreenProps<RootStackParamList, 'NewLetter'>;
 const defaultsOf = (t: NewTemplate): Record<string, string> => Object.fromEntries(NEW_TEMPLATE_FIELDS[t].map((f) => [f.id, f.defaultValue]));
 
 /**
+ * "Fuxi schreibt den Brief (KI)": asks the user's AI for the whole letter, or explains that an AI connection is needed.
+ * @param props The description and whether it is filled.
+ */
+const AiWriteButton = ({ description }: { description: string }) => {
+  const t = useT();
+  const connected = useApp((s) => Boolean(s.settings.aiConnection));
+  const run = useApp((s) => s.run);
+  const openEditor = useOpenEditor();
+  const nav = useRootNavigation();
+  const [busy, setBusy] = useState(false);
+  const [needAi, setNeedAi] = useState(false);
+
+  /** Writes the letter and opens it in the editor. */
+  const write = async () => {
+    if (!connected) { setNeedAi(true); return; }
+    setBusy(true);
+    const draft = await run((d) => writeLetterWithAi(d, description));
+    setBusy(false);
+    if (draft) openEditor({ kind: 'ai', draft });
+  };
+
+  return (
+    <>
+      <Button label={busy ? t('newLetter.aiBusy') : t('newLetter.ai')} icon="sparkle" disabled={busy || !description.trim()} onPress={() => void write()} />
+      {needAi ? (
+        <Card>
+          <BodyText>{t('newLetter.needAi')}</BodyText>
+          <Button label={t('newLetter.connectAi')} variant="secondary" icon="sparkle" onPress={() => nav.openAiConnect()} />
+        </Card>
+      ) : null}
+    </>
+  );
+};
+
+/**
  * New-letter screen.
  * @param props Optional template chosen in the write tab.
  */
 export const NewLetterScreen = ({ route, navigation }: Props) => {
-  const c = useTheme();
+  const t = useT();
   const openEditor = useOpenEditor();
   const preset = route.params.template ?? null;
   const [description, setDescription] = useState('');
@@ -37,9 +73,9 @@ export const NewLetterScreen = ({ route, navigation }: Props) => {
 
   /** Detects the template from the description and shows its fields. */
   const next = () => {
-    const t = detectTemplate(description);
-    setTemplate(t);
-    setAnswers(defaultsOf(t));
+    const tpl = detectTemplate(description);
+    setTemplate(tpl);
+    setAnswers(defaultsOf(tpl));
   };
 
   /** Goes back from the fields to the description, or leaves the screen. */
@@ -49,25 +85,28 @@ export const NewLetterScreen = ({ route, navigation }: Props) => {
   };
 
   return (
-    <Screen testID="screen-new-letter" header={<ScreenHeader title="Neuer Brief" onBack={back} />}>
+    <Screen testID="screen-new-letter" title={t('write.new')} onBack={back}>
       {!template ? (
         <>
-          <TextField label="Was möchtest du schreiben?" value={description} onChangeText={setDescription} multiline placeholder="z. B. Handyvertrag kündigen oder Heizung kaputt" />
-          <Text style={[styles.small, { color: c.muted }]}>Schnell-Beispiele</Text>
+          <TextField label={t('newLetter.what')} value={description} onChangeText={setDescription} multiline placeholder={t('newLetter.placeholder')} />
+          <SmallText>{t('newLetter.examples')}</SmallText>
           <View style={styles.chips}>
             {EXAMPLES.map((ex) => <Chip key={ex} label={ex} selected={description === ex} onPress={() => setDescription(ex)} />)}
           </View>
-          <Button label="Weiter" disabled={!description.trim()} onPress={next} />
+          <SmallText>{t('newLetter.aiHint')}</SmallText>
+          <AiWriteButton description={description} />
+          <SmallText>{t('newLetter.orTemplate')}</SmallText>
+          <Button label={t('common.next')} variant="secondary" disabled={!description.trim()} onPress={next} />
         </>
       ) : (
         <>
-          <Text style={[styles.accent, { color: c.accentText }]}>{`Vorlage erkannt: ${NEW_TEMPLATE_LABEL[template]}`}</Text>
-          <Text style={[styles.title, { color: c.text }]}>{`Noch ${NEW_TEMPLATE_FIELDS[template].length} kurze Angaben`}</Text>
+          <SmallText>{t('newLetter.detected', { name: NEW_TEMPLATE_LABEL[template] })}</SmallText>
+          <SectionTitle>{t('newLetter.fieldsLeft', { n: NEW_TEMPLATE_FIELDS[template].length })}</SectionTitle>
           {NEW_TEMPLATE_FIELDS[template].map((f) => (
             <TextField key={f.id} label={f.label} value={answers[f.id] ?? ''} onChangeText={(v) => setAnswers({ ...answers, [f.id]: v })} />
           ))}
-          <Button label="Brief schreiben lassen" icon="write" onPress={() => openEditor({ kind: 'new', template, description, answers })} />
-          <Text style={[styles.small, { color: c.muted }]}>{NEUTRALITY_NOTE}</Text>
+          <Button label={t('newLetter.write')} icon="write" onPress={() => openEditor({ kind: 'new', template, description, answers })} />
+          <SmallText>{NEUTRALITY_NOTE}</SmallText>
         </>
       )}
     </Screen>
@@ -75,8 +114,5 @@ export const NewLetterScreen = ({ route, navigation }: Props) => {
 };
 
 const styles = StyleSheet.create({
-  small: { fontSize: TYPE.small },
-  accent: { fontSize: TYPE.small, fontWeight: '800' },
-  title: { fontSize: 20, fontWeight: '800' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 });

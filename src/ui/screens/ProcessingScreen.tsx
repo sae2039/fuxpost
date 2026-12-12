@@ -11,20 +11,17 @@ import { Fuxi } from '../icons/Fuxi';
 import { Icon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
+import { useT } from '../i18n';
+import type { MessageKey } from '../../i18n/translate';
 
 /** The four steps shown while processing. */
-const PROCESSING_STEPS = [
-  'Text auf dem Handy erkennen & sensible Nummern schützen',
-  'Absender, Frist und Betrag finden',
-  'In einfachen Sätzen erklären',
-  'Passenden Ordner vorschlagen',
-];
+const PROCESSING_STEPS: MessageKey[] = ['processing.step1', 'processing.step2', 'processing.step3', 'processing.step4'];
 
 /** Messages for captures that did not become a letter. */
-const FAILURE_TEXT: Record<'unreadable' | 'not_a_letter' | 'error', string> = {
-  unreadable: 'Ich kann den Brief schlecht lesen – bitte noch einmal bei mehr Licht fotografieren.',
-  not_a_letter: 'Das sieht nicht wie ein Brief oder Dokument aus.',
-  error: 'Da ist etwas schiefgelaufen. Bitte versuch es noch einmal.',
+const FAILURE_TEXT: Record<'unreadable' | 'not_a_letter' | 'error', MessageKey> = {
+  unreadable: 'processing.unreadable',
+  not_a_letter: 'processing.notALetter',
+  error: 'processing.error',
 };
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Processing'>;
@@ -36,6 +33,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Processing'>;
 export const ProcessingScreen = ({ route, navigation }: Props) => {
   const { imagePaths, source } = route.params;
   const c = useTheme();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const deps = useDeps();
   const refresh = useApp((s) => s.refresh);
@@ -70,9 +68,9 @@ export const ProcessingScreen = ({ route, navigation }: Props) => {
     return (
       <View testID="screen-processing" style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 40 }]}>
         <Icon name="alert" size={48} color={c.traffic.yellow.dot} />
-        <Text style={[styles.title, { color: c.text }]}>{FAILURE_TEXT[failure]}</Text>
-        <Button label="Noch einmal scannen" icon="camera" onPress={() => { navigation.goBack(); openSheet({ kind: 'import' }); }} />
-        <Button label="Zurück" variant="ghost" onPress={() => navigation.goBack()} />
+        <Text style={[styles.title, { color: c.text }]}>{t(FAILURE_TEXT[failure])}</Text>
+        <Button label={t('processing.again')} icon="camera" onPress={() => { navigation.goBack(); openSheet({ kind: 'import' }); }} />
+        <Button label={t('common.back')} variant="ghost" onPress={() => navigation.goBack()} />
       </View>
     );
   }
@@ -80,9 +78,10 @@ export const ProcessingScreen = ({ route, navigation }: Props) => {
   return (
     <View testID="screen-processing" style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 40 }]}>
       <Fuxi mood="reading" size={140} />
-      <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Fuxi liest deinen Brief …</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('processing.title')}</Text>
       <View style={styles.steps}>
-        {PROCESSING_STEPS.map((s, i) => {
+        {PROCESSING_STEPS.map((key, i) => {
+          const s = t(key);
           const done = step > i + 1;
           const active = step === i + 1;
           return (
@@ -95,7 +94,7 @@ export const ProcessingScreen = ({ route, navigation }: Props) => {
           );
         })}
       </View>
-      <Text style={[styles.note, { color: c.muted }]}>Name, Anschrift und sensible Nummern werden auf dem Handy durch Platzhalter ersetzt, bevor etwas das Gerät verlässt.</Text>
+      <Text style={[styles.note, { color: c.muted }]}>{t('processing.note')}</Text>
     </View>
   );
 };

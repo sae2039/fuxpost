@@ -1,4 +1,6 @@
 /** @file ports.ts — Interfaces to device features (scanner, OCR, notifications, …) so services stay testable without native modules. */
+import type { ComponentType } from 'react';
+import type { AiTask } from '../domain/aiTasks';
 
 /** Document camera with edge detection; returns the image paths of the captured pages. */
 export type ScannerPort = { scan(): Promise<string[]> };
@@ -67,8 +69,20 @@ export type BackupKeyPort = { get(): Promise<Uint8Array | null>; set(key: Uint8A
 /** Connectivity state. */
 export type NetworkPort = { isOnline(): Promise<boolean>; onOnline(cb: () => void): () => void };
 
-/** The user's own AI model; returns raw JSON that still has to be validated; throws AiError. */
-export type AiClient = { analyze(redactedText: string): Promise<unknown> };
+/** The user's own AI model; returns raw JSON for a task that still has to be validated; throws AiError. */
+export type AiClient = { generateJson(task: AiTask): Promise<unknown> };
+
+/** An eSCL scanner found in the own Wi-Fi. */
+export type FoundScanner = { host: string; name: string };
+
+/** Scanners in the local network (eSCL / AirScan); scan returns the path of the stored page image. */
+export type NetworkScannerPort = { discover(): Promise<FoundScanner[]>; scan(host: string): Promise<string> };
+
+/** Live camera view in the app's own look; onReady hands over the shutter, which returns the photo path. */
+export type CameraPort = {
+  requestPermission(): Promise<boolean>;
+  View: ComponentType<{ onReady: (capture: () => Promise<string>) => void }>;
+};
 
 /** API key of the user's AI connection in the Keychain / Keystore; never in the database or the backup. */
 export type AiKeyPort = { get(): Promise<string | null>; set(key: string): Promise<void>; clear(): Promise<void> };

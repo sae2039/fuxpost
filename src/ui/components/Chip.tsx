@@ -9,13 +9,14 @@ import { MIN_TOUCH, TYPE } from '../theme/tokens';
  * Pill button that can be selected.
  * @param props Label, selected state, action, optional icon and accessibility label.
  */
-export const Chip = ({ label, selected = false, onPress, icon, accessibilityLabel }: {
-  label: string; selected?: boolean; onPress: () => void; icon?: IconName; accessibilityLabel?: string;
+export const Chip = ({ label, selected = false, onPress, icon, accessibilityLabel, testID }: {
+  label: string; selected?: boolean; onPress: () => void; icon?: IconName; accessibilityLabel?: string; testID?: string;
 }) => {
   const c = useTheme();
   const fg = selected ? c.onAccent : c.text;
   return (
     <Pressable
+      testID={testID}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}

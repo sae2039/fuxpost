@@ -6,19 +6,21 @@ import type { Letter } from '../../../domain/types';
 import { calcDueDate, dueHints, receivedShortcut } from '../../../domain/dueDate';
 import { daysBetween, formatGerman, formatWeekdayDate, parseGermanDate, parseIsoDate, relativeDueText } from '../../../domain/dates';
 import { setReceivedOn } from '../../../services/letterActions';
+import type { MessageKey } from '../../../i18n/translate';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
 import { TextField } from '../../components/TextField';
 import { Icon } from '../../icons/Icon';
 import { useTheme } from '../../theme/useTheme';
+import { useT } from '../../i18n';
 import { CheckBadge } from './CheckBadge';
 import { letterStyles as styles } from './letterStyles';
 
-const SHORTCUTS = [
-  { key: 'today', label: 'Heute' },
-  { key: 'yesterday', label: 'Gestern' },
-  { key: 'day_before', label: 'Vorgestern' },
-] as const;
+const SHORTCUTS: { key: 'today' | 'yesterday' | 'day_before'; label: MessageKey }[] = [
+  { key: 'today', label: 'letter.today' },
+  { key: 'yesterday', label: 'letter.yesterday' },
+  { key: 'day_before', label: 'letter.dayBefore' },
+];
 
 /**
  * "Wann hast du den Brief bekommen?": shortcuts plus a typed date.
@@ -26,6 +28,7 @@ const SHORTCUTS = [
  */
 const ReceivedPicker = ({ letter, today }: { letter: Letter; today: Date }) => {
   const c = useTheme();
+  const t = useT();
   const run = useApp((s) => s.run);
   const [otherDate, setOtherDate] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
@@ -39,7 +42,7 @@ const ReceivedPicker = ({ letter, today }: { letter: Letter; today: Date }) => {
   /** Applies a typed receipt date (TT.MM.JJJJ); future dates are refused by the service. */
   const applyOtherDate = async () => {
     const iso = parseGermanDate(otherDate ?? '');
-    if (!iso) { setDateError('Bitte ein gültiges Datum eingeben (TT.MM.JJJJ).'); return; }
+    if (!iso) { setDateError(t('letter.badDate')); return; }
     setDateError(null);
     setOtherDate(null);
     await run((d) => setReceivedOn(d, letter.id, iso));
@@ -47,24 +50,24 @@ const ReceivedPicker = ({ letter, today }: { letter: Letter; today: Date }) => {
 
   return (
     <View style={styles.received}>
-      <Text style={[styles.body, { color: c.text }]}>Wann hast du den Brief bekommen?</Text>
-      <Text style={[styles.small, { color: c.muted }]}>{`Eingang: ${formatGerman(parseIsoDate(letter.receivedOn))}`}</Text>
+      <Text style={[styles.body, { color: c.text }]}>{t('letter.receivedQuestion')}</Text>
+      <Text style={[styles.small, { color: c.muted }]}>{t('letter.received', { date: formatGerman(parseIsoDate(letter.receivedOn)) })}</Text>
       <View style={styles.chips}>
         {SHORTCUTS.map((s) => (
           <Chip
             key={s.key}
-            label={s.label}
+            label={t(s.label)}
             selected={letter.receivedOn === receivedShortcut(s.key, today)}
             onPress={() => void run((d) => setReceivedOn(d, letter.id, receivedShortcut(s.key, d.clock.now())))}
           />
         ))}
-        <Chip label="Anderes Datum" selected={otherDate !== null} onPress={toggleOther} />
+        <Chip label={t('letter.otherDate')} selected={otherDate !== null} onPress={toggleOther} />
       </View>
       {otherDate !== null ? (
         <View style={styles.received}>
-          <TextField label="Eingangsdatum" value={otherDate} onChangeText={setOtherDate} placeholder="TT.MM.JJJJ" keyboardType="numbers-and-punctuation" />
+          <TextField label={t('letter.receivedDate')} value={otherDate} onChangeText={setOtherDate} placeholder="TT.MM.JJJJ" keyboardType="numbers-and-punctuation" />
           {dateError ? <Text style={[styles.small, { color: c.traffic.red.fg }]}>{dateError}</Text> : null}
-          <Button label="Datum übernehmen" variant="secondary" onPress={() => void applyOtherDate()} />
+          <Button label={t('letter.applyDate')} variant="secondary" onPress={() => void applyOtherDate()} />
         </View>
       ) : null}
     </View>
@@ -77,6 +80,7 @@ const ReceivedPicker = ({ letter, today }: { letter: Letter; today: Date }) => {
  */
 export const DeadlineSection = ({ letter, today }: { letter: Letter; today: Date }) => {
   const c = useTheme();
+  const t = useT();
   const due = calcDueDate(letter);
   const isRelative = !letter.dueDate && letter.dueRelativeDays !== null;
   const hints = due ? dueHints(due, letter.letterType, isRelative) : null;
@@ -86,14 +90,14 @@ export const DeadlineSection = ({ letter, today }: { letter: Letter; today: Date
       <View style={styles.factRow}>
         <Icon name="calendar" color={c.accentText} />
         <View style={styles.factTexts}>
-          <Text style={[styles.label, { color: c.muted }]}>Frist</Text>
+          <Text style={[styles.label, { color: c.muted }]}>{t('letter.deadline')}</Text>
           {due ? (
             <>
               <Text style={[styles.factValue, { color: c.text }]}>{formatWeekdayDate(due)}</Text>
               <Text style={[styles.small, { color: c.muted }]}>{relativeDueText(daysBetween(today, due))}</Text>
             </>
-          ) : <Text style={[styles.factValue, { color: c.text }]}>Keine Frist</Text>}
-          {letter.dueSource ? <Text style={[styles.quote, { color: c.muted }]}>{`Im Brief: „${letter.dueSource}“`}</Text> : null}
+          ) : <Text style={[styles.factValue, { color: c.text }]}>{t('letter.noDeadline')}</Text>}
+          {letter.dueSource ? <Text style={[styles.quote, { color: c.muted }]}>{t('letter.inLetter', { quote: letter.dueSource })}</Text> : null}
         </View>
         {due ? <CheckBadge verified={letter.verified} confidence={letter.confidenceDue} /> : null}
       </View>

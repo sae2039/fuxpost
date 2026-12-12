@@ -11,12 +11,14 @@ import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import { useNow } from '../hooks';
 import { useRootNavigation } from '../navigation/rootNavigation';
+import { useT } from '../i18n';
 
 /**
  * Notification centre.
  */
 export const NotificationsSheet = () => {
   const c = useTheme();
+  const t = useT();
   const today = useNow();
   const letters = useApp((s) => s.letters);
   const hideAmounts = useApp((s) => s.settings.hideAmountsOnLockScreen);
@@ -31,9 +33,9 @@ export const NotificationsSheet = () => {
   );
 
   return (
-    <BottomSheet title="Mitteilungen" onClose={close} testID="sheet-notifications">
+    <BottomSheet title={t('home.notifications')} onClose={close} testID="sheet-notifications">
       <Card>
-        <Text style={[styles.label, { color: c.muted }]}>Tageszusammenfassung</Text>
+        <Text style={[styles.label, { color: c.muted }]}>{t('notifications.summary')}</Text>
         <Text style={[styles.summary, { color: c.text }]}>{dailySummary(letters)}</Text>
       </Card>
       {items.map(({ l, due }) => (

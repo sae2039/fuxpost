@@ -1,9 +1,13 @@
 /** @file fakes.ts — In-memory stand-ins for every device port, used by tests and the test dependency set. */
+import { createElement, useEffect } from 'react';
+import { View } from 'react-native';
 import type {
   ScannerPort, DocumentPickerPort, OcrPort, NotificationPort, BiometricsPort, DocumentOutputPort,
   FilePort, NetworkPort, AiClient, AiKeyPort, CryptoPort, Clock, IdGenerator, BackupCloudPort, BackupKeyPort,
+  NetworkScannerPort, FoundScanner, CameraPort,
 } from './ports';
 import { SignInCancelled } from './ports';
+import type { AiTask } from '../domain/aiTasks';
 
 /** Scanner that returns preset page paths. */
 export class FakeScanner implements ScannerPort {
@@ -152,14 +156,48 @@ export class FakeNetwork implements NetworkPort {
 /** AI client that returns a preset answer (or throws) and records what it received. */
 export class FakeAiClient implements AiClient {
   response: unknown = {};
+  /** Answers per task name; they win over response. */
+  responses: Partial<Record<AiTask['name'], unknown>> = {};
   error: Error | null = null;
   received: string[] = [];
-  /** Records the text and returns the preset answer. */
-  async analyze(text: string): Promise<unknown> {
-    this.received.push(text);
+  tasks: AiTask[] = [];
+  /** Records the task and returns the preset answer. */
+  async generateJson(task: AiTask): Promise<unknown> {
+    this.tasks.push(task);
+    this.received.push(task.user);
     if (this.error) throw this.error;
-    return this.response;
+    return task.name in this.responses ? this.responses[task.name] : this.response;
   }
+}
+
+/** Network scanner with a preset list; every scan returns a new page path or the preset error. */
+export class FakeNetworkScanner implements NetworkScannerPort {
+  found: FoundScanner[] = [{ host: '192.168.1.50', name: 'HP DeskJet 2600 series' }];
+  error: Error | null = null;
+  scanned: string[] = [];
+  private counter = 0;
+  /** Returns the preset scanners. */
+  async discover(): Promise<FoundScanner[]> { return this.found; }
+  /** Records the host and returns a page path. */
+  async scan(host: string): Promise<string> {
+    this.scanned.push(host);
+    if (this.error) throw this.error;
+    this.counter += 1;
+    return `file://net-${this.counter}.jpg`;
+  }
+}
+
+/** Camera without hardware: the view is a plain element, every capture returns a new photo path. */
+export class FakeCamera implements CameraPort {
+  granted = true;
+  private counter = 0;
+  /** Returns the preset permission answer. */
+  async requestPermission(): Promise<boolean> { return this.granted; }
+  /** Plain view that hands over a capture function. */
+  View = ({ onReady }: { onReady: (capture: () => Promise<string>) => void }) => {
+    useEffect(() => { onReady(async () => { this.counter += 1; return `file://cam-${this.counter}.jpg`; }); }, []);
+    return createElement(View, { testID: 'camera-view' });
+  };
 }
 
 /** AI key store in memory. */

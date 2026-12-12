@@ -1,10 +1,11 @@
-/** @file ProfileScreen.tsx — "Profil" tab: sender data, signature, design, default reminders, app lock with PIN, privacy switches, backup, delete all data (spec P1–P6, F1). */
+/** @file ProfileScreen.tsx — "Profil" tab: language, sender data, signature, design, default reminders, app lock with PIN, privacy switches, backup, delete all data (spec P1–P6, F1). */
 import React, { useEffect, useState } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useApp } from '../../state/AppContext';
 import type { ReminderDefaults } from '../../domain/types';
 import { wipeEverything } from '../../services/dataReset';
+import type { MessageKey } from '../../i18n/translate';
 import { Screen, Card, SectionTitle, BodyText } from '../components/Screen';
 import { SwitchRow } from '../components/Switch';
 import { Button } from '../components/Button';
@@ -12,10 +13,12 @@ import { TextField } from '../components/TextField';
 import { SIGNATURE_BOX } from '../components/SignaturePad';
 import { BackupSection } from './BackupSection';
 import { AiConnectionSection } from './AiConnectionSection';
+import { LanguagePicker } from '../components/LanguagePicker';
 import { useTheme } from '../theme/useTheme';
+import { useT } from '../i18n';
 import { TYPE } from '../theme/tokens';
 
-const REMINDER_LABEL: Record<keyof ReminderDefaults, string> = { d7: '7 Tage vorher', d2: '2 Tage vorher', d0: 'Am Fristtag' };
+const REMINDER_LABEL: Record<keyof ReminderDefaults, MessageKey> = { d7: 'profile.d7', d2: 'profile.d2', d0: 'profile.d0' };
 
 /**
  * PIN setup shown when the lock is switched on without a PIN: enter twice.
@@ -23,6 +26,7 @@ const REMINDER_LABEL: Record<keyof ReminderDefaults, string> = { d7: '7 Tage vor
  */
 const PinSetup = ({ onDone }: { onDone: () => void }) => {
   const c = useTheme();
+  const t = useT();
   const setPin = useApp((s) => s.setPin);
   const [pin, setPinText] = useState('');
   const [repeat, setRepeat] = useState('');
@@ -30,17 +34,17 @@ const PinSetup = ({ onDone }: { onDone: () => void }) => {
 
   /** Checks both inputs and stores the PIN. */
   const save = async () => {
-    if (!/^\d{4}$/.test(pin)) { setError('Die PIN muss aus 4 Ziffern bestehen.'); return; }
-    if (pin !== repeat) { setError('Die PINs stimmen nicht überein.'); return; }
+    if (!/^\d{4}$/.test(pin)) { setError(t('profile.pinFormat')); return; }
+    if (pin !== repeat) { setError(t('profile.pinMismatch')); return; }
     if (await setPin(pin)) onDone();
   };
 
   return (
     <Card>
-      <TextField label="Neue PIN" value={pin} onChangeText={setPinText} keyboardType="number-pad" secureTextEntry maxLength={4} />
-      <TextField label="PIN wiederholen" value={repeat} onChangeText={setRepeat} keyboardType="number-pad" secureTextEntry maxLength={4} />
+      <TextField label={t('profile.newPin')} value={pin} onChangeText={setPinText} keyboardType="number-pad" secureTextEntry maxLength={4} />
+      <TextField label={t('profile.repeatPin')} value={repeat} onChangeText={setRepeat} keyboardType="number-pad" secureTextEntry maxLength={4} />
       {error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : null}
-      <Button label="PIN speichern" onPress={() => void save()} />
+      <Button label={t('profile.savePin')} onPress={() => void save()} />
     </Card>
   );
 };
@@ -50,6 +54,7 @@ const PinSetup = ({ onDone }: { onDone: () => void }) => {
  */
 export const ProfileScreen = () => {
   const c = useTheme();
+  const t = useT();
   const settings = useApp((s) => s.settings);
   const updateSettings = useApp((s) => s.updateSettings);
   const openSheet = useApp((s) => s.openSheet);
@@ -64,7 +69,7 @@ export const ProfileScreen = () => {
   /** Stores the sender data. */
   const saveProfile = async () => {
     await updateSettings({ profile: { ...profile, name: profile.name.trim(), street: profile.street.trim(), city: profile.city.trim() } });
-    showToast('Profil gespeichert');
+    showToast(t('profile.saved'));
   };
 
   /**
@@ -78,22 +83,26 @@ export const ProfileScreen = () => {
   };
 
   return (
-    <Screen testID="screen-profile">
-      <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Profil</Text>
-
-      <SectionTitle>Dein Absender</SectionTitle>
+    <Screen testID="screen-profile" title={t('tab.profile')}>
+      <SectionTitle>{t('profile.language')}</SectionTitle>
       <Card>
-        <TextField label="Name" value={profile.name} onChangeText={(v) => setProfile({ ...profile, name: v })} autoComplete="name" />
-        <TextField label="Straße und Hausnummer" value={profile.street} onChangeText={(v) => setProfile({ ...profile, street: v })} />
-        <TextField label="PLZ und Ort" value={profile.city} onChangeText={(v) => setProfile({ ...profile, city: v })} />
-        <TextField label="E-Mail" value={profile.email} onChangeText={(v) => setProfile({ ...profile, email: v })} keyboardType="email-address" autoCapitalize="none" />
-        <TextField label="Telefon" value={profile.phone} onChangeText={(v) => setProfile({ ...profile, phone: v })} keyboardType="phone-pad" />
-        <Button label="Profil speichern" onPress={() => void saveProfile()} />
+        <BodyText muted>{t('profile.languageHint')}</BodyText>
+        <LanguagePicker />
+      </Card>
+
+      <SectionTitle>{t('profile.sender')}</SectionTitle>
+      <Card>
+        <TextField label={t('profile.name')} value={profile.name} onChangeText={(v) => setProfile({ ...profile, name: v })} autoComplete="name" />
+        <TextField label={t('profile.street')} value={profile.street} onChangeText={(v) => setProfile({ ...profile, street: v })} />
+        <TextField label={t('profile.city')} value={profile.city} onChangeText={(v) => setProfile({ ...profile, city: v })} />
+        <TextField label={t('profile.email')} value={profile.email} onChangeText={(v) => setProfile({ ...profile, email: v })} keyboardType="email-address" autoCapitalize="none" />
+        <TextField label={t('profile.phone')} value={profile.phone} onChangeText={(v) => setProfile({ ...profile, phone: v })} keyboardType="phone-pad" />
+        <Button label={t('profile.save')} onPress={() => void saveProfile()} />
       </Card>
 
       <AiConnectionSection />
 
-      <SectionTitle>Unterschrift</SectionTitle>
+      <SectionTitle>{t('profile.signature')}</SectionTitle>
       <Card>
         {settings.signaturePath ? (
           <View style={styles.signature}>
@@ -101,36 +110,36 @@ export const ProfileScreen = () => {
               <Path d={settings.signaturePath} fill="none" stroke="#1F2A44" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />
             </Svg>
           </View>
-        ) : <BodyText muted>Noch keine Unterschrift.</BodyText>}
-        <Button label="Unterschrift zeichnen" variant="secondary" icon="signature" onPress={() => openSheet({ kind: 'signature' })} />
+        ) : <BodyText muted>{t('profile.noSignature')}</BodyText>}
+        <Button label={t('profile.drawSignature')} variant="secondary" icon="signature" onPress={() => openSheet({ kind: 'signature' })} />
       </Card>
 
-      <SectionTitle>Darstellung</SectionTitle>
-      <SwitchRow label="Dunkler Modus" value={settings.theme === 'dark'} onChange={(v) => void updateSettings({ theme: v ? 'dark' : 'light' })} />
+      <SectionTitle>{t('profile.appearance')}</SectionTitle>
+      <SwitchRow label={t('profile.dark')} value={settings.theme === 'dark'} onChange={(v) => void updateSettings({ theme: v ? 'dark' : 'light' })} />
 
-      <SectionTitle>Standard-Erinnerungen</SectionTitle>
+      <SectionTitle>{t('profile.reminders')}</SectionTitle>
       {(Object.keys(REMINDER_LABEL) as (keyof ReminderDefaults)[]).map((k) => (
-        <SwitchRow key={k} label={REMINDER_LABEL[k]} detail="um 08:00 Uhr" value={settings.defaultReminders[k]} onChange={(v) => void updateSettings({ defaultReminders: { ...settings.defaultReminders, [k]: v } })} />
+        <SwitchRow key={k} label={t(REMINDER_LABEL[k])} detail={t('profile.at8')} value={settings.defaultReminders[k]} onChange={(v) => void updateSettings({ defaultReminders: { ...settings.defaultReminders, [k]: v } })} />
       ))}
 
-      <SectionTitle>Sicherheit & Datenschutz</SectionTitle>
-      <SwitchRow label="App-Sperre" detail="PIN oder Face ID / Fingerabdruck; sperrt nach 5 Minuten im Hintergrund" value={pinSetup || settings.lockEnabled} onChange={toggleLock} />
-      {pinSetup ? <PinSetup onDone={() => { setPinSetup(false); showToast('PIN gespeichert – App-Sperre ist an'); }} /> : null}
-      <SwitchRow label="Datenschutz-Modus" detail="Name, Anschrift und sensible Nummern vor dem Senden auf dem Handy durch Platzhalter ersetzen" value={settings.privacyMode} onChange={(v) => void updateSettings({ privacyMode: v })} />
-      <SwitchRow label="Beträge auf Sperrbildschirm ausblenden" detail="Mitteilungen zeigen dann keinen Euro-Betrag" value={settings.hideAmountsOnLockScreen} onChange={(v) => void updateSettings({ hideAmountsOnLockScreen: v })} />
+      <SectionTitle>{t('profile.security')}</SectionTitle>
+      <SwitchRow label={t('profile.lock')} detail={t('profile.lockHint')} value={pinSetup || settings.lockEnabled} onChange={toggleLock} />
+      {pinSetup ? <PinSetup onDone={() => { setPinSetup(false); showToast(t('profile.pinSaved')); }} /> : null}
+      <SwitchRow label={t('profile.privacy')} detail={t('profile.privacyHint')} value={settings.privacyMode} onChange={(v) => void updateSettings({ privacyMode: v })} />
+      <SwitchRow label={t('profile.hideAmounts')} detail={t('profile.hideAmountsHint')} value={settings.hideAmountsOnLockScreen} onChange={(v) => void updateSettings({ hideAmountsOnLockScreen: v })} />
 
       <BackupSection />
 
-      <SectionTitle>Daten</SectionTitle>
+      <SectionTitle>{t('profile.data')}</SectionTitle>
       <Card>
-        <BodyText muted>Löscht alle Briefe, Bilder, Erinnerungen, dein Profil und alle Einstellungen auf diesem Handy. Eine Sicherung in Google Drive bleibt erhalten.</BodyText>
+        <BodyText muted>{t('profile.wipeHint')}</BodyText>
         {!confirmWipe ? (
-          <Button label="Alle Daten löschen" variant="danger" icon="trash" onPress={() => setConfirmWipe(true)} />
+          <Button label={t('profile.wipe')} variant="danger" icon="trash" onPress={() => setConfirmWipe(true)} />
         ) : (
           <>
-            <Text style={[styles.error, { color: c.traffic.red.fg }]}>Wirklich alles löschen? Das kann nicht rückgängig gemacht werden.</Text>
-            <Button label="Endgültig löschen" variant="danger" icon="trash" onPress={() => void run(wipeEverything)} />
-            <Button label="Abbrechen" variant="ghost" onPress={() => setConfirmWipe(false)} />
+            <Text style={[styles.error, { color: c.traffic.red.fg }]}>{t('profile.wipeConfirm')}</Text>
+            <Button label={t('profile.wipeFinal')} variant="danger" icon="trash" onPress={() => void run(wipeEverything)} />
+            <Button label={t('common.cancel')} variant="ghost" onPress={() => setConfirmWipe(false)} />
           </>
         )}
       </Card>
@@ -139,7 +148,6 @@ export const ProfileScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  title: { fontSize: TYPE.title, fontWeight: '800' },
   error: { fontSize: TYPE.small, fontWeight: '700' },
   signature: { width: '100%', aspectRatio: SIGNATURE_BOX.width / SIGNATURE_BOX.height, backgroundColor: '#FFFFFF', borderRadius: 12 },
 });

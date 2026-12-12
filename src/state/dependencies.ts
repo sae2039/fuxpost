@@ -4,8 +4,10 @@ import { migrate } from '../data/migrations';
 import { LetterRepository } from '../data/letterRepository';
 import { expoScanner, expoDocumentPicker, expoOcr } from '../platform/expo/capture';
 import {
-  expoNotifications, expoBiometrics, expoDocumentOutput, expoFiles, expoNetwork, expoCrypto, expoKeyStore, expoBackupKey, expoAiKey, systemClock, uuidIds,
+  expoNotifications, expoBiometrics, expoDocumentOutput, expoFiles, expoNetwork, expoCrypto, expoKeyStore, expoBackupKey, expoAiKey, systemClock, uuidIds, wifiIpAddress,
 } from '../platform/expo/device';
+import { createNetworkScanner } from '../platform/expo/networkScanner';
+import { expoCamera } from '../platform/expo/camera';
 import { createConfiguredAiClient } from '../platform/ai';
 import { createGoogleDriveCloud } from '../platform/googleDriveCloud';
 import { googleAuth } from '../platform/expo/googleAuth';
@@ -33,6 +35,9 @@ export const createDependencies = async (): Promise<AppDeps> => {
     backupKey: expoBackupKey,
     clock: systemClock,
     ids: uuidIds,
+    locale: Intl.DateTimeFormat().resolvedOptions().locale,
+    networkScanner: createNetworkScanner((input, init) => fetch(input, init), expoFiles, wifiIpAddress),
+    camera: expoCamera,
     scanner: expoScanner,
     picker: expoDocumentPicker,
     biometrics: expoBiometrics,

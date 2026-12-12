@@ -1,8 +1,6 @@
 /** @file gemini.ts — Adapter for Google Gemini (generateContent with JSON response schema). */
 import type { AiClient } from '../ports';
 import type { AiConnection } from '../../domain/aiConnection';
-import { ANALYSIS_JSON_SCHEMA } from '../../domain/analysisSchema';
-import { SYSTEM_PROMPT } from '../../domain/analysisPrompt';
 import { postJson, parseModelJson } from './aiErrors';
 
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -15,11 +13,11 @@ type GeminiResponse = { candidates?: { content?: { parts?: { text?: unknown }[] 
  */
 export const createGeminiClient = (conn: AiConnection, key: string, fetchFn: typeof fetch = fetch): AiClient => ({
   /** Sends one generateContent request and returns the parsed JSON answer. */
-  async analyze(text) {
+  async generateJson(task) {
     const data = (await postJson(fetchFn, `${BASE_URL}/${encodeURIComponent(conn.model)}:generateContent`, { 'x-goog-api-key': key }, {
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents: [{ role: 'user', parts: [{ text }] }],
-      generationConfig: { temperature: 0, responseMimeType: 'application/json', responseJsonSchema: ANALYSIS_JSON_SCHEMA },
+      systemInstruction: { parts: [{ text: task.system }] },
+      contents: [{ role: 'user', parts: [{ text: task.user }] }],
+      generationConfig: { temperature: 0, responseMimeType: 'application/json', responseJsonSchema: task.schema },
     })) as GeminiResponse;
     return parseModelJson(data.candidates?.[0]?.content?.parts?.[0]?.text);
   },

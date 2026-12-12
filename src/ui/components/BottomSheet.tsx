@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/useTheme';
 import { Icon } from '../icons/Icon';
 import { TYPE } from '../theme/tokens';
+import { useDirection, useT } from '../i18n';
 
 /**
  * Shows content in a bottom sheet; tapping the backdrop or the close button closes it.
@@ -12,15 +13,17 @@ import { TYPE } from '../theme/tokens';
  */
 export const BottomSheet = ({ title, onClose, testID, children }: { title: string; onClose: () => void; testID?: string; children: React.ReactNode }) => {
   const c = useTheme();
+  const t = useT();
+  const direction = useDirection();
   const insets = useSafeAreaInsets();
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.root}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Schließen" accessibilityRole="button" />
+      <View style={[styles.root, { direction }]}>
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('common.close')} accessibilityRole="button" />
         <View testID={testID} style={[styles.sheet, { backgroundColor: c.bg, paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">{title}</Text>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Sheet schließen" style={styles.close}>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common.closeSheet')} style={styles.close}>
               <Icon name="close" color={c.text} />
             </Pressable>
           </View>

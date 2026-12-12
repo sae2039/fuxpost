@@ -1,25 +1,27 @@
-/** @file aiErrors.ts — Error kinds of the AI connection with user-facing German messages, plus the shared HTTP call with timeout. */
+/** @file aiErrors.ts — Error kinds of the AI connection with user-facing messages (keys ai.<kind>), plus the shared HTTP call with timeout. */
+import { de } from '../../i18n/de';
+import { UserError } from '../../domain/userError';
 
 /** What went wrong talking to the user's AI model. */
 export type AiErrorKind = 'auth' | 'model' | 'network' | 'timeout' | 'rate' | 'server' | 'invalid' | 'noConnection';
 
-/** Message shown to the user for each error kind. */
+/** German message for each error kind. */
 export const AI_ERROR_MESSAGES: Record<AiErrorKind, string> = {
-  auth: 'Der API-Schlüssel wurde abgelehnt. Prüfe ihn beim Anbieter.',
-  model: 'Dieses Modell kennt der Anbieter nicht. Wähle ein anderes.',
-  network: 'Keine Verbindung zum Anbieter. Prüfe Internet und Adresse.',
-  timeout: 'Der Anbieter hat zu lange gebraucht. Versuch es gleich noch einmal.',
-  rate: 'Zu viele Anfragen oder Guthaben aufgebraucht. Warte kurz oder prüfe dein Konto.',
-  server: 'Beim Anbieter ist gerade ein Fehler aufgetreten.',
-  invalid: 'Die Antwort passt nicht zum erwarteten Format. Versuch ein anderes Modell.',
-  noConnection: 'Noch keine KI verbunden.',
+  auth: de['ai.auth'],
+  model: de['ai.model'],
+  network: de['ai.network'],
+  timeout: de['ai.timeout'],
+  rate: de['ai.rate'],
+  server: de['ai.server'],
+  invalid: de['ai.invalid'],
+  noConnection: de['ai.noConnection'],
 };
 
 /** Thrown by every AI adapter; the message is safe to show (never contains the key). */
-export class AiError extends Error {
+export class AiError extends UserError {
   /** @param kind Error kind. */
   constructor(public readonly kind: AiErrorKind) {
-    super(AI_ERROR_MESSAGES[kind]);
+    super(`ai.${kind}`);
     this.name = 'AiError';
   }
 }

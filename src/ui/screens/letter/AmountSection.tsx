@@ -7,6 +7,7 @@ import { Badge } from '../../components/Badge';
 import { Icon } from '../../icons/Icon';
 import { useTheme } from '../../theme/useTheme';
 import { AMOUNT_KIND_LABEL } from '../../hooks';
+import { useT } from '../../i18n';
 import { CheckBadge } from './CheckBadge';
 import { letterStyles as styles } from './letterStyles';
 
@@ -25,10 +26,11 @@ const AmountKindBadge = ({ letter }: { letter: Letter }) => {
  */
 const TransferData = ({ letter }: { letter: Letter }) => {
   const c = useTheme();
+  const t = useT();
   if (paymentGuard(letter) !== 'pay') return null;
   return (
     <View style={[styles.pay, { backgroundColor: c.bg }]}>
-      <Text style={[styles.small, { color: c.muted }]}>Überweisung</Text>
+      <Text style={[styles.small, { color: c.muted }]}>{t('letter.transfer')}</Text>
       {letter.iban ? <Text selectable style={[styles.body, { color: c.text }]}>{`IBAN: ${letter.iban}`}</Text> : null}
       {letter.paymentReference ? <Text selectable style={[styles.body, { color: c.text }]}>{`Verwendungszweck: ${letter.paymentReference}`}</Text> : null}
     </View>
@@ -41,16 +43,17 @@ const TransferData = ({ letter }: { letter: Letter }) => {
  */
 export const AmountSection = ({ letter }: { letter: Letter }) => {
   const c = useTheme();
+  const t = useT();
   const hasAmount = letter.amountValue !== null;
   return (
     <>
       <View style={styles.factRow}>
         <Icon name="creditCard" color={c.accentText} />
         <View style={styles.factTexts}>
-          <Text style={[styles.label, { color: c.muted }]}>Betrag</Text>
-          <Text style={[styles.factValue, { color: c.text }]}>{hasAmount ? formatEuro(letter.amountValue as number) : 'Kein Betrag'}</Text>
+          <Text style={[styles.label, { color: c.muted }]}>{t('letter.amount')}</Text>
+          <Text style={[styles.factValue, { color: c.text }]}>{hasAmount ? formatEuro(letter.amountValue as number) : t('letter.noAmount')}</Text>
           <AmountKindBadge letter={letter} />
-          {letter.amountSource ? <Text style={[styles.quote, { color: c.muted }]}>{`Im Brief: „${letter.amountSource}“`}</Text> : null}
+          {letter.amountSource ? <Text style={[styles.quote, { color: c.muted }]}>{t('letter.inLetter', { quote: letter.amountSource })}</Text> : null}
         </View>
         {hasAmount ? <CheckBadge verified={letter.verified} confidence={letter.confidenceAmount} /> : null}
       </View>

@@ -1,13 +1,13 @@
 /** @file LetterScreen.tsx — Letter card in fixed order: head, debit banner, todo, deadline/amount with checks, explanation/original, timeline, action bar (spec H1–H6, A2, A3, S4). */
 import React, { useEffect } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Text } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../state/AppContext';
 import type { Letter, TimelineEvent } from '../../domain/types';
 import { deleteLetter } from '../../services/letterActions';
 import type { RootStackParamList } from '../navigation/types';
-import { Card, BodyText } from '../components/Screen';
+import { Screen, Card, BodyText } from '../components/Screen';
+import { useFolderLabel, useT } from '../i18n';
 import { Button } from '../components/Button';
 import { Icon, folderIcon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
@@ -66,41 +66,34 @@ export const LetterScreen = (props: Props) => {
   const { navigation } = props;
   const { letterId } = props.route.params;
   const c = useTheme();
-  const insets = useSafeAreaInsets();
+  const t = useT();
+  const folderLabel = useFolderLabel();
   const today = useNow();
   const letter = useLetter(letterId);
   const events = useApp((s) => s.events[letterId] ?? NO_EVENTS);
   useFollowUpAfterScan(props);
 
-  if (!letter) return <View testID="screen-letter" style={{ flex: 1, backgroundColor: c.bg }} />;
+  if (!letter) return <Screen testID="screen-letter" title="" onBack={() => navigation.goBack()}>{null}</Screen>;
 
   return (
-    <View testID="screen-letter" style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
-      <View style={styles.topBar}>
-        <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Zurück" style={styles.back}>
-          <Icon name="back" color={c.text} />
-        </Pressable>
-        <View style={[styles.folder, { backgroundColor: c.tint }]}>
-          <Icon name={folderIcon(letter.folder)} size={16} color={c.tintText} />
-          <Text style={[styles.small, { color: c.tintText }]}>{letter.folder}</Text>
-        </View>
-      </View>
-
-      <ScrollView contentContainerStyle={styles.content}>
-        <SampleNote letter={letter} onRemoved={() => navigation.goBack()} />
-        <LetterHead letter={letter} today={today} />
-        <Card>
-          <Text style={[styles.label, { color: c.muted }]}>Was muss ich tun?</Text>
-          <Text style={[styles.todo, { color: c.text }]}>{letter.todo}</Text>
-        </Card>
-        <DebitBanner letter={letter} />
-        <FactsCard letter={letter} today={today} />
-        <ExplanationCard letter={letter} />
-        <TimelineCard events={events} />
-        <Text style={[styles.hint, { color: c.muted }]}>Fuxpost erklärt Briefe, ist aber keine Rechtsberatung.</Text>
-      </ScrollView>
-
-      <ActionBar letter={letter} />
-    </View>
+    <Screen
+      testID="screen-letter"
+      title={folderLabel(letter.folder)}
+      onBack={() => navigation.goBack()}
+      right={<Icon name={folderIcon(letter.folder)} color={c.accentText} />}
+      footer={<ActionBar letter={letter} />}
+    >
+      <SampleNote letter={letter} onRemoved={() => navigation.goBack()} />
+      <LetterHead letter={letter} today={today} />
+      <Card>
+        <Text style={[styles.label, { color: c.muted }]}>{t('letter.todo')}</Text>
+        <Text style={[styles.todo, { color: c.text }]}>{letter.todo}</Text>
+      </Card>
+      <DebitBanner letter={letter} />
+      <FactsCard letter={letter} today={today} />
+      <ExplanationCard letter={letter} />
+      <TimelineCard events={events} />
+      <Text style={[styles.hint, { color: c.muted }]}>{t('letter.noLegalAdvice')}</Text>
+    </Screen>
   );
 };

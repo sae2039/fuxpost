@@ -1,6 +1,7 @@
 /** @file letterRepository.ts — Reads and writes all local data through the SqlDatabase interface. */
 import type { SqlDatabase } from './sqlDatabase';
 import type { Letter, Sender, TimelineEvent, Settings } from '../domain/types';
+import type { LetterLayout } from '../domain/letterLayouts';
 
 /** One stored page image of a letter. */
 export type Page = { id: string; letterId: string; number: number; imagePath: string; ocrConfidence: number };
@@ -12,7 +13,21 @@ type Reminder = { id: string; letterId: string; at: string; channel: 'push'; not
 export type SendWay = 'print' | 'pdf' | 'email';
 
 /** An outgoing letter in the send log and the "Gesendet" folder. */
-export type SentDraft = { id: string; letterId: string | null; way: SendWay; to: string; subject: string; body: string; sentAt: string };
+export type SentDraft = { id: string; letterId: string | null; way: SendWay; to: string; subject: string; body: string; sentAt: string; layout: LetterLayout };
+
+/** Fields added to letters after the first version, with the value old rows get. */
+const LETTER_DEFAULTS: Pick<Letter, 'letterLanguage' | 'explanationNative' | 'todoNative' | 'nativeLanguage'> = {
+  letterLanguage: 'de',
+  explanationNative: null,
+  todoNative: null,
+  nativeLanguage: null,
+};
+
+/**
+ * Parses a stored letter and fills fields that older rows do not have.
+ * @param data JSON text of the row.
+ */
+const parseLetter = (data: string): Letter => ({ ...LETTER_DEFAULTS, ...(JSON.parse(data) as Partial<Letter>) }) as Letter;
 
 /** Settings used before anything is stored. */
 export const DEFAULT_SETTINGS: Settings = {
@@ -32,13 +47,15 @@ export const DEFAULT_SETTINGS: Settings = {
   aiConnection: null,
   aiPreviewSeen: false,
   aiLastError: null,
+  language: null,
+  letterLayout: 'din5008',
 };
 
 type DataRow = { data: string };
 type PageRow = { id: string; letter_id: string; number: number; image_path: string; ocr_confidence: number };
 type EventRow = { id: string; letter_id: string; date: string; kind: TimelineEvent['kind']; text: string };
 type ReminderRow = { id: string; letter_id: string; at: string; channel: 'push'; notification_id: string };
-type DraftRow = { id: string; letter_id: string | null; way: SendWay; recipient: string; subject: string; body: string; sent_at: string };
+type DraftRow = { id: string; letter_id: string | null; way: SendWay; recipient: string; subject: string; body: string; sent_at: string; layout: LetterLayout };
 
 /**
  * Maps a page row to a Page.
@@ -65,13 +82,13 @@ export class LetterRepository {
   /** Returns a letter or null. */
   async getLetter(id: string): Promise<Letter | null> {
     const rows = await this.db.query<DataRow>('SELECT data FROM letters WHERE id = ?', [id]);
-    return rows[0] ? (JSON.parse(rows[0].data) as Letter) : null;
+    return rows[0] ? parseLetter(rows[0].data) : null;
   }
 
   /** Returns all letters. */
   async listLetters(): Promise<Letter[]> {
     const rows = await this.db.query<DataRow>('SELECT data FROM letters ORDER BY rowid');
-    return rows.map((r) => JSON.parse(r.data) as Letter);
+    return rows.map((r) => parseLetter(r.data));
   }
 
   /** Deletes a letter together with its pages, events and reminders. */
@@ -165,13 +182,13 @@ export class LetterRepository {
 
   /** Stores an outgoing letter in the send log. */
   async saveSentDraft(d: SentDraft): Promise<void> {
-    await this.db.execute('INSERT OR REPLACE INTO drafts (id, letter_id, way, recipient, subject, body, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [d.id, d.letterId, d.way, d.to, d.subject, d.body, d.sentAt]);
+    await this.db.execute('INSERT OR REPLACE INTO drafts (id, letter_id, way, recipient, subject, body, sent_at, layout) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [d.id, d.letterId, d.way, d.to, d.subject, d.body, d.sentAt, d.layout ?? 'din5008']);
   }
 
   /** Returns the send log, newest first. */
   async listSentDrafts(): Promise<SentDraft[]> {
     const rows = await this.db.query<DraftRow>('SELECT * FROM drafts ORDER BY sent_at DESC');
-    return rows.map((r) => ({ id: r.id, letterId: r.letter_id, way: r.way, to: r.recipient, subject: r.subject, body: r.body, sentAt: r.sent_at }));
+    return rows.map((r) => ({ id: r.id, letterId: r.letter_id, way: r.way, to: r.recipient, subject: r.subject, body: r.body, sentAt: r.sent_at, layout: r.layout ?? 'din5008' }));
   }
 
   /** Returns the settings, filled up with defaults for missing fields. */

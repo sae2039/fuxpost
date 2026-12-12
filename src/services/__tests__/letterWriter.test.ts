@@ -1,0 +1,43 @@
+/** @file letterWriter.test.ts — Tests the AI-written letter from a short description. */
+import { writeLetterWithAi } from '../letterWriter';
+import { createServiceTestDeps } from '../testing/testDeps';
+import { AiError } from '../../platform/ai/aiErrors';
+
+const PROFILE = { name: 'Anna Beispiel', street: 'Lindenweg 3', city: '40822 Mettmann', email: '', phone: '' };
+
+const setup = async (privacyMode: boolean) => {
+  const deps = await createServiceTestDeps();
+  await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), privacyMode, profile: PROFILE, aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null } });
+  return deps;
+};
+
+describe('writeLetterWithAi', () => {
+  it('liefert_den_brief_der_ki', async () => {
+    const deps = await setup(false);
+    deps.ai.response = { to: 'Telefon AG', subject: 'Kündigung', body: 'Sehr geehrte Damen und Herren,\n\nich kündige.\n\nMit freundlichen Grüßen\nAnna Beispiel' };
+    expect(await writeLetterWithAi(deps, 'Handyvertrag kündigen')).toEqual({ to: 'Telefon AG', subject: 'Kündigung', body: expect.stringContaining('ich kündige') });
+    expect(deps.ai.tasks[0].name).toBe('letter_writing');
+    expect(deps.ai.received[0]).toContain('Handyvertrag kündigen');
+  });
+  it('datenschutz_schwaerzt_und_setzt_zurueck', async () => {
+    const deps = await setup(true);
+    deps.ai.response = { to: 'Vermieter', subject: 'Mangel', body: 'Mit freundlichen Grüßen\n[NAME_1]' };
+    const draft = await writeLetterWithAi(deps, 'Ich, Anna Beispiel, habe Schimmel im Bad');
+    expect(deps.ai.received[0]).not.toContain('Anna');
+    expect(deps.ai.received[0]).toContain('[NAME_1]');
+    expect(draft.body).toContain('Anna Beispiel');
+  });
+  it('ohne_verbindung_fehler', async () => {
+    const deps = await setup(false);
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), aiConnection: null });
+    const e = await writeLetterWithAi(deps, 'x').then(() => null, (err: unknown) => err);
+    expect((e as AiError).kind).toBe('noConnection');
+    expect(deps.ai.received).toEqual([]);
+  });
+  it('falsches_format_fehler', async () => {
+    const deps = await setup(false);
+    deps.ai.response = { to: 'A' };
+    const e = await writeLetterWithAi(deps, 'x').then(() => null, (err: unknown) => err);
+    expect((e as AiError).kind).toBe('invalid');
+  });
+});

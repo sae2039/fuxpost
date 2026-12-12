@@ -7,13 +7,13 @@ import { AI_PROVIDERS, validateConnection, type AiConnection, type AiProvider } 
 import { saveAiConnection, testAiConnection } from '../../services/aiConnectionService';
 import type { RootStackParamList } from '../navigation/types';
 import { Screen, Card, BodyText } from '../components/Screen';
-import { ScreenHeader } from '../components/ScreenHeader';
 import { Button, IconButton } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { TextField } from '../components/TextField';
 import { Fuxi } from '../icons/Fuxi';
 import { Icon, type IconName } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
+import { useErrorText, useT } from '../i18n';
 import { TYPE } from '../theme/tokens';
 
 /** Providers in the order the assistant lists them. */
@@ -180,6 +180,8 @@ const savedToast = (count: number): string => {
  */
 const useConnectionActions = (conn: AiConnection, typedKey: string, stored: boolean, canPreview: boolean, onSaved: () => void) => {
   const deps = useDeps();
+  const t = useT();
+  const errorText = useErrorText();
   const run = useApp((s) => s.run);
   const confirmSend = useApp((s) => s.confirmSend);
   const [error, setError] = useState<string | null>(null);
@@ -201,7 +203,7 @@ const useConnectionActions = (conn: AiConnection, typedKey: string, stored: bool
     if (k === null) return;
     setProbe({ state: 'busy' });
     const r = await testAiConnection(conn, k, deps.fetch);
-    setProbe(r.ok ? { state: 'ok' } : { state: 'failed', message: r.message });
+    setProbe(r.ok ? { state: 'ok' } : { state: 'failed', message: t(r.key) });
   };
 
   /** Tests with the sample letter, then stores the connection; the key goes to the Keychain / Keystore. */
@@ -215,7 +217,7 @@ const useConnectionActions = (conn: AiConnection, typedKey: string, stored: bool
       try {
         return await saveAiConnection(canPreview ? { ...d, confirmSend } : d, conn, k);
       } catch (e) {
-        if (e instanceof Error) setProbe({ state: 'failed', message: e.message });
+        setProbe({ state: 'failed', message: errorText(e) });
         throw e;
       }
     }, savedToast);
@@ -238,29 +240,51 @@ const ConnectionForm = ({ provider, current, canPreview, onSaved }: { provider: 
   const [baseUrl, setBaseUrl] = useState(same?.baseUrl ?? '');
   const [key, setKey] = useState('');
   const conn: AiConnection = { provider, model, baseUrl: provider === 'custom' ? baseUrl : info.baseUrl };
-  const { error, probe, saving, test, save } = useConnectionActions(conn, key, same !== null, canPreview, onSaved);
-  const busy = probe.state === 'busy';
+  const actions = useConnectionActions(conn, key, same !== null, canPreview, onSaved);
 
   return (
     <>
-      <View style={styles.formHead}>
-        <ProviderBadge provider={provider} size={56} />
-        <View style={styles.providerText}>
-          <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{info.label}</Text>
-          <BodyText muted>{info.hint}</BodyText>
-        </View>
-      </View>
+      <FormHead provider={provider} />
       {provider === 'custom' ? <ServerCard value={baseUrl} onChange={setBaseUrl} /> : null}
       <KeyCard provider={provider} value={key} onChange={setKey} stored={same !== null} />
       <ModelCard provider={provider} value={model} onChange={setModel} />
-      {error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : null}
-      <ProbeResult probe={probe} />
+      {actions.error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{actions.error}</Text> : null}
+      <ProbeResult probe={actions.probe} />
       <Text style={[styles.help, { color: c.muted }]}>Vor dem Speichern schickt Fuxpost einen erfundenen Probebrief an die KI und prüft, ob sie ihn richtig liest.</Text>
-      <View style={styles.actions}>
-        <Button label={busy ? 'Teste …' : 'Verbindung testen'} variant="secondary" icon="check" disabled={busy || saving} grow onPress={() => void test()} />
-        <Button label={saving ? 'Prüft …' : 'Speichern'}disabled={saving} grow onPress={() => void save()} />
-      </View>
+      <FormButtons {...actions} />
     </>
+  );
+};
+
+/**
+ * Badge, name and hint of the chosen provider.
+ * @param props Provider.
+ */
+const FormHead = ({ provider }: { provider: AiProvider }) => {
+  const c = useTheme();
+  const info = AI_PROVIDERS[provider];
+  return (
+    <View style={styles.formHead}>
+      <ProviderBadge provider={provider} size={56} />
+      <View style={styles.providerText}>
+        <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{info.label}</Text>
+        <BodyText muted>{info.hint}</BodyText>
+      </View>
+    </View>
+  );
+};
+
+/**
+ * "Verbindung testen" and "Speichern" with their busy states.
+ * @param props Probe state, saving flag, test and save.
+ */
+const FormButtons = ({ probe, saving, test, save }: Pick<ReturnType<typeof useConnectionActions>, 'probe' | 'saving' | 'test' | 'save'>) => {
+  const busy = probe.state === 'busy';
+  return (
+    <View style={styles.actions}>
+      <Button label={busy ? 'Teste …' : 'Verbindung testen'} variant="secondary" icon="check" disabled={busy || saving} grow onPress={() => void test()} />
+      <Button label={saving ? 'Prüft …' : 'Speichern'} disabled={saving} grow onPress={() => void save()} />
+    </View>
   );
 };
 
@@ -274,7 +298,8 @@ export const AiConnectAssistant = ({ onDone, onExit, canPreview = true }: { onDo
   return (
     <Screen
       testID="screen-aiConnect"
-      header={<ScreenHeader title={provider ? 'KI verbinden' : 'KI wählen'} onBack={() => (provider ? setProvider(null) : onExit())} />}
+      title={provider ? 'KI verbinden' : 'KI wählen'}
+      onBack={() => (provider ? setProvider(null) : onExit())}
     >
       {provider
         ? <ConnectionForm key={provider} provider={provider} current={current} canPreview={canPreview} onSaved={onDone} />

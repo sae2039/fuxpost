@@ -1,5 +1,7 @@
 /** @file types.ts — Core data types of Fuxpost (letters, senders, timeline, settings), shared by all layers. */
 import type { AiConnection } from './aiConnection';
+import type { Language } from '../i18n/languages';
+import type { LetterLayout } from './letterLayouts';
 
 /** Kind of letter as detected by the analysis (spec E9). */
 export type LetterType =
@@ -56,6 +58,13 @@ export type Letter = {
   originalText: string;
   todo: string;
   explanation: string;
+  /** ISO 639-1 code of the letter's language ("de"). */
+  letterLanguage: string;
+  /** Explanation and todo in the user's native language; null until explained. */
+  explanationNative: string | null;
+  todoNative: string | null;
+  /** Language of explanationNative / todoNative. */
+  nativeLanguage: Language | null;
   isSample: boolean;
   aiAnalyzedAt: string | null;
   privacyModeActive: boolean;
@@ -119,6 +128,10 @@ export type Settings = {
   aiPreviewSeen: boolean;
   /** Message of the last lasting AI failure (key, model, credit …); null after the next success. */
   aiLastError: string | null;
+  /** App and native language; null = device language. */
+  language: Language | null;
+  /** Default look of new letters. */
+  letterLayout: LetterLayout;
 };
 
 /** Letter content for the editor, the DIN 5008 preview and sending. */

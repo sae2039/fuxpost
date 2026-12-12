@@ -101,13 +101,38 @@ describe('K8 new letter', () => {
   });
 });
 
+describe('F1 letter layouts', () => {
+  it('previews and sends the modern layout', async () => {
+    const deps = await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile } });
+    await renderApp(deps);
+    await replyWithInstallments();
+    const editor = within(screen.getByTestId('screen-editor'));
+    ['DIN 5008', 'Modern', 'Schlicht'].forEach((l) => expect(editor.getByText(l)).toBeTruthy());
+    await fireEvent.press(editor.getByText('Modern'));
+    await fireEvent.press(editor.getByText('Vorschau'));
+    expect(editor.getByTestId('preview-modern')).toBeTruthy();
+    await fireEvent.press(editor.getByText('Fertig – drucken oder senden'));
+    await fireEvent.press(within(await screen.findByTestId('sheet-send')).getByText('Als PDF teilen'));
+    await screen.findByTestId('screen-sent');
+    expect((await deps.repo.listSentDrafts())[0].layout).toBe('modern');
+    expect(deps.output.calls[0].arg).toContain('#F26B1D');
+  });
+  it('starts with the layout chosen last', async () => {
+    await renderApp(await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile, letterLayout: 'minimal' } }));
+    await replyWithInstallments();
+    const editor = within(screen.getByTestId('screen-editor'));
+    await fireEvent.press(editor.getByText('Vorschau'));
+    expect(editor.getByTestId('preview-minimal')).toBeTruthy();
+  });
+});
+
 describe('K9 preview and sending', () => {
   it('previews DIN 5008, shares as PDF, logs it and links it to the letter', async () => {
     const deps = await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile, signaturePath: 'M0 0 L10 5' } });
     await renderApp(deps);
     await replyWithInstallments();
     const editor = within(screen.getByTestId('screen-editor'));
-    await fireEvent.press(editor.getByText('Vorschau DIN 5008'));
+    await fireEvent.press(editor.getByText('Vorschau'));
     expect(editor.getByText('Ali E. · Musterstraße 1 · 40822 Mettmann')).toBeTruthy();
     expect(editor.getByTestId('signature')).toBeTruthy();
     await fireEvent.press(editor.getByText('Fertig – drucken oder senden'));

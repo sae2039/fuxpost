@@ -1,4 +1,5 @@
 /** @file aiConnection.ts — The user's own AI connection: provider catalogue and the rules of the connection form. */
+import { isLocalHost, urlHost } from './localHost';
 
 /** Supported provider families; "custom" is any OpenAI-compatible server (Ollama, LM Studio, Azure OpenAI …). */
 export type AiProvider = 'mistral' | 'openai' | 'gemini' | 'anthropic' | 'custom';
@@ -73,6 +74,7 @@ export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
 export const validateConnection = (conn: AiConnection, key: string): string | null => {
   if (AI_PROVIDERS[conn.provider].keyRequired && !key.trim()) return 'Bitte gib deinen API-Schlüssel ein.';
   if (conn.provider === 'custom' && !/^https?:\/\/\S+$/i.test(conn.baseUrl?.trim() ?? '')) return 'Bitte gib eine Adresse mit http:// oder https:// ein.';
+  if (conn.provider === 'custom' && /^http:\/\//i.test(conn.baseUrl?.trim() ?? '') && !isLocalHost(urlHost(conn.baseUrl ?? '') ?? '')) return 'Ohne https:// nur im eigenen Netz (z. B. http://192.168.1.5:11434/v1).';
   if (!conn.model.trim()) return 'Bitte wähle ein Modell.';
   return null;
 };

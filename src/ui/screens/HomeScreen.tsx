@@ -7,7 +7,8 @@ import { calcTrafficLight } from '../../domain/trafficLight';
 import { calcDueDate } from '../../domain/dueDate';
 import { daysBetween, formatGermanShort, relativeDueText, weekdayShort } from '../../domain/dates';
 import type { Letter } from '../../domain/types';
-import { Screen, SectionTitle, BodyText } from '../components/Screen';
+import { Screen, SectionTitle, BodyText, SmallText } from '../components/Screen';
+import { useT } from '../i18n';
 import { Button, IconButton } from '../components/Button';
 import { TrafficDot } from '../components/TrafficLightChip';
 import { Fuxi } from '../icons/Fuxi';
@@ -30,24 +31,18 @@ const rowDetail = (l: Letter, senderName: string, today: Date): string => {
 };
 
 /**
- * Greeting, design switch and the bell of the notification centre.
- * @param props Today and number of open letters for the bell badge.
+ * Design switch and the bell of the notification centre, right of the greeting.
+ * @param props Number of open letters for the bell badge.
  */
-const HomeHeader = ({ today, openCount }: { today: Date; openCount: number }) => {
-  const c = useTheme();
-  const profileName = useApp((s) => s.settings.profile.name);
+const HomeActions = ({ openCount }: { openCount: number }) => {
+  const t = useT();
   const isDark = useApp((s) => s.settings.theme === 'dark');
   const updateSettings = useApp((s) => s.updateSettings);
   const openSheet = useApp((s) => s.openSheet);
-  const hello = profileName ? `Hallo ${profileName.split(' ')[0]}` : 'Hallo';
   return (
     <View style={styles.header}>
-      <View style={styles.greeting}>
-        <Text style={[styles.small, { color: c.muted }]}>{`${weekdayShort(today)}, ${formatGermanShort(today)}`}</Text>
-        <Text accessibilityRole="header" style={[styles.hello, { color: c.text }]}>{hello}</Text>
-      </View>
-      <IconButton icon={isDark ? 'sun' : 'moon'} label={isDark ? 'Helles Design' : 'Dunkles Design'} onPress={() => void updateSettings({ theme: isDark ? 'light' : 'dark' })} />
-      <IconButton icon="bell" label="Mitteilungen" badge={openCount} onPress={() => openSheet({ kind: 'notifications' })} />
+      <IconButton icon={isDark ? 'sun' : 'moon'} label={isDark ? t('home.lightDesign') : t('home.darkDesign')} onPress={() => void updateSettings({ theme: isDark ? 'light' : 'dark' })} />
+      <IconButton icon="bell" label={t('home.notifications')} badge={openCount} onPress={() => openSheet({ kind: 'notifications' })} />
     </View>
   );
 };
@@ -58,17 +53,18 @@ const HomeHeader = ({ today, openCount }: { today: Date; openCount: number }) =>
  */
 const HeroCard = ({ hero }: { hero: Hero }) => {
   const c = useTheme();
+  const t = useT();
   const nav = useRootNavigation();
   if (hero.openCount === 0) return null;
   const urgentId = hero.mostUrgentId;
   return (
     <View style={[styles.hero, { backgroundColor: c.hero }]}>
       <View style={styles.heroTexts}>
-        <Text style={[styles.heroCount, { color: c.onHero }]}>{`${hero.openCount} ${hero.openCount === 1 ? 'Brief' : 'Briefe'} offen`}</Text>
+        <Text style={[styles.heroCount, { color: c.onHero }]}>{hero.openCount === 1 ? t('home.openOne') : t('home.openMany', { n: hero.openCount })}</Text>
         <Text style={[styles.small, { color: c.onHero }]}>
-          {hero.nextDue ? `Nächste Frist: ${weekdayShort(hero.nextDue)}, ${formatGermanShort(hero.nextDue)}` : 'Keine Frist offen'}
+          {hero.nextDue ? t('home.nextDue', { date: `${weekdayShort(hero.nextDue)}, ${formatGermanShort(hero.nextDue)}` }) : t('home.noDue')}
         </Text>
-        {urgentId ? <Button label="Jetzt erledigen" onPress={() => nav.openLetter(urgentId)} /> : null}
+        {urgentId ? <Button label={t('home.doNow')} onPress={() => nav.openLetter(urgentId)} /> : null}
       </View>
       <Fuxi mood="hero" size={96} />
     </View>
@@ -81,6 +77,7 @@ const HeroCard = ({ hero }: { hero: Hero }) => {
  */
 const TodoRow = ({ letter, senderName, today }: { letter: Letter; senderName: string; today: Date }) => {
   const c = useTheme();
+  const t = useT();
   const openSheet = useApp((s) => s.openSheet);
   const nav = useRootNavigation();
   return (
@@ -92,7 +89,7 @@ const TodoRow = ({ letter, senderName, today }: { letter: Letter; senderName: st
           <Text style={[styles.small, { color: c.muted }]}>{rowDetail(letter, senderName, today)}</Text>
         </View>
       </Pressable>
-      <Pressable onPress={() => openSheet({ kind: 'done', letterId: letter.id })} accessibilityRole="button" accessibilityLabel={`Erledigt: ${letter.title}`} style={[styles.check, { borderColor: c.border }]}>
+      <Pressable onPress={() => openSheet({ kind: 'done', letterId: letter.id })} accessibilityRole="button" accessibilityLabel={t('home.done', { title: letter.title })} style={[styles.check, { borderColor: c.border }]}>
         <Icon name="check" color={c.muted} />
       </Pressable>
     </View>
@@ -103,20 +100,23 @@ const TodoRow = ({ letter, senderName, today }: { letter: Letter; senderName: st
  * Start screen.
  */
 export const HomeScreen = () => {
+  const t = useT();
   const { today, letters, senders } = useLetterData();
+  const profileName = useApp((s) => s.settings.profile.name);
   const todo = useMemo(() => sortTodo(letters, today), [letters, today.getTime()]);
   const hero = useMemo(() => heroSummary(letters, today), [letters, today.getTime()]);
-  const senderName = (id: string) => senders.find((s) => s.id === id)?.name ?? 'Unbekannter Absender';
+  const senderName = (id: string) => senders.find((s) => s.id === id)?.name ?? t('common.unknownSender');
+  const hello = profileName ? t('home.helloName', { name: profileName.split(' ')[0] }) : t('home.hello');
 
   return (
-    <Screen testID="screen-home">
-      <HomeHeader today={today} openCount={hero.openCount} />
+    <Screen testID="screen-home" title={hello} right={<HomeActions openCount={hero.openCount} />}>
+      <SmallText>{`${weekdayShort(today)}, ${formatGermanShort(today)}`}</SmallText>
       <HeroCard hero={hero} />
-      <SectionTitle>Heute zu tun</SectionTitle>
+      <SectionTitle>{t('home.todo')}</SectionTitle>
       {todo.length === 0 ? (
         <View style={styles.empty}>
           <Fuxi mood="guard" size={88} />
-          <BodyText>Alles erledigt. Fuxi hält Wache.</BodyText>
+          <BodyText>{t('home.empty')}</BodyText>
         </View>
       ) : (
         todo.map((l) => <TodoRow key={l.id} letter={l} senderName={senderName(l.senderId)} today={today} />)
@@ -127,8 +127,6 @@ export const HomeScreen = () => {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  greeting: { flex: 1 },
-  hello: { fontSize: TYPE.title, fontWeight: '800' },
   small: { fontSize: TYPE.small },
   hero: { borderRadius: 22, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 12 },
   heroTexts: { flex: 1, gap: 8 },

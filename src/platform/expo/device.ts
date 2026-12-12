@@ -108,6 +108,12 @@ export const expoFiles: FilePort = {
   },
 };
 
+/** The phone's Wi-Fi IPv4 address, or null when not on Wi-Fi. */
+export const wifiIpAddress = async (): Promise<string | null> => {
+  const s = await NetInfo.fetch();
+  return s.type === 'wifi' ? s.details?.ipAddress ?? null : null;
+};
+
 /** Connectivity via NetInfo. */
 export const expoNetwork: NetworkPort = {
   /** True when the device has a usable connection. */

@@ -1,21 +1,40 @@
-/** @file Screen.tsx — Screen frame (safe area, background colour) and shared card/section building blocks. */
+/** @file Screen.tsx — The page template of the whole app: safe area, background, shared header, scrolling body, footer; plus card and text building blocks. */
 import React from 'react';
 import { ScrollView, Text, View, StyleSheet, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
+import { ScreenHeader } from './ScreenHeader';
+import { useDirection } from '../i18n';
+
+type ScreenProps = {
+  testID: string;
+  /** Page title; shown in the shared header. */
+  title?: string;
+  /** Back action of stacked pages. */
+  onBack?: () => void;
+  /** Element on the right of the header. */
+  right?: React.ReactNode;
+  footer?: React.ReactNode;
+  /** false for pages that manage their own scrolling (camera). */
+  scroll?: boolean;
+  children: React.ReactNode;
+};
 
 /**
- * Full screen with theme background and a scrolling body.
- * @param props Test id, fixed header above and footer below the scroll area, children.
+ * Full page with theme background, shared header and a scrolling body.
+ * @param props Test id, header parts, footer, children.
  */
-export const Screen = ({ testID, header, footer, children }: { testID: string; header?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode }) => {
+export const Screen = ({ testID, title, onBack, right, footer, scroll = true, children }: ScreenProps) => {
   const c = useTheme();
   const insets = useSafeAreaInsets();
+  const direction = useDirection();
   return (
-    <View testID={testID} style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
-      {header}
-      <ScrollView contentContainerStyle={[styles.content, footer ? styles.withFooter : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+    <View testID={testID} style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top, direction }}>
+      {title !== undefined ? <ScreenHeader title={title} onBack={onBack} right={right} /> : null}
+      {scroll
+        ? <ScrollView contentContainerStyle={[styles.content, footer ? styles.withFooter : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+        : <View style={styles.fixed}>{children}</View>}
       {footer}
     </View>
   );
@@ -57,11 +76,32 @@ export const BodyText = ({ muted = false, children }: { muted?: boolean; childre
   return <Text style={[styles.body, { color: muted ? c.muted : c.text }]}>{children}</Text>;
 };
 
+/**
+ * Small secondary text (hints, notes).
+ * @param props Colour override and children.
+ */
+export const SmallText = ({ color, children }: { color?: string; children: React.ReactNode }) => {
+  const c = useTheme();
+  return <Text style={[styles.small, { color: color ?? c.muted }]}>{children}</Text>;
+};
+
+/**
+ * Error or warning line in the traffic-light red, read out by screen readers.
+ * @param props children.
+ */
+export const ErrorText = ({ children }: { children: React.ReactNode }) => {
+  const c = useTheme();
+  return <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.traffic.red.fg }]}>{children}</Text>;
+};
+
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 14, paddingBottom: 140 },
   withFooter: { paddingBottom: 24 },
+  fixed: { flex: 1, padding: 16, gap: 12 },
   footer: { borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 10, flexDirection: 'row', gap: 10 },
   card: { borderRadius: 18, borderWidth: 1, padding: 16, gap: 10 },
   section: { fontSize: TYPE.section, fontWeight: '800', marginTop: 4 },
   body: { fontSize: TYPE.body, lineHeight: 23 },
+  small: { fontSize: TYPE.small, lineHeight: 19 },
+  error: { fontSize: TYPE.small, fontWeight: '700' },
 });

@@ -10,6 +10,40 @@ const setup = async () => {
   return new LetterRepository(db);
 };
 
+describe('old data', () => {
+  it('migrate_runs_twice', async () => {
+    const db = await openSqlJsDatabase();
+    await migrate(db);
+    await expect(migrate(db)).resolves.toBeUndefined();
+  });
+  it('old_draft_row_reads_din5008', async () => {
+    const db = await openSqlJsDatabase();
+    await db.execute('CREATE TABLE drafts (id TEXT PRIMARY KEY, letter_id TEXT, way TEXT NOT NULL, recipient TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, sent_at TEXT NOT NULL)');
+    await db.execute("INSERT INTO drafts VALUES ('d1', NULL, 'pdf', 'A', 'B', 'C', '2026-11-15T09:00:00.000Z')");
+    await migrate(db);
+    const repo = new LetterRepository(db);
+    expect((await repo.listSentDrafts())[0]).toMatchObject({ id: 'd1', layout: 'din5008' });
+    await repo.saveSentDraft({ id: 'd2', letterId: null, way: 'print', to: 'X', subject: 'Y', body: 'Z', sentAt: '2026-11-16T09:00:00.000Z', layout: 'modern' });
+    expect((await repo.listSentDrafts())[0]).toMatchObject({ id: 'd2', layout: 'modern' });
+  });
+  it('old_letter_json_gets_new_fields', async () => {
+    const db = await openSqlJsDatabase();
+    await migrate(db);
+    const old: Record<string, unknown> = { ...makeLetter() };
+    for (const k of ['letterLanguage', 'explanationNative', 'todoNative', 'nativeLanguage']) delete old[k];
+    await db.execute('INSERT INTO letters (id, sender_id, status, data) VALUES (?, ?, ?, ?)', ['l1', 's1', 'open', JSON.stringify(old)]);
+    const repo = new LetterRepository(db);
+    expect(await repo.getLetter('l1')).toMatchObject({ letterLanguage: 'de', explanationNative: null, todoNative: null, nativeLanguage: null });
+    expect((await repo.listLetters())[0].letterLanguage).toBe('de');
+  });
+  it('old_settings_get_language_and_layout', async () => {
+    const db = await openSqlJsDatabase();
+    await migrate(db);
+    await db.execute('INSERT INTO settings (id, data) VALUES (1, ?)', [JSON.stringify({ onboardingDone: true })]);
+    expect(await new LetterRepository(db).getSettings()).toMatchObject({ onboardingDone: true, language: null, letterLayout: 'din5008' });
+  });
+});
+
 describe('LetterRepository', () => {
   it('round-trips a letter including booleans and nulls', async () => {
     const repo = await setup();
@@ -72,8 +106,8 @@ describe('LetterRepository', () => {
   });
   it('stores sent drafts newest first', async () => {
     const repo = await setup();
-    await repo.saveSentDraft({ id: 'd1', letterId: null, way: 'pdf', to: 'A', subject: 'S1', body: 'B', sentAt: '2026-11-15T09:00:00' });
-    await repo.saveSentDraft({ id: 'd2', letterId: 'l1', way: 'print', to: 'B', subject: 'S2', body: 'B', sentAt: '2026-11-16T09:00:00' });
+    await repo.saveSentDraft({ id: 'd1', letterId: null, way: 'pdf', to: 'A', subject: 'S1', body: 'B', sentAt: '2026-11-15T09:00:00', layout: 'din5008' });
+    await repo.saveSentDraft({ id: 'd2', letterId: 'l1', way: 'print', to: 'B', subject: 'S2', body: 'B', sentAt: '2026-11-16T09:00:00', layout: 'din5008' });
     expect((await repo.listSentDrafts()).map((d) => d.id)).toEqual(['d2', 'd1']);
   });
   it('wipes everything', async () => {
