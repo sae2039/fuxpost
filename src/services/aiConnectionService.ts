@@ -12,8 +12,8 @@ import { UserError } from '../domain/userError';
 
 /** The connection test failed; carries the provider's short message (never the key) for the form. */
 export class ConnectionTestError extends UserError {
-  /** @param key Message key of the failure. @param detail Short provider message or null. */
-  constructor(key: MessageKey, public readonly detail: string | null) {
+  /** @param key Message key of the failure. @param detail Short provider message or null. @param tech Technical line (HTTP status, host) or null. */
+  constructor(key: MessageKey, public readonly detail: string | null, public readonly tech: string | null = null) {
     super(key);
     this.name = 'ConnectionTestError';
   }
@@ -32,16 +32,16 @@ const PROBE_LETTER = [
 export const PROBE_MISREAD = de['ai.probeMisread'];
 
 /** Outcome of the connection test; key names the message for the user's language, message is its German text. */
-type TestResult = { ok: true; model: string } | { ok: false; message: string; key: MessageKey; detail: string | null };
+type TestResult = { ok: true; model: string } | { ok: false; message: string; key: MessageKey; detail: string | null; tech: string | null };
 
 /** How many further models are tried when the chosen one is unknown to the provider or cannot do the task. */
 const MAX_FALLBACK_MODELS = 3;
 
 /**
  * Failed test result for a message key.
- * @param key Message key. @param detail Short provider message or null.
+ * @param key Message key. @param detail Short provider message or null. @param tech Technical line or null.
  */
-const failed = (key: MessageKey, detail: string | null = null): TestResult => ({ ok: false, message: de[key], key, detail });
+const failed = (key: MessageKey, detail: string | null = null, tech: string | null = null): TestResult => ({ ok: false, message: de[key], key, detail, tech });
 
 /**
  * True when the answer found the facts of the sample letter: a letter, 42,10 € and the deadline 15.01.2027.
@@ -59,7 +59,7 @@ const probeModel = async (conn: AiConnection, key: string, fetchFn: typeof fetch
   try {
     answer = parseAnalysis(await createAiClient(conn, key.trim(), fetchFn).generateJson(analysisTask(PROBE_LETTER, 'de')));
   } catch (e) {
-    return e instanceof AiError ? failed(e.key, e.detail) : failed('ai.invalid');
+    return e instanceof AiError ? failed(e.key, e.detail, e.tech) : failed('ai.invalid');
   }
   return readProbeCorrectly(answer) ? { ok: true, model: conn.model } : failed('ai.probeMisread');
 };
@@ -90,7 +90,7 @@ export const saveAiConnection = async (deps: ServiceDeps, conn: AiConnection, ke
   const error = validateConnection(conn, key);
   if (error) throw new Error(error);
   const probe = await testAiConnection(conn, key, deps.fetch, candidates);
-  if (!probe.ok) throw new ConnectionTestError(probe.key, probe.detail);
+  if (!probe.ok) throw new ConnectionTestError(probe.key, probe.detail, probe.tech);
   const trimmed = key.trim();
   if (trimmed) await deps.aiKey.set(trimmed);
   else await deps.aiKey.clear();

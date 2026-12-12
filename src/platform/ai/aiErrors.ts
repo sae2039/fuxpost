@@ -20,8 +20,8 @@ export const AI_ERROR_MESSAGES: Record<AiErrorKind, string> = {
 
 /** Thrown by every AI adapter; the message is safe to show (never contains the key). */
 export class AiError extends UserError {
-  /** @param kind Error kind. @param detail Short message of the provider (key removed), or null. */
-  constructor(public readonly kind: AiErrorKind, public readonly detail: string | null = null) {
+  /** @param kind Error kind. @param detail Short message of the provider (key removed), or null. @param tech Technical line (HTTP status or network cause, plus host) for the form, or null. */
+  constructor(public readonly kind: AiErrorKind, public readonly detail: string | null = null, public readonly tech: string | null = null) {
     super(`ai.${kind}`);
     this.name = 'AiError';
   }
@@ -76,6 +76,21 @@ const kindForStatus = (status: number, code: string | null): AiErrorKind => {
 };
 
 /**
+ * Host of a URL, for the technical line of an error ('' when it cannot be read).
+ * @param url Endpoint.
+ */
+const hostOf = (url: string): string => /^https?:\/\/([^/?#]+)/i.exec(url)?.[1] ?? '';
+
+/**
+ * Technical line "what · where" shown to the user, with the key removed.
+ * @param what Status or cause. @param url Endpoint. @param key API key to hide.
+ */
+const techLine = (what: string, url: string, key: string): string => {
+  const hidden = key.length >= 4 ? what.split(key).join('***') : what;
+  return `${hidden.slice(0, DETAIL_MAX)} · ${hostOf(url)}`;
+};
+
+/**
  * Sends one request and returns the parsed response body; every failure becomes an AiError.
  * @param fetchFn fetch implementation. @param url Endpoint. @param init Method, headers and body. @param key API key to hide in messages.
  */
@@ -86,19 +101,20 @@ const request = async (fetchFn: typeof fetch, url: string, init: RequestInit, ke
   try {
     res = await fetchFn(url, { ...init, signal: controller.signal });
   } catch (e) {
-    throw new AiError(e instanceof Error && e.name === 'AbortError' ? 'timeout' : 'network');
+    const aborted = e instanceof Error && e.name === 'AbortError';
+    throw new AiError(aborted ? 'timeout' : 'network', null, techLine(aborted ? 'Zeitüberschreitung' : e instanceof Error ? `${e.name}: ${e.message}` : String(e), url, key));
   } finally {
     clearTimeout(timer);
   }
   const text = await res.text().catch(() => '');
   if (!res.ok) {
     const body = readErrorBody(text);
-    throw new AiError(kindForStatus(res.status, body.code), safeDetail(body.message, key));
+    throw new AiError(kindForStatus(res.status, body.code), safeDetail(body.message, key), techLine(`HTTP ${res.status}`, url, key));
   }
   try {
     return JSON.parse(text) as unknown;
   } catch {
-    throw new AiError('invalid');
+    throw new AiError('invalid', null, techLine(`HTTP ${res.status}, keine lesbare Antwort`, url, key));
   }
 };
 

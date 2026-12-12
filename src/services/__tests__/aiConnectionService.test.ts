@@ -39,16 +39,16 @@ describe('testAiConnection', () => {
     }
   });
   it('test_meldung', async () => {
-    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(401, {}))).toEqual({ ok: false, message: AI_ERROR_MESSAGES.auth, key: 'ai.auth', detail: null });
+    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(401, {}))).toEqual({ ok: false, message: AI_ERROR_MESSAGES.auth, key: 'ai.auth', detail: null, tech: 'HTTP 401 · api.openai.com' });
   });
   it('test_schema_falsch', async () => {
-    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, {}))).toEqual({ ok: false, message: AI_ERROR_MESSAGES.invalid, key: 'ai.invalid', detail: null });
+    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, {}))).toEqual({ ok: false, message: AI_ERROR_MESSAGES.invalid, key: 'ai.invalid', detail: null, tech: null });
   });
   it('test_inhalt_falsch', async () => {
     // Valid format, but the model read another letter: wrong amount and deadline.
-    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, validAnalysis()))).toEqual({ ok: false, message: PROBE_MISREAD, key: 'ai.probeMisread', detail: null });
+    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, validAnalysis()))).toEqual({ ok: false, message: PROBE_MISREAD, key: 'ai.probeMisread', detail: null, tech: null });
     const noLetter = { ...probeAnswer(), isLetter: false };
-    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, noLetter))).toEqual({ ok: false, message: PROBE_MISREAD, key: 'ai.probeMisread', detail: null });
+    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, noLetter))).toEqual({ ok: false, message: PROBE_MISREAD, key: 'ai.probeMisread', detail: null, tech: null });
   });
 });
 

@@ -164,6 +164,15 @@ describe('Fehlerdetails', () => {
     const e = await generate(400, JSON.stringify({ error: { message: 'x'.repeat(500) } })).then(() => null, (err: unknown) => err);
     expect((e as AiError).detail?.length).toBeLessThanOrEqual(160);
   });
+  it('technik_status_und_host', async () => {
+    const e = await generate(401, '{}').then(() => null, (err: unknown) => err);
+    expect((e as AiError).tech).toBe('HTTP 401 · api.openai.com');
+  });
+  it('technik_netzfehler_mit_ursache', async () => {
+    const failing = (async () => { throw new TypeError('Network request failed'); }) as unknown as typeof fetch;
+    const e = await createAiClient(CONNECTIONS.openai.conn, 'k', failing).generateJson(t('x')).then(() => null, (err: unknown) => err);
+    expect((e as AiError).tech).toBe('TypeError: Network request failed · api.openai.com');
+  });
   it('ohne_koerper_kein_detail', async () => {
     const e = await generate(500, 'kaputt').then(() => null, (err: unknown) => err);
     expect((e as AiError).detail).toBeNull();

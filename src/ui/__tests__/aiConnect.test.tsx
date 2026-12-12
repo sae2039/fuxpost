@@ -245,6 +245,7 @@ describe('models from the provider server', () => {
     deps.fetch = serverFetch({ models: [], listStatus: 401 });
     const a = await openOpenAiForm(deps);
     expect(await a.findByText(/Die Modellliste konnte nicht geladen werden/, {}, { timeout: 3000 })).toBeTruthy();
+    expect(a.getByText(/Der API-Schlüssel wurde abgelehnt.*HTTP 401 · api\.openai\.com/)).toBeTruthy();
     expect(a.getByLabelText('Modellname')).toBeTruthy();
   });
   it('speichern_nimmt_funktionierendes_modell', async () => {
@@ -275,6 +276,13 @@ describe('result of the connection test', () => {
     expect(await a.findByTestId('probe-ok')).toBeTruthy();
     expect(a.queryByTestId('probe-failed')).toBeNull();
     expect(a.queryByLabelText('Fuxi ist traurig')).toBeNull();
+  });
+  it('technik_status_und_host_sichtbar', async () => {
+    const deps = await seededDeps();
+    deps.fetch = serverFetch({ models: [], chatStatus: 401 });
+    const a = await openOpenAiForm(deps);
+    await fireEvent.press(a.getByText('Verbindung testen'));
+    expect(await a.findByText(/HTTP 401 · api\.openai\.com/)).toBeTruthy();
   });
   it('detail_sichtbar', async () => {
     const deps = await seededDeps();
