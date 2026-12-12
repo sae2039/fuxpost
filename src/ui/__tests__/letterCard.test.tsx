@@ -103,6 +103,28 @@ describe('K2 verify and edit', () => {
     expect(await card().findByText('1.234,56 €')).toBeTruthy();
     expect((await deps.repo.getLetter('l1'))?.verified).toBe(true);
   });
+  it('sets payment way and "Keine Frist" in the edit sheet', async () => {
+    const deps = await openLetter(makeLetter());
+    await fireEvent.press(card().getByText('Ändern'));
+    const sheet = within(await screen.findByTestId('sheet-edit-facts'));
+    await fireEvent.press(sheet.getByText('Keine Frist'));
+    expect(sheet.getByLabelText('Fristdatum').props.value).toBe('');
+    await fireEvent.press(sheet.getByText('Lastschrift'));
+    await fireEvent.press(sheet.getByText('Speichern'));
+    expect(await card().findByText(/Automatische Abbuchung \(Lastschrift\)/)).toBeTruthy();
+    const saved = await deps.repo.getLetter('l1');
+    expect(saved?.dueDate).toBeNull();
+    expect(saved?.paymentMethod).toBe('direct_debit');
+  });
+  it('sets the amount kind in the edit sheet', async () => {
+    const deps = await openLetter(makeLetter());
+    await fireEvent.press(card().getByText('Ändern'));
+    const sheet = within(await screen.findByTestId('sheet-edit-facts'));
+    await fireEvent.press(sheet.getByText('Erstattung'));
+    await fireEvent.press(sheet.getByText('Speichern'));
+    await waitFor(async () => expect((await deps.repo.getLetter('l1'))?.amountKind).toBe('refund'));
+    expect(await card().findByLabelText('Ampel: Nur Info')).toBeTruthy();
+  });
   it('rejects an invalid date in the edit sheet', async () => {
     await openLetter(makeLetter());
     await fireEvent.press(card().getByText('Ändern'));

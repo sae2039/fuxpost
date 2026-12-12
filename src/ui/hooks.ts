@@ -12,6 +12,23 @@ export const STATUS_LABEL: Record<LetterStatus, string> = {
   waiting_for_connection: 'Wartet auf Verbindung',
 };
 
+/** German words for the meaning of an amount (spec H6). */
+export const AMOUNT_KIND_LABEL: Record<Letter['amountKind'], string> = {
+  to_pay: 'Zu zahlen',
+  refund: 'Erstattung',
+  installment_info: 'Rate (nur Info)',
+  threatened: 'Angedroht',
+  none: 'Kein Betrag',
+};
+
+/** German words for the payment way (spec H6). */
+export const PAYMENT_METHOD_LABEL: Record<Letter['paymentMethod'], string> = {
+  transfer: 'Überweisung',
+  direct_debit: 'Lastschrift',
+  already_paid: 'Schon bezahlt',
+  none: 'Keine Zahlung',
+};
+
 /**
  * Returns "now" from the dependency clock (fixed in tests).
  */

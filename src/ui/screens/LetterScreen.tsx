@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../../state/AppContext';
-import type { Letter, TimelineEvent } from '../../domain/types';
+import type { TimelineEvent } from '../../domain/types';
 import { calcTrafficLight } from '../../domain/trafficLight';
 import { calcDueDate, dueHints, receivedShortcut } from '../../domain/dueDate';
 import { daysBetween, formatGerman, formatGermanShort, formatWeekdayDate, parseGermanDate, parseIsoDate, relativeDueText } from '../../domain/dates';
@@ -20,22 +20,13 @@ import { TrafficLightChip } from '../components/TrafficLightChip';
 import { Icon, folderIcon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
-import { useLetter, useNow, useSender } from '../hooks';
+import { AMOUNT_KIND_LABEL, useLetter, useNow, useSender } from '../hooks';
 import { useRootNavigation } from '../navigation/rootNavigation';
 
 /** Confidence below which a value is marked "Bitte prüfen" (spec H2). */
 export const CHECK_THRESHOLD = 0.8;
 
 const NO_EVENTS: TimelineEvent[] = [];
-
-/** German words for the meaning of an amount. */
-const AMOUNT_KIND_LABEL: Record<Letter['amountKind'], string> = {
-  to_pay: 'Zu zahlen',
-  refund: 'Erstattung',
-  installment_info: 'Rate (nur Info)',
-  threatened: 'Angedroht',
-  none: 'Kein Betrag',
-};
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Letter'>;
 
