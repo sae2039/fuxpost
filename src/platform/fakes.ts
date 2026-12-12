@@ -176,6 +176,16 @@ export class FakeAiKey implements AiKeyPort {
 /** Fetch that fails like a missing network unless a test replaces it. */
 export const offlineFetch = (async () => { throw new TypeError('Network request failed'); }) as unknown as typeof fetch;
 
+/**
+ * Fetch whose every answer carries the given model JSON in the OpenAI, Gemini and Anthropic formats at once.
+ * @param content Model answer.
+ */
+export const answeringFetch = (content: unknown): typeof fetch => {
+  const text = JSON.stringify(content);
+  const body = JSON.stringify({ choices: [{ message: { content: text } }], candidates: [{ content: { parts: [{ text }] } }], content: [{ type: 'text', text }] });
+  return (async () => ({ ok: true, status: 200, text: async () => body })) as unknown as typeof fetch;
+};
+
 /** Deterministic crypto for tests. */
 export class FakeCrypto implements CryptoPort {
   private salts = 0;

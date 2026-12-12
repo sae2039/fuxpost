@@ -35,9 +35,9 @@ describe('AI_PROVIDERS', () => {
         expect(p.keyRequired).toBe(true);
       }
     }
-    expect(AI_PROVIDERS.openai.defaultModel).toBe('gpt-4.1-mini');
+    expect(AI_PROVIDERS.openai.defaultModel).toBe('gpt-5.4-mini');
     expect(AI_PROVIDERS.mistral.defaultModel).toBe('mistral-small-latest');
-    expect(AI_PROVIDERS.gemini.defaultModel).toBe('gemini-2.5-flash');
+    expect(AI_PROVIDERS.gemini.defaultModel).toBe('gemini-3.5-flash-lite');
     expect(AI_PROVIDERS.anthropic.defaultModel).toBe('claude-opus-5-5');
     expect(AI_PROVIDERS.openai.baseUrl).toBe('https://api.openai.com/v1');
     expect(AI_PROVIDERS.mistral.baseUrl).toBe('https://api.mistral.ai/v1');

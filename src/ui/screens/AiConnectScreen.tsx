@@ -204,13 +204,21 @@ const useConnectionActions = (conn: AiConnection, typedKey: string, stored: bool
     setProbe(r.ok ? { state: 'ok' } : { state: 'failed', message: r.message });
   };
 
-  /** Stores the connection; the key goes to the Keychain / Keystore. */
+  /** Tests with the sample letter, then stores the connection; the key goes to the Keychain / Keystore. */
   const save = async () => {
     const k = await checkedKey();
     if (k === null) return;
     setSaving(true);
+    setProbe({ state: 'idle' });
     // Waiting letters go out only after the preview; where no sheet can open (onboarding) they keep waiting.
-    const n = await run((d) => saveAiConnection(canPreview ? { ...d, confirmSend } : d, conn, k), savedToast);
+    const n = await run(async (d) => {
+      try {
+        return await saveAiConnection(canPreview ? { ...d, confirmSend } : d, conn, k);
+      } catch (e) {
+        if (e instanceof Error) setProbe({ state: 'failed', message: e.message });
+        throw e;
+      }
+    }, savedToast);
     setSaving(false);
     if (n !== undefined) onSaved();
   };
@@ -247,9 +255,10 @@ const ConnectionForm = ({ provider, current, canPreview, onSaved }: { provider: 
       <ModelCard provider={provider} value={model} onChange={setModel} />
       {error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : null}
       <ProbeResult probe={probe} />
+      <Text style={[styles.help, { color: c.muted }]}>Vor dem Speichern schickt Fuxpost einen erfundenen Probebrief an die KI und prüft, ob sie ihn richtig liest.</Text>
       <View style={styles.actions}>
         <Button label={busy ? 'Teste …' : 'Verbindung testen'} variant="secondary" icon="check" disabled={busy || saving} grow onPress={() => void test()} />
-        <Button label={saving ? 'Speichert …' : 'Speichern'} disabled={saving} grow onPress={() => void save()} />
+        <Button label={saving ? 'Prüft …' : 'Speichern'}disabled={saving} grow onPress={() => void save()} />
       </View>
     </>
   );

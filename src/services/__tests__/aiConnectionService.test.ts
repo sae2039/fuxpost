@@ -1,12 +1,13 @@
 /** @file aiConnectionService.test.ts — Tests testing, saving and removing the user's own AI connection. */
-import { testAiConnection, saveAiConnection, removeAiConnection } from '../aiConnectionService';
+import { testAiConnection, saveAiConnection, removeAiConnection, PROBE_MISREAD } from '../aiConnectionService';
 import { processLetter } from '../processLetter';
 import { AI_ERROR_MESSAGES } from '../../platform/ai/aiErrors';
+import { answeringFetch } from '../../platform/fakes';
 import { createServiceTestDeps } from '../testing/testDeps';
-import { validAnalysis } from '../../domain/__tests__/fixtures';
+import { probeAnswer, validAnalysis } from '../../domain/__tests__/fixtures';
 import type { AiConnection } from '../../domain/aiConnection';
 
-const OPENAI: AiConnection = { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null };
+const OPENAI: AiConnection = { provider: 'openai', model: 'gpt-5.4-mini', baseUrl: null };
 
 /**
  * Fetch fake for an OpenAI-compatible answer; records the user messages.
@@ -19,11 +20,23 @@ const fetchAnswer = (status: number, content: unknown, sent: string[] = []): typ
     return { ok: status === 200, status, text: async () => JSON.stringify({ choices: [{ message: { content: JSON.stringify(content) } }] }) } as Response;
   }) as unknown as typeof fetch;
 
+/** Service deps whose fetch answers the probe letter correctly. */
+const probedDeps = async () => {
+  const deps = await createServiceTestDeps();
+  deps.fetch = answeringFetch(probeAnswer());
+  return deps;
+};
+
 describe('testAiConnection', () => {
   it('test_ok', async () => {
     const sent: string[] = [];
-    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, validAnalysis(), sent))).toEqual({ ok: true });
+    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, probeAnswer(), sent))).toEqual({ ok: true });
     expect(sent[0]).toContain('Stadtwerke Musterstadt');
+  });
+  it('test_alle_formate', async () => {
+    for (const provider of ['mistral', 'openai', 'gemini', 'anthropic'] as const) {
+      expect(await testAiConnection({ provider, model: 'm', baseUrl: null }, 'k', answeringFetch(probeAnswer()))).toEqual({ ok: true });
+    }
   });
   it('test_meldung', async () => {
     expect(await testAiConnection(OPENAI, 'k', fetchAnswer(401, {}))).toEqual({ ok: false, message: AI_ERROR_MESSAGES.auth });
@@ -31,17 +44,32 @@ describe('testAiConnection', () => {
   it('test_schema_falsch', async () => {
     expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, {}))).toEqual({ ok: false, message: AI_ERROR_MESSAGES.invalid });
   });
+  it('test_inhalt_falsch', async () => {
+    // Valid format, but the model read another letter: wrong amount and deadline.
+    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, validAnalysis()))).toEqual({ ok: false, message: PROBE_MISREAD });
+    const noLetter = { ...probeAnswer(), isLetter: false };
+    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, noLetter))).toEqual({ ok: false, message: PROBE_MISREAD });
+  });
 });
 
 describe('saveAiConnection', () => {
   it('speichern_validiert', async () => {
-    const deps = await createServiceTestDeps();
+    const deps = await probedDeps();
     await expect(saveAiConnection(deps, OPENAI, '')).rejects.toThrow('Bitte gib deinen API-Schlüssel ein.');
     expect((await deps.repo.getSettings()).aiConnection).toBeNull();
     expect(deps.aiKey.value).toBeNull();
   });
-  it('speichern_erste_verbindung', async () => {
+  it('speichern_nur_nach_erfolgreichem_test', async () => {
     const deps = await createServiceTestDeps();
+    deps.fetch = fetchAnswer(404, {});
+    await expect(saveAiConnection(deps, OPENAI, 'k')).rejects.toThrow(AI_ERROR_MESSAGES.model);
+    deps.fetch = fetchAnswer(200, validAnalysis());
+    await expect(saveAiConnection(deps, OPENAI, 'k')).rejects.toThrow(PROBE_MISREAD);
+    expect((await deps.repo.getSettings()).aiConnection).toBeNull();
+    expect(deps.aiKey.value).toBeNull();
+  });
+  it('speichern_erste_verbindung', async () => {
+    const deps = await probedDeps();
     await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), privacyMode: false });
     await saveAiConnection(deps, OPENAI, ' k ');
     const s = await deps.repo.getSettings();
@@ -51,26 +79,26 @@ describe('saveAiConnection', () => {
     expect(JSON.stringify(s)).not.toContain('"k"');
   });
   it('speichern_loescht_alten_fehler', async () => {
-    const deps = await createServiceTestDeps();
+    const deps = await probedDeps();
     await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), aiLastError: 'Der API-Schlüssel stimmt nicht.' });
     await saveAiConnection(deps, OPENAI, 'k');
     expect((await deps.repo.getSettings()).aiLastError).toBeNull();
   });
   it('aendern_laesst_datenschutz', async () => {
-    const deps = await createServiceTestDeps();
+    const deps = await probedDeps();
     await saveAiConnection(deps, OPENAI, 'k');
     await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), privacyMode: false });
-    await saveAiConnection(deps, { ...OPENAI, model: 'gpt-4.1' }, 'k2');
+    await saveAiConnection(deps, { ...OPENAI, model: 'gpt-5.4-nano' }, 'k2');
     expect((await deps.repo.getSettings()).privacyMode).toBe(false);
   });
   it('custom_ohne_schluessel_loescht_alten', async () => {
-    const deps = await createServiceTestDeps();
+    const deps = await probedDeps();
     await saveAiConnection(deps, OPENAI, 'k');
     await saveAiConnection(deps, { provider: 'custom', model: 'llama3.1', baseUrl: 'http://h:1/v1' }, '');
     expect(deps.aiKey.value).toBeNull();
   });
   it('speichern_holt_wartende_nach', async () => {
-    const deps = await createServiceTestDeps();
+    const deps = await probedDeps();
     deps.ocr.text = 'Bescheid bis zum 18.11.2026.';
     deps.ai.error = new Error('noConnection');
     await processLetter(deps, { imagePaths: ['file://p1.jpg'], source: 'Kamera' });
@@ -84,7 +112,7 @@ describe('saveAiConnection', () => {
 
 describe('removeAiConnection', () => {
   it('entfernen', async () => {
-    const deps = await createServiceTestDeps();
+    const deps = await probedDeps();
     await saveAiConnection(deps, OPENAI, 'k');
     await removeAiConnection(deps);
     expect(deps.aiKey.value).toBeNull();
