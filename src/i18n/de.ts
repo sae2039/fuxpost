@@ -15,6 +15,7 @@ export const de = {
   'ai.server': 'Beim Anbieter ist gerade ein Fehler aufgetreten.',
   'ai.invalid': 'Die Antwort passt nicht zum erwarteten Format. Versuch ein anderes Modell.',
   'ai.noConnection': 'Noch keine KI verbunden.',
+  'ai.probeMisread': 'Die KI hat geantwortet, aber den Probebrief falsch gelesen. Versuch ein anderes Modell.',
 
   'common.back': 'Zurück',
   'common.next': 'Weiter',

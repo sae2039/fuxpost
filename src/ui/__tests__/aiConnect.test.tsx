@@ -6,6 +6,7 @@ import { createTestDependencies, type TestAppDeps } from '../../state/testing/te
 import { makeLetter, makeSender, probeAnswer, validAnalysis } from '../../domain/__tests__/fixtures';
 import { AI_ERROR_MESSAGES } from '../../platform/ai/aiErrors';
 import { answeringFetch } from '../../platform/fakes';
+import { en } from '../../i18n/en';
 
 /**
  * Fetch fake in the OpenAI format.
@@ -109,6 +110,14 @@ describe('AI error in the profile', () => {
     const p = within(await screen.findByTestId('screen-profile'));
     expect(p.getByText(AI_ERROR_MESSAGES.auth)).toBeTruthy();
     expect(p.queryByText('Verbunden')).toBeNull();
+  });
+  it('fehler_im_profil_in_der_eigenen_sprache', async () => {
+    const deps = await seededDeps({ settings: { language: 'en', aiConnection: { provider: 'openai', model: 'gpt-5.4-mini', baseUrl: null }, aiLastError: 'ai.auth' } });
+    await renderApp(deps);
+    await fireEvent.press(await screen.findByLabelText('Profile'));
+    const p = within(await screen.findByTestId('screen-profile'));
+    expect(p.getByText(en['ai.auth'])).toBeTruthy();
+    expect(p.queryByText('ai.auth')).toBeNull();
   });
 });
 

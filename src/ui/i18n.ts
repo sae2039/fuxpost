@@ -50,6 +50,14 @@ export const useFolderLabel = (): ((folder: string) => string) => {
 };
 
 /**
+ * Returns a function that shows a stored text: a message key is translated, older plain texts stay as they are.
+ */
+export const useStoredText = (): ((stored: string) => string) => {
+  const t = useT();
+  return (stored) => (isMessageKey(stored) ? t(stored) : stored);
+};
+
+/**
  * Returns a function that turns any thrown value into a message in the active language.
  */
 export const useErrorText = (): ((e: unknown) => string) => {

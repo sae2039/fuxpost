@@ -197,7 +197,7 @@ describe('processLetter with own AI connection', () => {
     const deps = await setup();
     deps.ai.error = new AiError('auth');
     await processLetter(deps, input);
-    expect((await deps.repo.getSettings()).aiLastError).toBe(AI_ERROR_MESSAGES.auth);
+    expect((await deps.repo.getSettings()).aiLastError).toBe('ai.auth');
     deps.ai.error = null;
     await processLetter(deps, input);
     expect((await deps.repo.getSettings()).aiLastError).toBeNull();

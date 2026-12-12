@@ -16,6 +16,7 @@ export const tr: Dictionary = {
   'ai.server': 'Sağlayıcıda bir hata oluştu.',
   'ai.invalid': 'Yanıt beklenen biçime uymuyor. Başka bir model dene.',
   'ai.noConnection': 'Henüz yapay zekâ bağlanmadı.',
+  'ai.probeMisread': 'Yapay zekâ yanıt verdi ama deneme mektubunu yanlış okudu. Başka bir model dene.',
 
   'common.back': 'Geri',
   'common.next': 'İleri',

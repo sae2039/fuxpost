@@ -16,6 +16,7 @@ export const zh: Dictionary = {
   'ai.server': '服务商出现了错误。',
   'ai.invalid': '回答格式不符合要求。请换一个模型试试。',
   'ai.noConnection': '还没有连接 AI。',
+  'ai.probeMisread': 'AI 已回复，但读错了测试信件。请换一个模型试试。',
 
   'common.back': '返回',
   'common.next': '下一步',

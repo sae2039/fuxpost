@@ -39,16 +39,16 @@ describe('testAiConnection', () => {
     }
   });
   it('test_meldung', async () => {
-    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(401, {}))).toEqual({ ok: false, message: AI_ERROR_MESSAGES.auth });
+    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(401, {}))).toEqual({ ok: false, message: AI_ERROR_MESSAGES.auth, key: 'ai.auth' });
   });
   it('test_schema_falsch', async () => {
-    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, {}))).toEqual({ ok: false, message: AI_ERROR_MESSAGES.invalid });
+    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, {}))).toEqual({ ok: false, message: AI_ERROR_MESSAGES.invalid, key: 'ai.invalid' });
   });
   it('test_inhalt_falsch', async () => {
     // Valid format, but the model read another letter: wrong amount and deadline.
-    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, validAnalysis()))).toEqual({ ok: false, message: PROBE_MISREAD });
+    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, validAnalysis()))).toEqual({ ok: false, message: PROBE_MISREAD, key: 'ai.probeMisread' });
     const noLetter = { ...probeAnswer(), isLetter: false };
-    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, noLetter))).toEqual({ ok: false, message: PROBE_MISREAD });
+    expect(await testAiConnection(OPENAI, 'k', fetchAnswer(200, noLetter))).toEqual({ ok: false, message: PROBE_MISREAD, key: 'ai.probeMisread' });
   });
 });
 

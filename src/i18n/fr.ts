@@ -16,6 +16,7 @@ export const fr: Dictionary = {
   'ai.server': 'Une erreur s’est produite chez le fournisseur.',
   'ai.invalid': 'La réponse n’a pas le format attendu. Essaie un autre modèle.',
   'ai.noConnection': 'Aucune IA connectée pour l’instant.',
+  'ai.probeMisread': 'L’IA a répondu, mais a mal lu la lettre d’essai. Essaie un autre modèle.',
 
   'common.back': 'Retour',
   'common.next': 'Suivant',

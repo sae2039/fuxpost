@@ -72,7 +72,7 @@ const analyzeSafely = async (deps: ServiceDeps, text: string, settings: Settings
     await rememberAiError(deps, null);
     return { result: restored.analysis, unknownGroups: new Set(restored.unknown.map((u) => u.group)), native: resolveLanguage(settings.language, deps.locale) };
   } catch (e) {
-    if (e instanceof AiError && !PASSING_ERRORS.includes(e.kind)) await rememberAiError(deps, e.message);
+    if (e instanceof AiError && !PASSING_ERRORS.includes(e.kind)) await rememberAiError(deps, e.key);
     return null;
   }
 };
@@ -81,8 +81,8 @@ const analyzeSafely = async (deps: ServiceDeps, text: string, settings: Settings
 const PASSING_ERRORS: AiErrorKind[] = ['network', 'timeout', 'noConnection'];
 
 /**
- * Stores (or clears) the message of the last lasting AI failure, so the profile can tell why letters wait.
- * @param deps Services. @param message Message, or null after a success.
+ * Stores (or clears) the message key of the last lasting AI failure, so the profile can tell why letters wait in the user's language.
+ * @param deps Services. @param message Message key, or null after a success.
  */
 const rememberAiError = async (deps: ServiceDeps, message: string | null): Promise<void> => {
   const settings = await deps.repo.getSettings();

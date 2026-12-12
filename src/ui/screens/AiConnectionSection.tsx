@@ -10,6 +10,7 @@ import { Button } from '../components/Button';
 import { ProviderBadge } from './AiConnectScreen';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
+import { useStoredText } from '../i18n';
 
 /**
  * Provider, model and status line; a lasting AI failure shows its message.
@@ -17,6 +18,7 @@ import { TYPE } from '../theme/tokens';
  */
 const ConnectionStatus = ({ conn, lastError }: { conn: AiConnection; lastError: string | null }) => {
   const c = useTheme();
+  const storedText = useStoredText();
   const address = conn.provider === 'custom' ? conn.baseUrl : null;
   return (
     <>
@@ -32,7 +34,7 @@ const ConnectionStatus = ({ conn, lastError }: { conn: AiConnection; lastError: 
       </View>
       {lastError ? (
         <View accessibilityLiveRegion="polite" style={[styles.problem, { backgroundColor: c.traffic.red.bg }]}>
-          <Text style={[styles.warn, { color: c.traffic.red.fg }]}>{lastError}</Text>
+          <Text style={[styles.warn, { color: c.traffic.red.fg }]}>{storedText(lastError)}</Text>
           <Text style={[styles.meta, { color: c.traffic.red.fg }]}>Neue Briefe warten, bis die Verbindung wieder klappt. Prüfe sie unter „Ändern“.</Text>
         </View>
       ) : null}

@@ -13,6 +13,7 @@ import { TextField } from '../components/TextField';
 import { Fuxi } from '../icons/Fuxi';
 import { Icon, type IconName } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
+import { useErrorText, useT } from '../i18n';
 import { TYPE } from '../theme/tokens';
 
 /** Providers in the order the assistant lists them. */
@@ -179,6 +180,8 @@ const savedToast = (count: number): string => {
  */
 const useConnectionActions = (conn: AiConnection, typedKey: string, stored: boolean, canPreview: boolean, onSaved: () => void) => {
   const deps = useDeps();
+  const t = useT();
+  const errorText = useErrorText();
   const run = useApp((s) => s.run);
   const confirmSend = useApp((s) => s.confirmSend);
   const [error, setError] = useState<string | null>(null);
@@ -200,7 +203,7 @@ const useConnectionActions = (conn: AiConnection, typedKey: string, stored: bool
     if (k === null) return;
     setProbe({ state: 'busy' });
     const r = await testAiConnection(conn, k, deps.fetch);
-    setProbe(r.ok ? { state: 'ok' } : { state: 'failed', message: r.message });
+    setProbe(r.ok ? { state: 'ok' } : { state: 'failed', message: t(r.key) });
   };
 
   /** Tests with the sample letter, then stores the connection; the key goes to the Keychain / Keystore. */
@@ -214,7 +217,7 @@ const useConnectionActions = (conn: AiConnection, typedKey: string, stored: bool
       try {
         return await saveAiConnection(canPreview ? { ...d, confirmSend } : d, conn, k);
       } catch (e) {
-        if (e instanceof Error) setProbe({ state: 'failed', message: e.message });
+        setProbe({ state: 'failed', message: errorText(e) });
         throw e;
       }
     }, savedToast);

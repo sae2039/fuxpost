@@ -4,8 +4,11 @@ import { validateConnection, type AiConnection } from '../domain/aiConnection';
 import { parseAnalysis, type AnalysisResult } from '../domain/analysisSchema';
 import { createAiClient } from '../platform/ai';
 import { analysisTask } from '../domain/aiTasks';
-import { AiError, AI_ERROR_MESSAGES } from '../platform/ai/aiErrors';
+import { AiError } from '../platform/ai/aiErrors';
 import { retryWaiting } from './processLetter';
+import { de } from '../i18n/de';
+import type { MessageKey } from '../i18n/translate';
+import { UserError } from '../domain/userError';
 
 /** Fixed sample letter without any real person's data, used by "Verbindung testen". */
 const PROBE_LETTER = [
@@ -17,10 +20,16 @@ const PROBE_LETTER = [
 ].join('\n');
 
 /** Shown when the model answers in the right format but reads the sample letter wrongly. */
-export const PROBE_MISREAD = 'Die KI hat geantwortet, aber den Probebrief falsch gelesen. Versuch ein anderes Modell.';
+export const PROBE_MISREAD = de['ai.probeMisread'];
 
-/** Outcome of the connection test. */
-type TestResult = { ok: true } | { ok: false; message: string };
+/** Outcome of the connection test; key names the message for the user's language, message is its German text. */
+type TestResult = { ok: true } | { ok: false; message: string; key: MessageKey };
+
+/**
+ * Failed test result for a message key.
+ * @param key Message key.
+ */
+const failed = (key: MessageKey): TestResult => ({ ok: false, message: de[key], key });
 
 /**
  * True when the answer found the facts of the sample letter: a letter, 42,10 € and the deadline 15.01.2027.
@@ -38,9 +47,9 @@ export const testAiConnection = async (conn: AiConnection, key: string, fetchFn:
   try {
     answer = parseAnalysis(await createAiClient(conn, key.trim(), fetchFn).generateJson(analysisTask(PROBE_LETTER, 'de')));
   } catch (e) {
-    return { ok: false, message: e instanceof AiError ? e.message : AI_ERROR_MESSAGES.invalid };
+    return failed(e instanceof AiError ? e.key : 'ai.invalid');
   }
-  return readProbeCorrectly(answer) ? { ok: true } : { ok: false, message: PROBE_MISREAD };
+  return readProbeCorrectly(answer) ? { ok: true } : failed('ai.probeMisread');
 };
 
 /**
@@ -53,7 +62,7 @@ export const saveAiConnection = async (deps: ServiceDeps, conn: AiConnection, ke
   const error = validateConnection(conn, key);
   if (error) throw new Error(error);
   const probe = await testAiConnection(conn, key, deps.fetch);
-  if (!probe.ok) throw new Error(probe.message);
+  if (!probe.ok) throw new UserError(probe.key);
   const trimmed = key.trim();
   if (trimmed) await deps.aiKey.set(trimmed);
   else await deps.aiKey.clear();
