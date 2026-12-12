@@ -76,6 +76,17 @@ describe('testAiConnection mit Kandidaten', () => {
     expect(r).toMatchObject({ ok: false, key: 'ai.model' });
     expect(used).toEqual(['gpt-5.4-mini', 'a', 'b', 'c']);
   });
+  it('ungueltige_anfrage_probiert_naechstes', async () => {
+    const used: string[] = [];
+    const f = (async (_u: string, init: RequestInit) => {
+      const model = (JSON.parse(String(init.body)) as { model: string }).model;
+      used.push(model);
+      if (model === 'gpt-4-0613') return { ok: false, status: 400, text: async () => '{"error":{"message":"json_schema not supported"}}' } as Response;
+      return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: JSON.stringify(probeAnswer()) } }] }) } as Response;
+    }) as unknown as typeof fetch;
+    expect(await testAiConnection({ ...OPENAI, model: 'gpt-4-0613' }, 'k', f, ['gpt-4-0613', 'gpt-4o'])).toEqual({ ok: true, model: 'gpt-4o' });
+    expect(used).toEqual(['gpt-4-0613', 'gpt-4o']);
+  });
   it('fehler_traegt_detail', async () => {
     const r = await testAiConnection(OPENAI, 'k', modelFetch(['gpt-5.4-mini']));
     expect(r).toMatchObject({ ok: false, key: 'ai.model', detail: 'model not found' });

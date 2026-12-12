@@ -45,6 +45,11 @@ describe('listModels', () => {
     expect(calls[0].url).toBe('http://h:1/v1/models');
     expect(calls[0].headers.Authorization).toBeUndefined();
   });
+  it('openai_neueste_chatmodelle_zuerst_ohne_unbrauchbare', async () => {
+    const ids = ['gpt-3.5-turbo-instruct', 'gpt-4-0613', 'gpt-4o-mini', 'o1-pro', 'gpt-5', 'gpt-4.1', 'gpt-4o-search-preview', 'codex-mini-latest'];
+    const body = { data: ids.map((id) => ({ id })) };
+    expect(await listModels(conn('openai'), 'k', fakeFetch(200, body))).toEqual(['gpt-5', 'gpt-4.1', 'gpt-4o-mini', 'gpt-4-0613']);
+  });
   it('leere_liste', async () => {
     expect(await listModels(conn('openai'), 'k', fakeFetch(200, { data: [] }))).toEqual([]);
   });

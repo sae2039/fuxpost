@@ -1,4 +1,4 @@
-/** @file anthropic.ts — Adapter for Anthropic Claude (Messages API with structured output; no temperature, current models reject values below 1). */
+/** @file anthropic.ts — Adapter for Anthropic Claude (Messages API with structured output; no temperature and no effort setting, because not every model accepts them). */
 import type { AiClient } from '../ports';
 import type { AiConnection } from '../../domain/aiConnection';
 import { AiError, postJson, parseModelJson } from './aiErrors';
@@ -20,7 +20,7 @@ export const createAnthropicClient = (conn: AiConnection, key: string, fetchFn: 
       max_tokens: MAX_TOKENS,
       system: task.system,
       messages: [{ role: 'user', content: task.user }],
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: task.schema } },
+      output_config: { format: { type: 'json_schema', schema: task.schema } },
     }, key)) as MessagesResponse;
     if (data.stop_reason === 'refusal') throw new AiError('invalid');
     return parseModelJson(data.content?.find((b) => b.type === 'text')?.text);
