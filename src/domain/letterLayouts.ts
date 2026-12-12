@@ -40,7 +40,7 @@ const placeAndDate = (p: Profile, date: Date): string => {
 };
 
 /** How the sender block at the top looks. */
-export type HeaderForm = 'bar' | 'line' | 'plain' | 'side' | 'center';
+type HeaderForm = 'bar' | 'line' | 'plain' | 'side' | 'center';
 
 /** Look of one styled layout: font, colours, sizes and the form of the header. */
 type LayoutStyle = { header: HeaderForm; font: string; accent: string; ink: string; size: string; margin: string; spacing: string };

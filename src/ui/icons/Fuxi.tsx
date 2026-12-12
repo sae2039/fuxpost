@@ -3,7 +3,7 @@ import React from 'react';
 import Svg, { Path, Circle, Ellipse, Rect, G } from 'react-native-svg';
 
 /** Visible state of Fuxi. */
-export type FuxiMood = 'hero' | 'reading' | 'guard' | 'sad';
+type FuxiMood = 'hero' | 'reading' | 'guard' | 'sad';
 
 export const FOX_ORANGE = '#F26B1D';
 export const FOX_NAVY = '#1F2A44';

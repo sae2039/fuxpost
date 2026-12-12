@@ -1,7 +1,7 @@
 /** @file redactionPersonal.ts — Redaction of a private person in a letter without relying on the profile: names after "Herr/Frau", their address block, labelled personal values, birth data and number plates. */
 
 /** Creates the placeholder of an original (the tokenizer of redaction.ts). */
-export type Tokenize = (kind: string, original: string, alwaysNumber?: boolean) => string;
+type Tokenize = (kind: string, original: string, alwaysNumber?: boolean) => string;
 
 const WORD = "[A-ZÄÖÜ][\\p{L}'’-]+";
 const INITIAL = '[A-ZÄÖÜ]\\.';
