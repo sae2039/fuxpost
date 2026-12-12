@@ -67,8 +67,11 @@ export type BackupKeyPort = { get(): Promise<Uint8Array | null>; set(key: Uint8A
 /** Connectivity state. */
 export type NetworkPort = { isOnline(): Promise<boolean>; onOnline(cb: () => void): () => void };
 
-/** Client of the stateless analysis proxy; returns raw JSON that still has to be validated. */
+/** The user's own AI model; returns raw JSON that still has to be validated; throws AiError. */
 export type AiClient = { analyze(redactedText: string): Promise<unknown> };
+
+/** API key of the user's AI connection in the Keychain / Keystore; never in the database or the backup. */
+export type AiKeyPort = { get(): Promise<string | null>; set(key: string): Promise<void>; clear(): Promise<void> };
 
 /** Secure storage of the database key (Keychain / Keystore). */
 export type KeyStorePort = { getOrCreateDbKey(): Promise<string> };

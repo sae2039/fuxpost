@@ -1,7 +1,7 @@
 /** @file fakes.ts — In-memory stand-ins for every device port, used by tests and the test dependency set. */
 import type {
   ScannerPort, DocumentPickerPort, OcrPort, NotificationPort, BiometricsPort, DocumentOutputPort,
-  FilePort, NetworkPort, AiClient, CryptoPort, Clock, IdGenerator, BackupCloudPort, BackupKeyPort,
+  FilePort, NetworkPort, AiClient, AiKeyPort, CryptoPort, Clock, IdGenerator, BackupCloudPort, BackupKeyPort,
 } from './ports';
 import { SignInCancelled } from './ports';
 
@@ -161,6 +161,20 @@ export class FakeAiClient implements AiClient {
     return this.response;
   }
 }
+
+/** AI key store in memory. */
+export class FakeAiKey implements AiKeyPort {
+  value: string | null = null;
+  /** Returns the stored key. */
+  async get(): Promise<string | null> { return this.value; }
+  /** Stores the key. */
+  async set(key: string): Promise<void> { this.value = key; }
+  /** Removes the key. */
+  async clear(): Promise<void> { this.value = null; }
+}
+
+/** Fetch that fails like a missing network unless a test replaces it. */
+export const offlineFetch = (async () => { throw new TypeError('Network request failed'); }) as unknown as typeof fetch;
 
 /** Deterministic crypto for tests. */
 export class FakeCrypto implements CryptoPort {

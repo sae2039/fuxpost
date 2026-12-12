@@ -1,7 +1,7 @@
 /** @file deps.ts — The dependency set every service function receives (repository, device ports, clock, ids). */
 import type { LetterRepository } from '../data/letterRepository';
 import type {
-  OcrPort, AiClient, NetworkPort, NotificationPort, FilePort, DocumentOutputPort, CryptoPort, Clock, IdGenerator, BackupCloudPort, BackupKeyPort,
+  OcrPort, AiClient, AiKeyPort, NetworkPort, NotificationPort, FilePort, DocumentOutputPort, CryptoPort, Clock, IdGenerator, BackupCloudPort, BackupKeyPort,
 } from '../platform/ports';
 import type { TimelineEvent } from '../domain/types';
 import { toIsoDate } from '../domain/dates';
@@ -11,6 +11,9 @@ export type ServiceDeps = {
   repo: LetterRepository;
   ocr: OcrPort;
   ai: AiClient;
+  aiKey: AiKeyPort;
+  /** HTTP for the connection test (the real app passes the global fetch). */
+  fetch: typeof fetch;
   network: NetworkPort;
   notifications: NotificationPort;
   files: FilePort;
@@ -21,6 +24,8 @@ export type ServiceDeps = {
   clock: Clock;
   ids: IdGenerator;
   onProgress?: (step: 1 | 2 | 3 | 4) => void;
+  /** Asked before the redacted text leaves the phone; false keeps the letter waiting. */
+  confirmSend?: (redactedText: string) => Promise<boolean>;
 };
 
 /** Thrown when an action refers to a letter that does not exist. */

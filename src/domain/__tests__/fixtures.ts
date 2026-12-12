@@ -62,7 +62,7 @@ export const sampleProfile: Profile = {
   phone: '0151 23456789',
 };
 
-/** A valid AI analysis like the customs letter in the spec (plain JSON, as the proxy returns it). */
+/** A valid AI analysis like the customs letter in the spec (plain JSON, as the AI returns it). */
 export const validAnalysis = (): Record<string, unknown> => ({
   isLetter: true,
   sender: { name: 'Hauptzollamt Düsseldorf', address: 'Hauptzollamt Düsseldorf\nPostfach 10 12 51\n40003 Düsseldorf' },

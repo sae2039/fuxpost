@@ -130,6 +130,18 @@ describe('restoreBackup', () => {
     await restoreBackup(phone, `  ${code.toUpperCase().replace(/ /g, '   ')} `);
     expect(await phone.repo.listLetters()).toHaveLength(1);
   });
+  it('schluessel_nicht_im_backup', async () => {
+    const old = await phoneWithData();
+    await old.aiKey.set('geheim-123');
+    await old.repo.saveSettings({ ...(await old.repo.getSettings()), aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null } });
+    const code = await setUp(old);
+    const phone = await newPhoneSharing(old);
+    await restoreBackup(phone, code);
+    const restored = await phone.repo.getSettings();
+    expect(restored.aiConnection).toEqual({ provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null });
+    expect(JSON.stringify(restored)).not.toContain('geheim-123');
+    expect(phone.aiKey.value).toBeNull();
+  });
   it('rejects a malformed code before signing in', async () => {
     const phone = await createServiceTestDeps();
     await expect(restoreBackup(phone, 'eins zwei drei')).rejects.toBeInstanceOf(InvalidRecoveryCode);

@@ -26,4 +26,10 @@ describe('wipeEverything', () => {
     expect(deps.files.deleted).toEqual(['file://a.jpg']);
     expect(deps.notifications.scheduled).toEqual([]);
   });
+  it('loescht_ai_schluessel', async () => {
+    const deps = await createServiceTestDeps();
+    await deps.aiKey.set('k');
+    await wipeEverything(deps);
+    expect(deps.aiKey.value).toBeNull();
+  });
 });

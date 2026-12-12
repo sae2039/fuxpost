@@ -1,6 +1,7 @@
-/** @file processLetter.ts — The capture pipeline: OCR on the device, redaction, AI analysis via proxy, local post-processing, saving (spec E3, P6). */
-import type { Letter, Sender } from '../domain/types';
-import { redact } from '../domain/redaction';
+/** @file processLetter.ts — The capture pipeline: OCR on the device, redaction, analysis by the user's own AI, putting the originals back, saving (spec E3, P6). */
+import type { Letter, Sender, Settings } from '../domain/types';
+import { redact, type RedactionResult } from '../domain/redaction';
+import { restoreAnalysis } from '../domain/restore';
 import { parseAnalysis, type AnalysisResult } from '../domain/analysisSchema';
 import { resolveFolder } from '../domain/folders';
 import { toIsoDate } from '../domain/dates';
@@ -30,20 +31,26 @@ const recognizePages = async (deps: ServiceDeps, paths: string[]) => {
   return { text: results.map((r) => r.text).join('\n\n'), confidence: Math.min(...results.map((r) => r.confidence)), perPage: results };
 };
 
-/**
- * Builds the text that leaves the device: redacted in privacy mode, else the original.
- * @param text OCR text. @param privacy Privacy mode on.
- */
-const textForAi = (text: string, privacy: boolean): string => (privacy ? redact(text).redacted : text);
+/** Validated analysis with real values put back, plus the field groups that kept unknown placeholders. */
+type Analysis = { result: AnalysisResult; unknownGroups: Set<'due' | 'amount' | 'other'> };
 
 /**
- * Asks the proxy and validates the answer; any failure means "try again later".
- * @param deps Services. @param text Text for the AI.
+ * Builds the text that leaves the device: redacted (with the user's profile) in privacy mode, else the original.
+ * @param text OCR text. @param settings Privacy mode and profile.
  */
-const analyzeSafely = async (deps: ServiceDeps, text: string): Promise<AnalysisResult | null> => {
+const textForAi = (text: string, settings: Settings): RedactionResult => (settings.privacyMode ? redact(text, settings.profile) : { redacted: text, tokens: {} });
+
+/**
+ * Asks the user's AI, validates the answer and puts the originals back; any failure means "try again later".
+ * @param deps Services. @param text OCR text. @param settings Privacy mode and profile.
+ */
+const analyzeSafely = async (deps: ServiceDeps, text: string, settings: Settings): Promise<Analysis | null> => {
   if (!(await deps.network.isOnline())) return null;
+  const { redacted, tokens } = textForAi(text, settings);
+  if (deps.confirmSend && !(await deps.confirmSend(redacted))) return null;
   try {
-    return parseAnalysis(await deps.ai.analyze(text));
+    const restored = restoreAnalysis(parseAnalysis(await deps.ai.analyze(redacted)), tokens);
+    return { result: restored.analysis, unknownGroups: new Set(restored.unknown.map((u) => u.group)) };
   } catch {
     return null;
   }
@@ -70,9 +77,23 @@ const findOrCreateSender = async (deps: ServiceDeps, a: AnalysisResult): Promise
 
 /**
  * Copies the analysis into a letter; the traffic light and deadline stay computed in app code.
+ * A deadline or amount that kept an unknown placeholder counts as unchecked (confidence 0).
+ * @param base Letter with OCR data. @param analysis Analysis. @param sender Sender. @param analyzedAt Time of analysis.
+ */
+const applyAnalysis = (base: Letter, analysis: Analysis, sender: Sender, analyzedAt: Date): Letter => {
+  const a = analysis.result;
+  return {
+    ...fillFromAnalysis(base, a, sender, analyzedAt),
+    confidenceDue: analysis.unknownGroups.has('due') ? 0 : a.confidence.due,
+    confidenceAmount: analysis.unknownGroups.has('amount') ? 0 : a.confidence.amount,
+  };
+};
+
+/**
+ * Copies the analysis fields into a letter.
  * @param base Letter with OCR data. @param a Analysis. @param sender Sender. @param analyzedAt Time of analysis.
  */
-const applyAnalysis = (base: Letter, a: AnalysisResult, sender: Sender, analyzedAt: Date): Letter => ({
+const fillFromAnalysis = (base: Letter, a: AnalysisResult, sender: Sender, analyzedAt: Date): Letter => ({
   ...base,
   senderId: sender.id,
   title: a.title,
@@ -90,8 +111,6 @@ const applyAnalysis = (base: Letter, a: AnalysisResult, sender: Sender, analyzed
   reference: a.reference,
   actionRequired: a.letterType === 'advertising' ? false : a.actionRequired,
   status: 'open',
-  confidenceDue: a.confidence.due,
-  confidenceAmount: a.confidence.amount,
   todo: a.todo,
   explanation: a.explanation,
   aiAnalyzedAt: analyzedAt.toISOString(),
@@ -145,15 +164,15 @@ export const processLetter = async (deps: ServiceDeps, input: CaptureInput): Pro
   if (settings.privacyMode && ocr.confidence < MIN_OCR_CONFIDENCE) return { kind: 'unreadable' };
 
   deps.onProgress?.(2);
-  const analysis = await analyzeSafely(deps, textForAi(ocr.text, settings.privacyMode));
+  const analysis = await analyzeSafely(deps, ocr.text, settings);
   deps.onProgress?.(3);
-  if (analysis && !analysis.isLetter) return { kind: 'not_a_letter' };
+  if (analysis && !analysis.result.isLetter) return { kind: 'not_a_letter' };
   deps.onProgress?.(4);
 
   const letterId = deps.ids.next();
   const placeholderSender: Sender = { id: deps.ids.next(), name: 'Unbekannter Absender', shortName: '?', address: '', reference: null, defaultFolder: null };
   const base = emptyLetter(deps, letterId, placeholderSender.id, ocr.text, settings.privacyMode);
-  const sender = analysis ? await findOrCreateSender(deps, analysis) : placeholderSender;
+  const sender = analysis ? await findOrCreateSender(deps, analysis.result) : placeholderSender;
   if (!analysis) await deps.repo.saveSender(placeholderSender);
   const letter = analysis ? applyAnalysis(base, analysis, sender, deps.clock.now()) : base;
 
@@ -191,13 +210,13 @@ export const retryWaiting = async (deps: ServiceDeps): Promise<number> => {
   const waiting = (await deps.repo.listLetters()).filter((l) => l.status === 'waiting_for_connection');
   let done = 0;
   for (const l of waiting) {
-    const analysis = await analyzeSafely(deps, textForAi(l.originalText, settings.privacyMode));
+    const analysis = await analyzeSafely(deps, l.originalText, settings);
     if (!analysis) continue;
-    if (!analysis.isLetter) {
+    if (!analysis.result.isLetter) {
       for (const p of await deps.repo.listPages(l.id)) await deps.files.delete(p.imagePath);
       await deps.repo.deleteLetter(l.id);
     } else {
-      const sender = await findOrCreateSender(deps, analysis);
+      const sender = await findOrCreateSender(deps, analysis.result);
       await deps.repo.saveLetter({ ...applyAnalysis(l, analysis, sender, deps.clock.now()), privacyModeActive: settings.privacyMode });
     }
     await dropUnusedPlaceholder(deps, l.senderId);

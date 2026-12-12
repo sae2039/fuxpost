@@ -1,12 +1,12 @@
-/** @file dependencies.ts — Wires the real device adapters, the encrypted database and the proxy client for the app. */
+/** @file dependencies.ts — Wires the real device adapters, the encrypted database and the user's own AI connection for the app. */
 import { openExpoDatabase } from '../data/expoSqlDatabase';
 import { migrate } from '../data/migrations';
 import { LetterRepository } from '../data/letterRepository';
 import { expoScanner, expoDocumentPicker, expoOcr } from '../platform/expo/capture';
 import {
-  expoNotifications, expoBiometrics, expoDocumentOutput, expoFiles, expoNetwork, expoCrypto, expoKeyStore, expoBackupKey, systemClock, uuidIds,
+  expoNotifications, expoBiometrics, expoDocumentOutput, expoFiles, expoNetwork, expoCrypto, expoKeyStore, expoBackupKey, expoAiKey, systemClock, uuidIds,
 } from '../platform/expo/device';
-import { createProxyAiClient } from '../platform/expo/aiClient';
+import { createConfiguredAiClient } from '../platform/ai';
 import { createGoogleDriveCloud } from '../platform/googleDriveCloud';
 import { googleAuth } from '../platform/expo/googleAuth';
 import type { AppDeps } from './appDeps';
@@ -17,10 +17,13 @@ import type { AppDeps } from './appDeps';
 export const createDependencies = async (): Promise<AppDeps> => {
   const db = await openExpoDatabase(await expoKeyStore.getOrCreateDbKey());
   await migrate(db);
+  const repo = new LetterRepository(db);
   return {
-    repo: new LetterRepository(db),
+    repo,
     ocr: expoOcr,
-    ai: createProxyAiClient(process.env.EXPO_PUBLIC_PROXY_URL ?? 'http://localhost:8787', fetch, process.env.EXPO_PUBLIC_PROXY_TOKEN),
+    ai: createConfiguredAiClient(repo, expoAiKey),
+    aiKey: expoAiKey,
+    fetch: (input, init) => fetch(input, init),
     network: expoNetwork,
     notifications: expoNotifications,
     files: expoFiles,

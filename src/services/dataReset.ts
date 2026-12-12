@@ -1,4 +1,4 @@
-/** @file dataReset.ts — "Alle Daten löschen": removes letters, images, notifications, profile, settings and the backup key (spec P6); the Drive copy stays. */
+/** @file dataReset.ts — "Alle Daten löschen": removes letters, images, notifications, profile, settings, the backup key and the AI key (spec P6); the Drive copy stays. */
 import type { ServiceDeps } from './deps';
 
 /**
@@ -11,4 +11,5 @@ export const wipeEverything = async (deps: ServiceDeps): Promise<void> => {
   await deps.repo.wipeAll();
   // Without the key the empty phone can never overwrite the backup in Google Drive.
   await deps.backupKey.clear();
+  await deps.aiKey.clear();
 };
