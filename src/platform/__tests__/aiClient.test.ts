@@ -18,6 +18,12 @@ describe('createProxyAiClient', () => {
     expect(calls[0].init.method).toBe('POST');
     expect(JSON.parse(String(calls[0].init.body))).toEqual({ text: '[IBAN_1] Text' });
   });
+  it('sends the app token as bearer header', async () => {
+    const calls: Call[] = [];
+    const client = createProxyAiClient('https://proxy.example', fakeFetch(200, {}, calls), 'geheim');
+    await client.analyze('x');
+    expect((calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer geheim');
+  });
   it('throws ProxyError on error status', async () => {
     const client = createProxyAiClient('https://proxy.example', fakeFetch(502, {}, []));
     await expect(client.analyze('x')).rejects.toBeInstanceOf(ProxyError);

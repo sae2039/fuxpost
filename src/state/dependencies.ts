@@ -18,7 +18,7 @@ export const createDependencies = async (): Promise<AppDeps> => {
   return {
     repo: new LetterRepository(db),
     ocr: expoOcr,
-    ai: createProxyAiClient(process.env.EXPO_PUBLIC_PROXY_URL ?? 'http://localhost:8787'),
+    ai: createProxyAiClient(process.env.EXPO_PUBLIC_PROXY_URL ?? 'http://localhost:8787', fetch, process.env.EXPO_PUBLIC_PROXY_TOKEN),
     network: expoNetwork,
     notifications: expoNotifications,
     files: expoFiles,

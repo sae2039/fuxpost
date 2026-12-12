@@ -15,8 +15,9 @@ export class ProxyError extends Error {
 /**
  * Creates the proxy client; only redacted text is ever passed in.
  * @param baseUrl Proxy base URL (EXPO_PUBLIC_PROXY_URL). @param fetchFn fetch implementation (injectable for tests).
+ * @param token App token of the proxy (EXPO_PUBLIC_PROXY_TOKEN); sent as bearer header when set.
  */
-export const createProxyAiClient = (baseUrl: string, fetchFn: typeof fetch = fetch): AiClient => ({
+export const createProxyAiClient = (baseUrl: string, fetchFn: typeof fetch = fetch, token?: string): AiClient => ({
   /** Sends the text and returns the raw JSON answer. */
   async analyze(redactedText: string) {
     const controller = new AbortController();
@@ -24,7 +25,7 @@ export const createProxyAiClient = (baseUrl: string, fetchFn: typeof fetch = fet
     try {
       const res = await fetchFn(`${baseUrl.replace(/\/$/, '')}/v1/analyze`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ text: redactedText }),
         signal: controller.signal,
       });

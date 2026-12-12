@@ -38,13 +38,41 @@ const sendJson = (res: http.ServerResponse, status: number, json: unknown): void
   res.end(JSON.stringify(json));
 };
 
+/** Options: app token (Bearer), requests per client and minute, clock for tests. */
+export type ServerOptions = { token?: string; maxPerMinute?: number; now?: () => number };
+
+const DEFAULT_MAX_PER_MINUTE = 30;
+
+/**
+ * Creates a fixed-window counter per client address; only counts, stores no content.
+ * @param max Allowed requests per minute. @param now Clock in ms.
+ */
+const createRateLimiter = (max: number, now: () => number) => {
+  const windows = new Map<string, { minute: number; count: number }>();
+  /** Returns true when the client may send one more request. */
+  return (client: string): boolean => {
+    const minute = Math.floor(now() / 60_000);
+    const w = windows.get(client);
+    if (!w || w.minute !== minute) {
+      if (windows.size > 10_000) windows.clear();
+      windows.set(client, { minute, count: 1 });
+      return true;
+    }
+    w.count += 1;
+    return w.count <= max;
+  };
+};
+
 /**
  * Creates the HTTP server around an upstream.
- * @param upstream LLM adapter.
+ * @param upstream LLM adapter. @param opts Token and rate limit.
  */
-export const createServer = (upstream: Upstream): http.Server =>
-  http.createServer(async (req, res) => {
+export const createServer = (upstream: Upstream, opts: ServerOptions = {}): http.Server => {
+  const allow = createRateLimiter(opts.maxPerMinute ?? DEFAULT_MAX_PER_MINUTE, opts.now ?? Date.now);
+  return http.createServer(async (req, res) => {
     if (req.method !== 'POST' || req.url !== '/v1/analyze') return sendJson(res, 404, { error: 'nicht gefunden' });
+    if (opts.token && req.headers.authorization !== `Bearer ${opts.token}`) return sendJson(res, 401, { error: 'nicht berechtigt' });
+    if (!allow(req.socket.remoteAddress ?? 'unbekannt')) return sendJson(res, 429, { error: 'zu viele Anfragen' });
     let body: unknown;
     try {
       body = JSON.parse(await readBody(req));
@@ -54,15 +82,17 @@ export const createServer = (upstream: Upstream): http.Server =>
     const result = await handleAnalyze(body, upstream);
     sendJson(res, result.status, result.json);
   });
+};
 
 /**
- * Starts the server from environment variables (PORT, UPSTREAM_URL, UPSTREAM_MODEL, UPSTREAM_KEY).
+ * Starts the server from environment variables (PORT, UPSTREAM_URL, UPSTREAM_MODEL, UPSTREAM_KEY, PROXY_TOKEN, MAX_PER_MINUTE).
  */
 const main = (): void => {
-  const { UPSTREAM_URL, UPSTREAM_MODEL, UPSTREAM_KEY, PORT } = process.env;
-  if (!UPSTREAM_URL || !UPSTREAM_MODEL || !UPSTREAM_KEY) throw new Error('UPSTREAM_URL, UPSTREAM_MODEL und UPSTREAM_KEY setzen');
+  const { UPSTREAM_URL, UPSTREAM_MODEL, UPSTREAM_KEY, PROXY_TOKEN, MAX_PER_MINUTE, PORT } = process.env;
+  if (!UPSTREAM_URL || !UPSTREAM_MODEL || !UPSTREAM_KEY || !PROXY_TOKEN) throw new Error('UPSTREAM_URL, UPSTREAM_MODEL, UPSTREAM_KEY und PROXY_TOKEN setzen');
   const port = Number(PORT ?? 8787);
-  createServer(createOpenAiCompatibleUpstream({ UPSTREAM_URL, UPSTREAM_MODEL, UPSTREAM_KEY })).listen(port, () => {
+  const opts: ServerOptions = { token: PROXY_TOKEN, maxPerMinute: MAX_PER_MINUTE ? Number(MAX_PER_MINUTE) : undefined };
+  createServer(createOpenAiCompatibleUpstream({ UPSTREAM_URL, UPSTREAM_MODEL, UPSTREAM_KEY }), opts).listen(port, () => {
     process.stdout.write(`Fuxpost-Proxy läuft auf Port ${port}\n`);
   });
 };

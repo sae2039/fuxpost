@@ -26,12 +26,13 @@ Adresse des Proxys für die App, z. B. in `.env`:
 
 ```
 EXPO_PUBLIC_PROXY_URL=https://proxy.example.eu
+EXPO_PUBLIC_PROXY_TOKEN=<derselbe Wert wie PROXY_TOKEN am Proxy>
 ```
 
 ## Proxy
 
 ```bash
-UPSTREAM_URL=https://api.example.eu/v1 UPSTREAM_MODEL=<modell> UPSTREAM_KEY=<schlüssel> PORT=8787 npm run proxy
+UPSTREAM_URL=https://api.example.eu/v1 UPSTREAM_MODEL=<modell> UPSTREAM_KEY=<schlüssel> PROXY_TOKEN=<app-token> PORT=8787 npm run proxy
 ```
 
 Einzelheiten stehen in `proxy/README.md`. Der Proxy sollte in der EU laufen, und mit dem Modellanbieter sollte ein Vertrag zur Auftragsverarbeitung (AVV) bestehen.
