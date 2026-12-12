@@ -59,6 +59,16 @@ describe('S4 letter card', () => {
     expect(await card().findByText('Sa., 05.12.2026')).toBeTruthy();
     expect(card().getByText(/4-Tages-Zugangsfiktion/)).toBeTruthy();
   });
+  it('takes another receipt date and rejects a malformed one', async () => {
+    await openLetter(makeLetter({ dueDate: null, dueRelativeDays: 21, receivedOn: '2026-11-15', letterType: 'hearing' }));
+    await fireEvent.press(card().getByText('Anderes Datum'));
+    await fireEvent.changeText(card().getByLabelText('Eingangsdatum'), '31.13.2026');
+    await fireEvent.press(card().getByText('Datum übernehmen'));
+    expect(await card().findByText('Bitte ein gültiges Datum eingeben (TT.MM.JJJJ).')).toBeTruthy();
+    await fireEvent.changeText(card().getByLabelText('Eingangsdatum'), '10.11.2026');
+    await fireEvent.press(card().getByText('Datum übernehmen'));
+    expect(await card().findByText('Di., 01.12.2026')).toBeTruthy();
+  });
   it('shows the weekend hint', async () => {
     await openLetter(makeLetter({ dueDate: '2026-11-21' }));
     expect(card().getByText(/Hinweis: Fällt auf ein Wochenende\/Feiertag/)).toBeTruthy();

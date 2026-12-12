@@ -7,7 +7,8 @@ import { useApp } from '../../state/AppContext';
 import type { Letter, TimelineEvent } from '../../domain/types';
 import { calcTrafficLight } from '../../domain/trafficLight';
 import { calcDueDate, dueHints, receivedShortcut } from '../../domain/dueDate';
-import { daysBetween, formatGerman, formatGermanShort, formatWeekdayDate, parseIsoDate, relativeDueText } from '../../domain/dates';
+import { daysBetween, formatGerman, formatGermanShort, formatWeekdayDate, parseGermanDate, parseIsoDate, relativeDueText } from '../../domain/dates';
+import { TextField } from '../components/TextField';
 import { formatEuro, paymentGuard } from '../../domain/amount';
 import { confirmFacts, cycleTrafficLight, deleteLetter, reopen, setReceivedOn, DONE_REASON_LABEL } from '../../services/letterActions';
 import type { RootStackParamList } from '../navigation/types';
@@ -63,6 +64,8 @@ export const LetterScreen = ({ route, navigation }: Props) => {
   const openSheet = useApp((s) => s.openSheet);
   const showToast = useApp((s) => s.showToast);
   const [showOriginal, setShowOriginal] = useState(false);
+  const [otherDate, setOtherDate] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
   const nav = useRootNavigation();
 
   useEffect(() => {
@@ -80,6 +83,15 @@ export const LetterScreen = ({ route, navigation }: Props) => {
   const hints = due ? dueHints(due, letter.letterType, isRelative) : null;
   const guard = paymentGuard(letter);
   const done = letter.status === 'done';
+
+  /** Applies a typed receipt date (TT.MM.JJJJ); future dates are refused by the service. */
+  const applyOtherDate = async () => {
+    const iso = parseGermanDate(otherDate ?? '');
+    if (!iso) { setDateError('Bitte ein gültiges Datum eingeben (TT.MM.JJJJ).'); return; }
+    setDateError(null);
+    setOtherDate(null);
+    await run((d) => setReceivedOn(d, letter.id, iso));
+  };
 
   /** Removes the sample letter and returns to the start screen. */
   const removeSample = async () => {
@@ -160,7 +172,15 @@ export const LetterScreen = ({ route, navigation }: Props) => {
                     onPress={() => void run((d) => setReceivedOn(d, letter.id, receivedShortcut(k, d.clock.now())))}
                   />
                 ))}
+                <Chip label="Anderes Datum" selected={otherDate !== null} onPress={() => { setOtherDate(otherDate === null ? '' : null); setDateError(null); }} />
               </View>
+              {otherDate !== null ? (
+                <View style={styles.received}>
+                  <TextField label="Eingangsdatum" value={otherDate} onChangeText={setOtherDate} placeholder="TT.MM.JJJJ" keyboardType="numbers-and-punctuation" />
+                  {dateError ? <Text style={[styles.small, { color: c.traffic.red.fg }]}>{dateError}</Text> : null}
+                  <Button label="Datum übernehmen" variant="secondary" onPress={() => void applyOtherDate()} />
+                </View>
+              ) : null}
             </View>
           ) : null}
           {hints?.weekendOrHoliday ? <Text style={[styles.hint, { color: c.muted }]}>Hinweis: Fällt auf ein Wochenende/Feiertag – Fuxpost verschiebt die Frist nicht. Erledige es im Zweifel vorher.</Text> : null}
