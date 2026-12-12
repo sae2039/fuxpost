@@ -12,6 +12,7 @@ import { folderIcon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import { useLetter } from '../hooks';
+import { useFolderLabel, useT } from '../i18n';
 
 /**
  * Folder sheet.
@@ -19,6 +20,8 @@ import { useLetter } from '../hooks';
  */
 export const FolderSheet = ({ letterId }: { letterId: string }) => {
   const c = useTheme();
+  const t = useT();
+  const folderLabel = useFolderLabel();
   const letter = useLetter(letterId);
   const customFolders = useApp((s) => s.settings.customFolders);
   const run = useApp((s) => s.run);
@@ -37,23 +40,23 @@ export const FolderSheet = ({ letterId }: { letterId: string }) => {
   };
 
   return (
-    <BottomSheet title="Ordner" onClose={close} testID="sheet-folder">
-      <BodyText>{`Vorschlag: ${letter.folder} – stimmt das?`}</BodyText>
-      <Button label="Ja, passt" icon="check" onPress={() => void choose(letter.folder)} />
+    <BottomSheet title={t('folders.title')} onClose={close} testID="sheet-folder">
+      <BodyText>{t('folders.suggest', { name: folderLabel(letter.folder) })}</BodyText>
+      <Button label={t('folders.yes')} icon="check" onPress={() => void choose(letter.folder)} />
       <View style={styles.chips}>
         {[...STANDARD_FOLDERS, ...customFolders].filter((f) => f !== letter.folder).map((f) => (
-          <Chip key={f} label={f} icon={folderIcon(f)} onPress={() => void choose(f)} />
+          <Chip key={f} label={folderLabel(f)} icon={folderIcon(f)} onPress={() => void choose(f)} />
         ))}
       </View>
       <TextInput
         value={newFolder}
         onChangeText={setNewFolder}
-        placeholder="Neuer Ordner"
+        placeholder={t('folders.new')}
         placeholderTextColor={c.muted}
-        accessibilityLabel="Neuer Ordner"
+        accessibilityLabel={t('folders.new')}
         style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.card }]}
       />
-      <Button label="Ordner anlegen" variant="secondary" icon="plus" disabled={!newFolder.trim()} onPress={() => void choose(newFolder)} />
+      <Button label={t('folders.create')} variant="secondary" icon="plus" disabled={!newFolder.trim()} onPress={() => void choose(newFolder)} />
     </BottomSheet>
   );
 };

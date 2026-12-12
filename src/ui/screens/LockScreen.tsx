@@ -8,6 +8,7 @@ import { Icon } from '../icons/Icon';
 import { Fuxi } from '../icons/Fuxi';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
+import { useT } from '../i18n';
 
 const PIN_LENGTH = 4;
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
@@ -17,6 +18,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
  */
 export const LockScreen = () => {
   const c = useTheme();
+  const t = useT();
   const insets = useSafeAreaInsets();
   const hasPin = useApp((s) => Boolean(s.settings.pinHash));
   const biometrics = useApp((s) => s.biometricsAvailable);
@@ -32,21 +34,21 @@ export const LockScreen = () => {
     setError(null);
     if (next.length < PIN_LENGTH) { setPin(next); return; }
     setPin('');
-    if (!(await unlockWithPin(next))) setError('Falsche PIN');
+    if (!(await unlockWithPin(next))) setError(t('lock.wrongPin'));
   };
 
   /** Starts Face ID / fingerprint. */
   const bio = async () => {
-    if (!(await unlockWithBiometrics())) setError('Entsperren abgebrochen');
+    if (!(await unlockWithBiometrics())) setError(t('lock.cancelled'));
   };
 
   return (
     <View testID="screen-lock" style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 32, paddingBottom: insets.bottom + 16 }]}>
       <Fuxi mood="guard" size={72} />
-      <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Fuxpost ist gesperrt</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('lock.title')}</Text>
       {hasPin ? (
         <>
-          <View style={styles.dots} accessibilityLabel={`${pin.length} von 4 Ziffern`}>
+          <View style={styles.dots} accessibilityLabel={t('lock.digits', { n: pin.length })}>
             {Array.from({ length: PIN_LENGTH }, (_, i) => (
               <View key={i} style={[styles.dot, { borderColor: c.text, backgroundColor: i < pin.length ? c.text : 'transparent' }]} />
             ))}
@@ -54,14 +56,14 @@ export const LockScreen = () => {
           {error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : <Text style={styles.error}> </Text>}
           <View style={styles.pad}>
             {KEYS.map((k, i) => (k === '' ? <View key={i} style={styles.key} /> : (
-              <Pressable key={i} onPress={() => void press(k)} accessibilityRole="button" accessibilityLabel={k === 'del' ? 'Ziffer löschen' : `Ziffer ${k}`} style={[styles.key, { backgroundColor: c.card }]}>
+              <Pressable key={i} onPress={() => void press(k)} accessibilityRole="button" accessibilityLabel={k === 'del' ? t('lock.delete') : t('lock.digit', { n: k })} style={[styles.key, { backgroundColor: c.card }]}>
                 {k === 'del' ? <Icon name="back" color={c.text} /> : <Text style={[styles.keyText, { color: c.text }]}>{k}</Text>}
               </Pressable>
             )))}
           </View>
         </>
       ) : error ? <Text style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : null}
-      {biometrics ? <Button label="Mit Face ID / Fingerabdruck entsperren" variant="secondary" icon="fingerprint" onPress={() => void bio()} /> : null}
+      {biometrics ? <Button label={t('lock.biometrics')} variant="secondary" icon="fingerprint" onPress={() => void bio()} /> : null}
     </View>
   );
 };

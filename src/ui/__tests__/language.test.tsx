@@ -3,6 +3,7 @@ import { screen, fireEvent, within } from '@testing-library/react-native';
 import { renderApp, seededDeps } from '../testing/renderApp';
 import { createTestDependencies } from '../../state/testing/testAppDeps';
 import { translate } from '../../i18n/translate';
+import { makeLetter, makeSender } from '../../domain/__tests__/fixtures';
 import '../../i18n';
 
 describe('language', () => {
@@ -27,6 +28,35 @@ describe('language', () => {
     deps.locale = 'tr-TR';
     await renderApp(deps);
     expect(await screen.findByLabelText(translate('tr', 'tab.archive'))).toBeTruthy();
+  });
+  it('shows onboarding, lock, profile and letter card in English', async () => {
+    const fresh = await createTestDependencies();
+    fresh.locale = 'en-US';
+    const first = await renderApp(fresh);
+    expect(await screen.findByText('Restore from backup')).toBeTruthy();
+    expect(screen.getByText('Never miss a deadline again – and understand every letter')).toBeTruthy();
+    first.unmount();
+
+    const locked = await seededDeps({ settings: { lockEnabled: true, pinHash: 'x' } });
+    locked.locale = 'en-US';
+    const lock = await renderApp(locked);
+    expect(await screen.findByText('Fuxpost is locked')).toBeTruthy();
+    lock.unmount();
+
+    const deps = await seededDeps({ letters: [makeLetter()], senders: [makeSender()] });
+    deps.locale = 'en-US';
+    await renderApp(deps);
+    await fireEvent.press(await screen.findByLabelText('Profile'));
+    const profile = within(await screen.findByTestId('screen-profile'));
+    expect(profile.getByText('Save profile')).toBeTruthy();
+    expect(profile.getByLabelText('Dark mode')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Home'));
+    await fireEvent.press(await screen.findByText(makeLetter().title));
+    const card = within(await screen.findByTestId('screen-letter'));
+    expect(card.getByText('Deadline')).toBeTruthy();
+    expect(card.getByText('Amount')).toBeTruthy();
+    await fireEvent.press(card.getByText('Remind'));
+    expect(within(await screen.findByTestId('sheet-remind')).getByText('Save')).toBeTruthy();
   });
   it('offers the language in the first onboarding step', async () => {
     const deps = await createTestDependencies();

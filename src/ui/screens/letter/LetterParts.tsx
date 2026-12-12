@@ -56,11 +56,12 @@ export const LetterHead = ({ letter, today }: { letter: Letter; today: Date }) =
  */
 export const DebitBanner = ({ letter }: { letter: Letter }) => {
   const c = useTheme();
+  const t = useT();
   if (paymentGuard(letter) !== 'debit_banner') return null;
   return (
     <View style={[styles.banner, { backgroundColor: c.traffic.yellow.bg }]}>
       <Icon name="alert" color={c.traffic.yellow.fg} />
-      <Text style={[styles.bannerText, { color: c.traffic.yellow.fg }]}>Automatische Abbuchung (Lastschrift) – bitte nicht selbst überweisen, sonst zahlst du doppelt.</Text>
+      <Text style={[styles.bannerText, { color: c.traffic.yellow.fg }]}>{t('letter.debit')}</Text>
     </View>
   );
 };
@@ -71,6 +72,7 @@ export const DebitBanner = ({ letter }: { letter: Letter }) => {
  */
 export const FactsCard = ({ letter, today }: { letter: Letter; today: Date }) => {
   const c = useTheme();
+  const t = useT();
   const run = useApp((s) => s.run);
   const openSheet = useApp((s) => s.openSheet);
   return (
@@ -79,8 +81,8 @@ export const FactsCard = ({ letter, today }: { letter: Letter; today: Date }) =>
       <View style={[styles.divider, { backgroundColor: c.border }]} />
       <AmountSection letter={letter} />
       <View style={styles.chips}>
-        {!letter.verified ? <Button label="Stimmt" icon="check" variant="secondary" onPress={() => void run((d) => confirmFacts(d, letter.id), 'Danke – als geprüft markiert')} /> : null}
-        <Button label="Ändern" variant="ghost" icon="write" onPress={() => openSheet({ kind: 'editFacts', letterId: letter.id })} />
+        {!letter.verified ? <Button label={t('letter.confirm')} icon="check" variant="secondary" onPress={() => void run((d) => confirmFacts(d, letter.id), 'Danke – als geprüft markiert')} /> : null}
+        <Button label={t('letter.change')} variant="ghost" icon="write" onPress={() => openSheet({ kind: 'editFacts', letterId: letter.id })} />
       </View>
     </Card>
   );
