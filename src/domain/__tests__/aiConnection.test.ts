@@ -12,6 +12,16 @@ describe('validateConnection', () => {
     expect(validateConnection({ provider: 'custom', model: 'llama3.1', baseUrl: 'ftp://x' }, '')).toBe('Bitte gib eine Adresse mit http:// oder https:// ein.');
     expect(validateConnection({ provider: 'custom', model: 'llama3.1', baseUrl: null }, '')).toBe('Bitte gib eine Adresse mit http:// oder https:// ein.');
   });
+  it('http_nur_im_eigenen_netz', () => {
+    const custom = (baseUrl: string) => validateConnection({ provider: 'custom', model: 'llama3.1', baseUrl }, '');
+    expect(custom('http://ki.example.com/v1')).toBe('Ohne https:// nur im eigenen Netz (z. B. http://192.168.1.5:11434/v1).');
+    expect(custom('http://8.8.8.8:11434/v1')).toBe('Ohne https:// nur im eigenen Netz (z. B. http://192.168.1.5:11434/v1).');
+    expect(custom('http://192.168.1.5.evil.com/v1')).toBe('Ohne https:// nur im eigenen Netz (z. B. http://192.168.1.5:11434/v1).');
+    expect(custom('https://ki.example.com/v1')).toBeNull();
+    for (const ok of ['http://localhost:11434/v1', 'http://127.0.0.1:1/v1', 'http://10.0.0.2/v1', 'http://172.20.1.1/v1', 'http://nas.local:11434/v1', 'http://h:1/v1']) {
+      expect(custom(ok)).toBeNull();
+    }
+  });
   it('modell_pflicht', () => {
     expect(validateConnection({ provider: 'mistral', model: ' ', baseUrl: null }, 'k')).toBe('Bitte wähle ein Modell.');
   });
