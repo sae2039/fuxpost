@@ -1,0 +1,135 @@
+/** @file device.ts — Real notifications, biometrics, printing/sharing/mail, files, network, crypto and key storage. */
+import * as Notifications from 'expo-notifications';
+import * as LocalAuthentication from 'expo-local-authentication';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import * as MailComposer from 'expo-mail-composer';
+import * as SecureStore from 'expo-secure-store';
+import * as Crypto from 'expo-crypto';
+import NetInfo from '@react-native-community/netinfo';
+import { File } from 'expo-file-system';
+import type { NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, KeyStorePort, Clock, IdGenerator } from '../ports';
+
+const DB_KEY_NAME = 'fuxpost-db-key';
+
+/**
+ * Converts bytes to lowercase hex.
+ * @param bytes Random bytes.
+ */
+const toHex = (bytes: Uint8Array): string => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+
+/** Purely local notifications (work offline and after reboot). */
+export const expoNotifications: NotificationPort = {
+  /** Asks for permission only when the first reminder is saved. */
+  async requestPermission() {
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted) return true;
+    return (await Notifications.requestPermissionsAsync()).granted;
+  },
+  /** Schedules a notification at a date; data.letterId opens the letter on tap. */
+  async schedule(at, title, body, letterId) {
+    return Notifications.scheduleNotificationAsync({
+      content: { title, body, data: { letterId } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
+    });
+  },
+  /** Cancels a scheduled notification. */
+  async cancel(id) {
+    await Notifications.cancelScheduledNotificationAsync(id);
+  },
+};
+
+/** Face ID / fingerprint with device credential fallback. */
+export const expoBiometrics: BiometricsPort = {
+  /** True when hardware exists and a biometric is enrolled. */
+  async isAvailable() {
+    return (await LocalAuthentication.hasHardwareAsync()) && (await LocalAuthentication.isEnrolledAsync());
+  },
+  /** Shows the system prompt. */
+  async authenticate() {
+    return (await LocalAuthentication.authenticateAsync({ promptMessage: 'Fuxpost entsperren', cancelLabel: 'PIN eingeben' })).success;
+  },
+};
+
+/** System print dialog, PDF creation, share sheet and mail app. */
+export const expoDocumentOutput: DocumentOutputPort = {
+  /** Opens the system print dialog (AirPrint / Wi-Fi printer). */
+  async printHtml(html) {
+    await Print.printAsync({ html });
+  },
+  /** Renders HTML to a PDF file and returns its URI. */
+  async htmlToPdf(html) {
+    return (await Print.printToFileAsync({ html })).uri;
+  },
+  /** Opens the share sheet for a PDF. */
+  async share(path) {
+    await Sharing.shareAsync(path, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
+  },
+  /** Opens the mail app with subject and PDF attachment. */
+  async email(to, subject, attachmentPath) {
+    await MailComposer.composeAsync({ recipients: to ? [to] : [], subject, attachments: [attachmentPath] });
+  },
+};
+
+/** Local file deletion. */
+export const expoFiles: FilePort = {
+  /** Deletes a file if it exists. */
+  async delete(path) {
+    const f = new File(path);
+    if (f.exists) f.delete();
+  },
+};
+
+/** Connectivity via NetInfo. */
+export const expoNetwork: NetworkPort = {
+  /** True when the device has a usable connection. */
+  async isOnline() {
+    const s = await NetInfo.fetch();
+    return Boolean(s.isConnected && s.isInternetReachable !== false);
+  },
+  /** Calls cb whenever the device comes back online. */
+  onOnline(cb) {
+    let wasOnline = true;
+    return NetInfo.addEventListener((s) => {
+      const online = Boolean(s.isConnected);
+      if (online && !wasOnline) cb();
+      wasOnline = online;
+    });
+  },
+};
+
+/** SHA-256 and random salts via expo-crypto. */
+export const expoCrypto: CryptoPort = {
+  /** Hex SHA-256 of a string. */
+  sha256(s) {
+    return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, s);
+  },
+  /** 16 random bytes as hex. */
+  randomSalt() {
+    return toHex(Crypto.getRandomBytes(16));
+  },
+};
+
+/** Database key in the hardware-backed Keychain / Keystore. */
+export const expoKeyStore: KeyStorePort = {
+  /** Returns the stored key or creates a new 256-bit key. */
+  async getOrCreateDbKey() {
+    const existing = await SecureStore.getItemAsync(DB_KEY_NAME);
+    if (existing) return existing;
+    const key = toHex(Crypto.getRandomBytes(32));
+    await SecureStore.setItemAsync(DB_KEY_NAME, key, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+    return key;
+  },
+};
+
+/** Real wall clock. */
+export const systemClock: Clock = {
+  /** Current time. */
+  now: () => new Date(),
+};
+
+/** Random UUIDs. */
+export const uuidIds: IdGenerator = {
+  /** New UUID v4. */
+  next: () => Crypto.randomUUID(),
+};

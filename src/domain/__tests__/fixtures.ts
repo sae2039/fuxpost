@@ -62,6 +62,22 @@ export const sampleProfile: Profile = {
   phone: '0151 23456789',
 };
 
+/** A valid AI analysis like the customs letter in the spec (plain JSON, as the proxy returns it). */
+export const validAnalysis = (): Record<string, unknown> => ({
+  isLetter: true,
+  sender: { name: 'Hauptzollamt Düsseldorf', address: 'Hauptzollamt Düsseldorf\nPostfach 10 12 51\n40003 Düsseldorf' },
+  title: 'Kfz-Steuer 2027',
+  letterType: 'assessment',
+  folderSuggestion: 'Auto',
+  actionRequired: true,
+  due: { date: '2026-11-18', relativeDays: null, source: 'bis zum 18.11.2026 zu entrichten' },
+  amount: { value: 187, currency: 'EUR', kind: 'to_pay', paymentMethod: 'transfer', paymentReference: 'Kfz-Steuer KFZ 4711-26', source: 'auf 187,00 EUR festgesetzt' },
+  reference: 'KFZ 4711-26',
+  todo: '187 € Kfz-Steuer bis 18.11. überweisen.',
+  explanation: 'Das Hauptzollamt hat die Kfz-Steuer berechnet.',
+  confidence: { due: 0.96, amount: 0.99 },
+});
+
 /**
  * Creates a local date at midnight (month is 1-based).
  * @param y Year. @param m Month 1–12. @param d Day of month.

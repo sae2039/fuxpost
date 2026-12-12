@@ -1,0 +1,188 @@
+/** @file processLetter.ts — The capture pipeline: OCR on the device, redaction, AI analysis via proxy, local post-processing, saving (spec E3, P6). */
+import type { Letter, Sender } from '../domain/types';
+import { redact } from '../domain/redaction';
+import { parseAnalysis, type AnalysisResult } from '../domain/analysisSchema';
+import { resolveFolder } from '../domain/folders';
+import { toIsoDate } from '../domain/dates';
+import { logEvent, type ServiceDeps } from './deps';
+
+/** Minimum OCR confidence before text may go to the AI in privacy mode. */
+export const MIN_OCR_CONFIDENCE = 0.55;
+
+/** Outcome of processing a capture. */
+export type ProcessResult =
+  | { kind: 'letter'; letterId: string; askFolder: boolean; learnedFolder: string | null }
+  | { kind: 'advertising'; letterId: string }
+  | { kind: 'not_a_letter' }
+  | { kind: 'unreadable' }
+  | { kind: 'waiting'; letterId: string };
+
+/** Captured pages and where they came from ("Kamera", "PDF", "Galerie"). */
+export type CaptureInput = { imagePaths: string[]; source: string };
+
+/**
+ * Runs OCR on all pages and joins the text; confidence is the weakest page.
+ * @param deps Services. @param paths Page images.
+ */
+const recognizePages = async (deps: ServiceDeps, paths: string[]) => {
+  const results = [];
+  for (const p of paths) results.push(await deps.ocr.recognize(p));
+  return { text: results.map((r) => r.text).join('\n\n'), confidence: Math.min(...results.map((r) => r.confidence)), perPage: results };
+};
+
+/**
+ * Builds the text that leaves the device: redacted in privacy mode, else the original.
+ * @param text OCR text. @param privacy Privacy mode on.
+ */
+const textForAi = (text: string, privacy: boolean): string => (privacy ? redact(text).redacted : text);
+
+/**
+ * Asks the proxy and validates the answer; any failure means "try again later".
+ * @param deps Services. @param text Text for the AI.
+ */
+const analyzeSafely = async (deps: ServiceDeps, text: string): Promise<AnalysisResult | null> => {
+  if (!(await deps.network.isOnline())) return null;
+  try {
+    return parseAnalysis(await deps.ai.analyze(text));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Finds the sender by name or creates it from the analysis.
+ * @param deps Services. @param a Analysis.
+ */
+const findOrCreateSender = async (deps: ServiceDeps, a: AnalysisResult): Promise<Sender> => {
+  const known = await deps.repo.findSenderByName(a.sender.name);
+  if (known) return known;
+  const created: Sender = {
+    id: deps.ids.next(),
+    name: a.sender.name,
+    shortName: a.sender.name.split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 3).toUpperCase(),
+    address: a.sender.address,
+    reference: a.reference,
+    defaultFolder: null,
+  };
+  await deps.repo.saveSender(created);
+  return created;
+};
+
+/**
+ * Copies the analysis into a letter; the traffic light and deadline stay computed in app code.
+ * @param base Letter with OCR data. @param a Analysis. @param sender Sender. @param analyzedAt Time of analysis.
+ */
+const applyAnalysis = (base: Letter, a: AnalysisResult, sender: Sender, analyzedAt: Date): Letter => ({
+  ...base,
+  senderId: sender.id,
+  title: a.title,
+  letterType: a.letterType,
+  folder: resolveFolder(a.folderSuggestion, sender),
+  dueDate: a.due.date,
+  dueRelativeDays: a.due.date ? null : a.due.relativeDays,
+  dueSource: a.due.source,
+  amountValue: a.amount.kind === 'none' ? null : a.amount.value,
+  amountCurrency: a.amount.currency,
+  amountKind: a.amount.kind,
+  paymentMethod: a.amount.paymentMethod,
+  amountSource: a.amount.source,
+  paymentReference: a.amount.paymentReference,
+  reference: a.reference,
+  actionRequired: a.letterType === 'advertising' ? false : a.actionRequired,
+  status: 'open',
+  confidenceDue: a.confidence.due,
+  confidenceAmount: a.confidence.amount,
+  todo: a.todo,
+  explanation: a.explanation,
+  aiAnalyzedAt: analyzedAt.toISOString(),
+});
+
+/**
+ * Creates the placeholder letter that holds OCR text until the analysis arrives.
+ * @param deps Services. @param id Letter id. @param senderId Placeholder sender. @param text OCR text. @param privacy Privacy mode.
+ */
+const emptyLetter = (deps: ServiceDeps, id: string, senderId: string, text: string, privacy: boolean): Letter => ({
+  id,
+  senderId,
+  title: 'Neuer Brief',
+  letterType: 'info',
+  folder: 'Behörden',
+  receivedOn: toIsoDate(deps.clock.now()),
+  dueDate: null,
+  dueRelativeDays: null,
+  dueSource: null,
+  amountValue: null,
+  amountCurrency: 'EUR',
+  amountKind: 'none',
+  paymentMethod: 'none',
+  amountSource: null,
+  iban: redact(text).tokens['[IBAN_1]'] ?? null,
+  paymentReference: null,
+  reference: null,
+  actionRequired: true,
+  trafficLightManual: null,
+  status: 'waiting_for_connection',
+  doneReason: null,
+  verified: false,
+  confidenceDue: 0,
+  confidenceAmount: 0,
+  originalText: text,
+  todo: 'Fuxi erklärt diesen Brief, sobald wieder Internet da ist.',
+  explanation: '',
+  isSample: false,
+  aiAnalyzedAt: null,
+  privacyModeActive: privacy,
+});
+
+/**
+ * Processes a capture end to end and stores the letter.
+ * @param deps Services (onProgress receives steps 1–4). @param input Page images and source.
+ */
+export const processLetter = async (deps: ServiceDeps, input: CaptureInput): Promise<ProcessResult> => {
+  const settings = await deps.repo.getSettings();
+  deps.onProgress?.(1);
+  const ocr = await recognizePages(deps, input.imagePaths);
+  if (settings.privacyMode && ocr.confidence < MIN_OCR_CONFIDENCE) return { kind: 'unreadable' };
+
+  deps.onProgress?.(2);
+  const analysis = await analyzeSafely(deps, textForAi(ocr.text, settings.privacyMode));
+  deps.onProgress?.(3);
+  if (analysis && !analysis.isLetter) return { kind: 'not_a_letter' };
+  deps.onProgress?.(4);
+
+  const letterId = deps.ids.next();
+  const placeholderSender: Sender = { id: deps.ids.next(), name: 'Unbekannter Absender', shortName: '?', address: '', reference: null, defaultFolder: null };
+  const base = emptyLetter(deps, letterId, placeholderSender.id, ocr.text, settings.privacyMode);
+  const sender = analysis ? await findOrCreateSender(deps, analysis) : placeholderSender;
+  if (!analysis) await deps.repo.saveSender(placeholderSender);
+  const letter = analysis ? applyAnalysis(base, analysis, sender, deps.clock.now()) : base;
+
+  await deps.repo.saveLetter(letter);
+  for (const [i, path] of input.imagePaths.entries()) {
+    await deps.repo.savePage({ id: deps.ids.next(), letterId, number: i + 1, imagePath: path, ocrConfidence: ocr.perPage[i].confidence });
+  }
+  await logEvent(deps, letterId, 'received', `Gescannt (${input.source})${settings.privacyMode ? ' · lokal geschwärzt' : ''}`);
+
+  if (!analysis) return { kind: 'waiting', letterId };
+  if (letter.letterType === 'advertising') return { kind: 'advertising', letterId };
+  return { kind: 'letter', letterId, askFolder: !sender.defaultFolder, learnedFolder: sender.defaultFolder };
+};
+
+/**
+ * Analyses all letters that were saved offline; returns how many succeeded.
+ * @param deps Services.
+ */
+export const retryWaiting = async (deps: ServiceDeps): Promise<number> => {
+  if (!(await deps.network.isOnline())) return 0;
+  const settings = await deps.repo.getSettings();
+  const waiting = (await deps.repo.listLetters()).filter((l) => l.status === 'waiting_for_connection');
+  let done = 0;
+  for (const l of waiting) {
+    const analysis = await analyzeSafely(deps, textForAi(l.originalText, settings.privacyMode));
+    if (!analysis) continue;
+    const sender = await findOrCreateSender(deps, analysis);
+    await deps.repo.saveLetter({ ...applyAnalysis(l, analysis, sender, deps.clock.now()), privacyModeActive: settings.privacyMode });
+    done += 1;
+  }
+  return done;
+};

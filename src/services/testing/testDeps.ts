@@ -1,0 +1,34 @@
+/** @file testDeps.ts — Builds the service dependencies with fakes and a migrated in-memory database, for tests. */
+import { openSqlJsDatabase } from '../../data/testing/sqlJsDatabase';
+import { migrate } from '../../data/migrations';
+import { LetterRepository } from '../../data/letterRepository';
+import {
+  FakeOcr, FakeAiClient, FakeNetwork, FakeNotifications, FakeFiles, FakeDocumentOutput, FakeCrypto, FakeClock, SequentialIds,
+} from '../../platform/fakes';
+import type { ServiceDeps } from '../deps';
+
+/** Service dependencies with concrete fake types, so tests can inspect them. */
+export type TestServiceDeps = ServiceDeps & {
+  ocr: FakeOcr; ai: FakeAiClient; network: FakeNetwork; notifications: FakeNotifications;
+  files: FakeFiles; output: FakeDocumentOutput; clock: FakeClock;
+};
+
+/**
+ * Creates fresh test dependencies (clock fixed to 15.11.2026 09:00).
+ */
+export const createServiceTestDeps = async (): Promise<TestServiceDeps> => {
+  const db = await openSqlJsDatabase();
+  await migrate(db);
+  return {
+    repo: new LetterRepository(db),
+    ocr: new FakeOcr(),
+    ai: new FakeAiClient(),
+    network: new FakeNetwork(),
+    notifications: new FakeNotifications(),
+    files: new FakeFiles(),
+    output: new FakeDocumentOutput(),
+    crypto: new FakeCrypto(),
+    clock: new FakeClock(),
+    ids: new SequentialIds(),
+  };
+};

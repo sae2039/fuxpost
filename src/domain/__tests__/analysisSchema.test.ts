@@ -1,21 +1,6 @@
 /** @file analysisSchema.test.ts — Tests for strict validation of the AI analysis JSON (spec Kap. 11). */
 import { parseAnalysis, AnalysisValidationError, ANALYSIS_JSON_SCHEMA } from '../analysisSchema';
-
-/** A valid analysis like the customs letter in the spec. */
-export const validAnalysis = () => ({
-  isLetter: true,
-  sender: { name: 'Hauptzollamt Düsseldorf', address: 'Hauptzollamt Düsseldorf\nPostfach 10 12 51\n40003 Düsseldorf' },
-  title: 'Kfz-Steuer 2027',
-  letterType: 'assessment',
-  folderSuggestion: 'Auto',
-  actionRequired: true,
-  due: { date: '2026-11-18', relativeDays: null, source: 'bis zum 18.11.2026 zu entrichten' },
-  amount: { value: 187, currency: 'EUR', kind: 'to_pay', paymentMethod: 'transfer', paymentReference: 'Kfz-Steuer KFZ 4711-26', source: 'auf 187,00 EUR festgesetzt' },
-  reference: 'KFZ 4711-26',
-  todo: '187 € Kfz-Steuer bis 18.11. überweisen.',
-  explanation: 'Das Hauptzollamt hat die Kfz-Steuer berechnet.',
-  confidence: { due: 0.96, amount: 0.99 },
-});
+import { validAnalysis } from './fixtures';
 
 describe('parseAnalysis', () => {
   it('accepts a valid analysis', () => {
