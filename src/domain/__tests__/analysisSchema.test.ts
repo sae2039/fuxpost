@@ -24,6 +24,15 @@ describe('parseAnalysis', () => {
     expect(() => parseAnalysis(null)).toThrow(AnalysisValidationError);
     expect(() => parseAnalysis('x')).toThrow(AnalysisValidationError);
   });
+  it('reads_letter_language_and_native_explanation', () => {
+    const a = parseAnalysis({ ...validAnalysis(), letterLanguage: 'de', explanationNative: 'توضیح', todoNative: 'کار' });
+    expect(a).toMatchObject({ letterLanguage: 'de', explanationNative: 'توضیح', todoNative: 'کار' });
+  });
+  it.each(['letterLanguage', 'explanationNative', 'todoNative'])('rejects_missing_%s', (field) => {
+    const a: Record<string, unknown> = validAnalysis();
+    delete a[field];
+    expect(() => parseAnalysis(a)).toThrow(AnalysisValidationError);
+  });
   it('accepts a non-letter with minimal content', () => {
     expect(parseAnalysis({ ...validAnalysis(), isLetter: false }).isLetter).toBe(false);
   });

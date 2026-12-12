@@ -42,6 +42,14 @@ export const restoreAnalysis = (a: AnalysisResult, tokens: Record<string, string
     reference: fillOrNull(a.reference, 'other'),
     todo: fill(a.todo, 'other'),
     explanation: fill(a.explanation, 'other'),
+    explanationNative: fill(a.explanationNative, 'other'),
+    todoNative: fill(a.todoNative, 'other'),
   };
   return { analysis, unknown };
 };
+
+/**
+ * Puts the real values back into one text; unknown placeholders stay as they are.
+ * @param s Text with placeholders. @param tokens Placeholder → original.
+ */
+export const restoreText = (s: string, tokens: Record<string, string>): string => s.replace(PLACEHOLDER_PATTERN, (m) => tokens[m] ?? m);

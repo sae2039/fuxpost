@@ -11,21 +11,57 @@
       "supportsTablet": false,
       "infoPlist": {
         "NSCameraUsageDescription": "Fuxpost fotografiert deine Briefe, damit Fuxi sie erklären kann.",
-        "NSFaceIDUsageDescription": "Fuxpost entsperrt sich mit Face ID."
+        "NSFaceIDUsageDescription": "Fuxpost entsperrt sich mit Face ID.",
+        "NSLocalNetworkUsageDescription": "Fuxpost sucht Scanner in deinem WLAN, damit du Briefe direkt einscannen kannst.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
       }
     },
     "android": {
       "package": "app.fuxpost",
-      "permissions": ["CAMERA", "USE_BIOMETRIC", "POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED"]
+      "permissions": [
+        "CAMERA",
+        "USE_BIOMETRIC",
+        "POST_NOTIFICATIONS",
+        "SCHEDULE_EXACT_ALARM",
+        "RECEIVE_BOOT_COMPLETED",
+        "ACCESS_WIFI_STATE"
+      ]
     },
     "plugins": [
-      ["expo-sqlite", { "useSQLCipher": true }],
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
       "expo-secure-store",
       "expo-sharing",
       "expo-mail-composer",
       "expo-status-bar",
       "expo-notifications",
-      ["expo-local-authentication", { "faceIDPermission": "Fuxpost entsperrt sich mit Face ID." }]
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Fuxpost entsperrt sich mit Face ID."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Fuxpost fotografiert deine Briefe, damit Fuxi sie erklären kann.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ]
   }
 }

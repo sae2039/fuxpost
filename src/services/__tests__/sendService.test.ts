@@ -58,6 +58,17 @@ describe('send', () => {
     expect(await deps.repo.listSentDrafts()).toHaveLength(1);
     expect((await deps.repo.getLetter('l1'))?.status).toBe('open');
   });
+  it('uses_the_chosen_layout_and_stores_it', async () => {
+    const deps = await setup();
+    const rec = await send(deps, draft, 'print', 'modern');
+    expect(deps.output.calls[0].arg).toContain('#F26B1D');
+    expect(rec.layout).toBe('modern');
+    expect((await deps.repo.listSentDrafts())[0].layout).toBe('modern');
+  });
+  it('defaults_to_din5008', async () => {
+    const deps = await setup();
+    expect((await send(deps, draft, 'print')).layout).toBe('din5008');
+  });
   it('does not log anything when output fails', async () => {
     const deps = await setup();
     deps.output.share = async () => { throw new Error('cancelled'); };

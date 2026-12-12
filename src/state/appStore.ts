@@ -8,6 +8,9 @@ import { createSampleLetter } from '../domain/sampleLetter';
 import type { AppDeps } from './appDeps';
 import type { OutgoingLetter } from '../services/sendService';
 import { runBackup, restoreBackup, type BackupSetup, type BackupResult } from '../services/backupService';
+import { UserError } from '../domain/userError';
+import { translate } from '../i18n/translate';
+import { resolveLanguage, type Language } from '../i18n/languages';
 
 /** Time in the background after which the app locks again (spec P6). */
 const RELOCK_AFTER_MS = 5 * 60_000;
@@ -27,6 +30,15 @@ const backupToast = (result: BackupResult, error: string | null): string | null 
   if (result === 'offline') return 'Offline – die Sicherung folgt, sobald du online bist';
   if (result === 'failed') return error ?? 'Sicherung fehlgeschlagen.';
   return null;
+};
+
+/**
+ * Text of a failed action in the user's language (errors with a key are translated).
+ * @param e Thrown value. @param lang Active language.
+ */
+const errorText = (e: unknown, lang: Language): string => {
+  if (e instanceof UserError) return translate(lang, e.key, e.vars);
+  return e instanceof Error ? e.message : 'Etwas ist schiefgelaufen.';
 };
 
 /** The one bottom sheet that can be open at a time. */
@@ -68,6 +80,8 @@ export type AppState = {
   closeSheet(): void;
   confirmSend(text: string): Promise<boolean>;
   run<T>(action: (deps: AppDeps) => Promise<T>, successToast?: string | ((result: T) => string | null)): Promise<T | undefined>;
+  /** The active app and native language. */
+  language(): Language;
   updateSettings(patch: Partial<Settings>): Promise<void>;
   finishOnboarding(startLetterId?: string | null): Promise<void>;
   createSample(): Promise<string>;
@@ -181,9 +195,14 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
         return result;
       } catch (e) {
         await get().refresh();
-        get().showToast(e instanceof Error ? e.message : 'Etwas ist schiefgelaufen.');
+        get().showToast(errorText(e, get().language()));
         return undefined;
       }
+    },
+
+    /** The active language: the user's choice, else the device language. */
+    language() {
+      return resolveLanguage(get().settings.language, deps.locale);
     },
 
     /** Stores changed settings. */

@@ -23,9 +23,9 @@ export const createAiClient = (conn: AiConnection, key: string, fetchFn: typeof 
  */
 export const createConfiguredAiClient = (repo: { getSettings(): Promise<Settings> }, aiKey: AiKeyPort, fetchFn: typeof fetch = fetch): AiClient => ({
   /** Loads connection and key, then sends. */
-  async analyze(text) {
+  async generateJson(task) {
     const conn = (await repo.getSettings()).aiConnection;
     if (!conn) throw new AiError('noConnection');
-    return createAiClient(conn, (await aiKey.get()) ?? '', fetchFn).analyze(text);
+    return createAiClient(conn, (await aiKey.get()) ?? '', fetchFn).generateJson(task);
   },
 });

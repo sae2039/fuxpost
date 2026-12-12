@@ -2,7 +2,8 @@
 import { createAiClient, createConfiguredAiClient } from '../ai';
 import { AiError, type AiErrorKind } from '../ai/aiErrors';
 import { ANALYSIS_JSON_SCHEMA } from '../../domain/analysisSchema';
-import { SYSTEM_PROMPT } from '../../domain/analysisPrompt';
+import { analysisTask, writeLetterTask } from '../../domain/aiTasks';
+import { sampleProfile } from '../../domain/__tests__/fixtures';
 import { DEFAULT_SETTINGS } from '../../data/letterRepository';
 import { FakeAiKey } from '../fakes';
 import type { AiConnection } from '../../domain/aiConnection';
@@ -21,6 +22,9 @@ const fakeFetch = (status: number, text: string, calls: Call[] = []): typeof fet
   }) as unknown as typeof fetch;
 
 const ANSWER = { isLetter: true, title: 'x' };
+/** Analysis task for a text in German. @param text User text. */
+const t = (text: string) => analysisTask(text, 'de');
+const SYSTEM_PROMPT = t('').system;
 const openAiBody = (content: string) => JSON.stringify({ choices: [{ message: { content } }] });
 const geminiBody = (content: string) => JSON.stringify({ candidates: [{ content: { parts: [{ text: content }] } }] });
 const anthropicBody = (content: string, stop = 'end_turn') => JSON.stringify({ stop_reason: stop, content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: content }] });
@@ -45,7 +49,7 @@ describe('OpenAI-compatible adapter', () => {
   it('openai_anfrageform', async () => {
     const calls: Call[] = [];
     const client = createAiClient(CONNECTIONS.openai.conn, 'k', fakeFetch(200, openAiBody(JSON.stringify(ANSWER)), calls));
-    expect(await client.analyze('[NAME_1] Text')).toEqual(ANSWER);
+    expect(await client.generateJson(t('[NAME_1] Text'))).toEqual(ANSWER);
     expect(calls[0].url).toBe('https://api.openai.com/v1/chat/completions');
     expect(calls[0].headers.Authorization).toBe('Bearer k');
     expect(calls[0].body.model).toBe('gpt-4.1-mini');
@@ -54,18 +58,25 @@ describe('OpenAI-compatible adapter', () => {
   });
   it('mistral_basis_url', async () => {
     const calls: Call[] = [];
-    await createAiClient({ provider: 'mistral', model: 'mistral-small-latest', baseUrl: null }, 'k', fakeFetch(200, openAiBody('{}'), calls)).analyze('x');
+    await createAiClient({ provider: 'mistral', model: 'mistral-small-latest', baseUrl: null }, 'k', fakeFetch(200, openAiBody('{}'), calls)).generateJson(t('x'));
     expect(calls[0].url).toBe('https://api.mistral.ai/v1/chat/completions');
   });
   it('url_mit_schraegstrich', async () => {
     const calls: Call[] = [];
-    await createAiClient({ provider: 'custom', model: 'llama3.1', baseUrl: 'http://h:1/v1/' }, '', fakeFetch(200, openAiBody('{}'), calls)).analyze('x');
+    await createAiClient({ provider: 'custom', model: 'llama3.1', baseUrl: 'http://h:1/v1/' }, '', fakeFetch(200, openAiBody('{}'), calls)).generateJson(t('x'));
     expect(calls[0].url).toBe('http://h:1/v1/chat/completions');
     expect(calls[0].headers.Authorization).toBeUndefined();
   });
+  it('schema_name_aus_aufgabe', async () => {
+    const calls: Call[] = [];
+    const task = writeLetterTask('Kündigung', sampleProfile);
+    await createAiClient(CONNECTIONS.openai.conn, 'k', fakeFetch(200, openAiBody('{}'), calls)).generateJson(task);
+    expect(calls[0].body.response_format).toEqual({ type: 'json_schema', json_schema: { name: 'letter_writing', strict: true, schema: task.schema } });
+    expect(calls[0].body.messages).toEqual([{ role: 'system', content: task.system }, { role: 'user', content: task.user }]);
+  });
   it('codeblock_wird_entpackt', async () => {
     const client = createAiClient(CONNECTIONS.openai.conn, 'k', fakeFetch(200, openAiBody('```json\n{"isLetter":true,"title":"x"}\n```')));
-    expect(await client.analyze('x')).toEqual(ANSWER);
+    expect(await client.generateJson(t('x'))).toEqual(ANSWER);
   });
 });
 
@@ -73,7 +84,7 @@ describe('Gemini adapter', () => {
   it('gemini_anfrageform', async () => {
     const calls: Call[] = [];
     const client = createAiClient(CONNECTIONS.gemini.conn, 'k', fakeFetch(200, geminiBody(JSON.stringify(ANSWER)), calls));
-    expect(await client.analyze('Text')).toEqual(ANSWER);
+    expect(await client.generateJson(t('Text'))).toEqual(ANSWER);
     expect(calls[0].url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
     expect(calls[0].headers['x-goog-api-key']).toBe('k');
     expect(calls[0].body.systemInstruction).toEqual({ parts: [{ text: SYSTEM_PROMPT }] });
@@ -86,7 +97,7 @@ describe('Anthropic adapter', () => {
   it('anthropic_anfrageform', async () => {
     const calls: Call[] = [];
     const client = createAiClient(CONNECTIONS.anthropic.conn, 'k', fakeFetch(200, anthropicBody(JSON.stringify(ANSWER)), calls));
-    expect(await client.analyze('Text')).toEqual(ANSWER);
+    expect(await client.generateJson(t('Text'))).toEqual(ANSWER);
     expect(calls[0].url).toBe('https://api.anthropic.com/v1/messages');
     expect(calls[0].headers['x-api-key']).toBe('k');
     expect(calls[0].headers['anthropic-version']).toBe('2023-06-01');
@@ -95,21 +106,21 @@ describe('Anthropic adapter', () => {
     expect(calls[0].body).not.toHaveProperty('temperature');
   });
   it('anthropic_refusal', async () => {
-    await expectKind(createAiClient(CONNECTIONS.anthropic.conn, 'k', fakeFetch(200, anthropicBody('', 'refusal'))).analyze('x'), 'invalid');
+    await expectKind(createAiClient(CONNECTIONS.anthropic.conn, 'k', fakeFetch(200, anthropicBody('', 'refusal'))).generateJson(t('x')), 'invalid');
   });
 });
 
 describe.each(Object.entries(CONNECTIONS))('errors of %s', (_name, { conn, ok }) => {
   it.each([[401, 'auth'], [403, 'auth'], [404, 'model'], [429, 'rate'], [500, 'server']] as const)('fehlerstatus %i', async (status, kind) => {
-    await expectKind(createAiClient(conn, 'k', fakeFetch(status, '{"error":{}}')).analyze('x'), kind);
+    await expectKind(createAiClient(conn, 'k', fakeFetch(status, '{"error":{}}')).generateJson(t('x')), kind);
   });
   it('netzfehler', async () => {
     const failing = (async () => { throw new TypeError('Network request failed'); }) as unknown as typeof fetch;
-    await expectKind(createAiClient(conn, 'k', failing).analyze('x'), 'network');
+    await expectKind(createAiClient(conn, 'k', failing).generateJson(t('x')), 'network');
   });
   it('ungueltige_antwort', async () => {
-    await expectKind(createAiClient(conn, 'k', fakeFetch(200, ok('kein json'))).analyze('x'), 'invalid');
-    await expectKind(createAiClient(conn, 'k', fakeFetch(200, 'kaputt')).analyze('x'), 'invalid');
+    await expectKind(createAiClient(conn, 'k', fakeFetch(200, ok('kein json'))).generateJson(t('x')), 'invalid');
+    await expectKind(createAiClient(conn, 'k', fakeFetch(200, 'kaputt')).generateJson(t('x')), 'invalid');
   });
   it('timeout', async () => {
     jest.useFakeTimers();
@@ -117,7 +128,7 @@ describe.each(Object.entries(CONNECTIONS))('errors of %s', (_name, { conn, ok })
       const hanging = ((_url: string, init: RequestInit) => new Promise((_res, reject) => {
         init.signal?.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
       })) as unknown as typeof fetch;
-      const p = createAiClient(conn, 'k', hanging).analyze('x');
+      const p = createAiClient(conn, 'k', hanging).generateJson(t('x'));
       jest.advanceTimersByTime(30_000);
       await expectKind(p, 'timeout');
     } finally {
@@ -130,14 +141,14 @@ describe('createConfiguredAiClient', () => {
   const repoWith = (aiConnection: AiConnection | null) => ({ getSettings: async (): Promise<Settings> => ({ ...structuredClone(DEFAULT_SETTINGS), aiConnection }) });
   it('router_ohne_verbindung', async () => {
     const calls: Call[] = [];
-    await expectKind(createConfiguredAiClient(repoWith(null), new FakeAiKey(), fakeFetch(200, '{}', calls)).analyze('x'), 'noConnection');
+    await expectKind(createConfiguredAiClient(repoWith(null), new FakeAiKey(), fakeFetch(200, '{}', calls)).generateJson(t('x')), 'noConnection');
     expect(calls).toEqual([]);
   });
   it('router_liest_schluessel', async () => {
     const calls: Call[] = [];
     const key = new FakeAiKey();
     key.value = 'k';
-    await createConfiguredAiClient(repoWith(CONNECTIONS.openai.conn), key, fakeFetch(200, openAiBody('{}'), calls)).analyze('x');
+    await createConfiguredAiClient(repoWith(CONNECTIONS.openai.conn), key, fakeFetch(200, openAiBody('{}'), calls)).generateJson(t('x'));
     expect(calls[0].headers.Authorization).toBe('Bearer k');
   });
 });

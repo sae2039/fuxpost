@@ -21,7 +21,11 @@ npx expo prebuild
 npx expo run:android   # oder: npx expo run:ios
 ```
 
-Die App braucht einen Dev-Build (kein Expo Go), weil sie native Module nutzt: Dokumentenscanner, ML Kit, SQLCipher und PDF-Seiten.
+Die App braucht einen Dev-Build (kein Expo Go), weil sie native Module nutzt: Kamera, Dokumentenscanner, ML Kit, SQLCipher und PDF-Seiten.
+
+## Scannen mit WLAN-Scanner
+
+Unter **Brief hinzufügen → Kamera → Netzwerk-Scanner** sucht Fuxpost im eigenen WLAN nach Scannern mit eSCL (AirScan/Mopria, z. B. HP DeskJet 2600-Serie) und scannt direkt. Wird der Scanner nicht gefunden, die IP-Adresse von Hand eintragen (steht im Drucker-Menü oder in der Router-Übersicht). Die Verbindung läuft nur im lokalen Netz über HTTP.
 
 ## KI verbinden
 
@@ -43,6 +47,16 @@ EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=<client-id der Webanwendung>.apps.googleusercon
 ```
 
 Für iOS zusätzlich eine OAuth-Client-ID vom Typ iOS anlegen und das Plugin in `app.json` eintragen: `["@react-native-google-signin/google-signin", { "iosUrlScheme": "com.googleusercontent.apps.<id>" }]`.
+
+### DEVELOPER_ERROR beheben
+
+Zeigt die App beim Einrichten der Sicherung „Google kennt diese App-Version noch nicht (DEVELOPER_ERROR)“, passt die Anmeldung in der Google Cloud Console nicht zur installierten App:
+
+1. Fehlt `.env` mit `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, meldet die App „Die Google-Client-ID fehlt“. Datei anlegen und neu bauen (`npx expo run:android`); Expo liest `.env` nur beim Bauen.
+2. SHA-1 des Schlüssels ermitteln, mit dem die App signiert ist. Für den Debug-Build:
+   `keytool -list -v -keystore android/app/debug.keystore -alias androiddebugkey -storepass android -keypass android`
+3. In der Google Cloud Console unter **Anmeldedaten** eine OAuth-Client-ID vom Typ **Android** mit Paketname `app.fuxpost` und genau diesem SHA-1 anlegen (für Release-Build und Play-Store-Signatur je eine weitere).
+4. Die Web-Client-ID (nicht die Android-ID) gehört in `.env`. Danach App neu bauen.
 
 So funktioniert die Sicherung:
 - Fuxpost sichert einige Sekunden nach jeder Änderung, beim Wechsel in den Hintergrund, beim Start und sobald das Handy wieder online ist.

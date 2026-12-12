@@ -1,6 +1,6 @@
 /** @file sendService.ts — Prints, shares or mails a DIN 5008 letter and writes the send log (spec W9, W10). */
 import type { DraftContent } from '../domain/types';
-import { renderDin5008Html } from '../domain/din5008';
+import { renderLetterHtml, type LetterLayout } from '../domain/letterLayouts';
 import type { SendWay, SentDraft } from '../data/letterRepository';
 import { logEvent, type ServiceDeps } from './deps';
 
@@ -35,16 +35,16 @@ const deliver = async (deps: ServiceDeps, html: string, subject: string, way: Se
 
 /**
  * Sends the letter, then logs it, files it under "Gesendet" and moves an open reply letter to "In Arbeit".
- * @param deps Services. @param draft Letter content. @param way Print, PDF or e-mail.
+ * @param deps Services. @param draft Letter content. @param way Print, PDF or e-mail. @param layout Look of the letter.
  */
-export const send = async (deps: ServiceDeps, draft: OutgoingLetter, way: SendWay): Promise<SentDraft> => {
+export const send = async (deps: ServiceDeps, draft: OutgoingLetter, way: SendWay, layout: LetterLayout = 'din5008'): Promise<SentDraft> => {
   const settings = await deps.repo.getSettings();
   const letter = draft.letterId ? await deps.repo.getLetter(draft.letterId) : null;
   const now = deps.clock.now();
-  const html = renderDin5008Html(draft, settings.profile, settings.signaturePath, now, letter?.reference ?? null);
+  const html = renderLetterHtml(layout, draft, settings.profile, settings.signaturePath, now, letter?.reference ?? null);
   await deliver(deps, html, draft.subject, way);
 
-  const record: SentDraft = { id: deps.ids.next(), letterId: letter?.id ?? null, way, to: draft.to.split('\n')[0], subject: draft.subject, body: draft.body, sentAt: now.toISOString() };
+  const record: SentDraft = { id: deps.ids.next(), letterId: letter?.id ?? null, way, to: draft.to.split('\n')[0], subject: draft.subject, body: draft.body, sentAt: now.toISOString(), layout };
   await deps.repo.saveSentDraft(record);
   if (letter) {
     if (letter.status === 'open') await deps.repo.saveLetter({ ...letter, status: 'in_progress' });

@@ -3,6 +3,7 @@ import type { ServiceDeps } from './deps';
 import { validateConnection, type AiConnection } from '../domain/aiConnection';
 import { parseAnalysis, type AnalysisResult } from '../domain/analysisSchema';
 import { createAiClient } from '../platform/ai';
+import { analysisTask } from '../domain/aiTasks';
 import { AiError, AI_ERROR_MESSAGES } from '../platform/ai/aiErrors';
 import { retryWaiting } from './processLetter';
 
@@ -35,7 +36,7 @@ const readProbeCorrectly = (a: AnalysisResult): boolean =>
 export const testAiConnection = async (conn: AiConnection, key: string, fetchFn: typeof fetch = fetch): Promise<TestResult> => {
   let answer: AnalysisResult;
   try {
-    answer = parseAnalysis(await createAiClient(conn, key.trim(), fetchFn).analyze(PROBE_LETTER));
+    answer = parseAnalysis(await createAiClient(conn, key.trim(), fetchFn).generateJson(analysisTask(PROBE_LETTER, 'de')));
   } catch (e) {
     return { ok: false, message: e instanceof AiError ? e.message : AI_ERROR_MESSAGES.invalid };
   }

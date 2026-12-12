@@ -33,6 +33,10 @@ export const makeLetter = (overrides: Partial<Letter> = {}): Letter => ({
   originalText: 'Bescheid über die Festsetzung der Kraftfahrzeugsteuer.',
   todo: '187,00 € Kfz-Steuer bis Mi., 18.11. überweisen.',
   explanation: 'Das Hauptzollamt hat die Kfz-Steuer berechnet.',
+  letterLanguage: 'de',
+  explanationNative: null,
+  todoNative: null,
+  nativeLanguage: null,
   isSample: false,
   aiAnalyzedAt: null,
   privacyModeActive: true,
@@ -75,6 +79,9 @@ export const validAnalysis = (): Record<string, unknown> => ({
   reference: 'KFZ 4711-26',
   todo: '187 € Kfz-Steuer bis 18.11. überweisen.',
   explanation: 'Das Hauptzollamt hat die Kfz-Steuer berechnet.',
+  letterLanguage: 'de',
+  explanationNative: 'Das Hauptzollamt hat die Kfz-Steuer berechnet.',
+  todoNative: '187 € Kfz-Steuer bis 18.11. überweisen.',
   confidence: { due: 0.96, amount: 0.99 },
 });
 

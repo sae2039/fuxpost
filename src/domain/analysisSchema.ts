@@ -14,6 +14,9 @@ export type AnalysisResult = {
   reference: string | null;
   todo: string;
   explanation: string;
+  letterLanguage: string;
+  explanationNative: string;
+  todoNative: string;
   confidence: { due: number; amount: number };
 };
 
@@ -40,7 +43,7 @@ const nullableStr = { type: ['string', 'null'] };
  * Builds a strict object schema where every property is required.
  * @param properties Property schemas.
  */
-const strictObject = (properties: Record<string, object>) => ({
+export const strictObject = (properties: Record<string, object>) => ({
   type: 'object',
   additionalProperties: false,
   required: Object.keys(properties),
@@ -67,6 +70,9 @@ export const ANALYSIS_JSON_SCHEMA = strictObject({
   reference: nullableStr,
   todo: str,
   explanation: str,
+  letterLanguage: str,
+  explanationNative: str,
+  todoNative: str,
   confidence: strictObject({ due: { type: 'number' }, amount: { type: 'number' } }),
 });
 
@@ -165,6 +171,9 @@ export const parseAnalysis = (json: unknown): AnalysisResult => {
     reference: text(o, 'reference', '', true),
     todo: text(o, 'todo', ''),
     explanation: text(o, 'explanation', ''),
+    letterLanguage: text(o, 'letterLanguage', ''),
+    explanationNative: text(o, 'explanationNative', ''),
+    todoNative: text(o, 'todoNative', ''),
     confidence: { due: confidence(conf, 'due'), amount: confidence(conf, 'amount') },
   };
 };

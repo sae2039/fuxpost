@@ -2,6 +2,7 @@
 import type { LetterRepository } from '../data/letterRepository';
 import type {
   OcrPort, AiClient, AiKeyPort, NetworkPort, NotificationPort, FilePort, DocumentOutputPort, CryptoPort, Clock, IdGenerator, BackupCloudPort, BackupKeyPort,
+  NetworkScannerPort,
 } from '../platform/ports';
 import type { TimelineEvent } from '../domain/types';
 import { toIsoDate } from '../domain/dates';
@@ -23,6 +24,9 @@ export type ServiceDeps = {
   backupKey: BackupKeyPort;
   clock: Clock;
   ids: IdGenerator;
+  /** Device locale ("de-DE"); decides the language while the user has not chosen one. */
+  locale: string;
+  networkScanner: NetworkScannerPort;
   onProgress?: (step: 1 | 2 | 3 | 4) => void;
   /** Asked before the redacted text leaves the phone; false keeps the letter waiting. */
   confirmSend?: (redactedText: string) => Promise<boolean>;

@@ -15,9 +15,19 @@ const STATEMENTS = [
 ];
 
 /**
- * Creates all tables and indexes if they do not exist yet.
+ * Adds the layout column to sent letters stored before layouts existed.
+ * @param db Open database.
+ */
+const addDraftLayout = async (db: SqlDatabase): Promise<void> => {
+  const columns = await db.query<{ name: string }>('PRAGMA table_info(drafts)');
+  if (!columns.some((c) => c.name === 'layout')) await db.execute("ALTER TABLE drafts ADD COLUMN layout TEXT NOT NULL DEFAULT 'din5008'");
+};
+
+/**
+ * Creates all tables and indexes if they do not exist yet, then adds newer columns.
  * @param db Open database.
  */
 export const migrate = async (db: SqlDatabase): Promise<void> => {
   for (const sql of STATEMENTS) await db.execute(sql);
+  await addDraftLayout(db);
 };

@@ -7,6 +7,8 @@ import { resolveFolder } from '../domain/folders';
 import { toIsoDate } from '../domain/dates';
 import { logEvent, type ServiceDeps } from './deps';
 import { AiError, type AiErrorKind } from '../platform/ai/aiErrors';
+import { analysisTask } from '../domain/aiTasks';
+import { resolveLanguage, type Language } from '../i18n/languages';
 
 /** Minimum OCR confidence before text may go to the AI in privacy mode. */
 const MIN_OCR_CONFIDENCE = 0.55;
@@ -32,8 +34,8 @@ const recognizePages = async (deps: ServiceDeps, paths: string[]) => {
   return { text: results.map((r) => r.text).join('\n\n'), confidence: Math.min(...results.map((r) => r.confidence)), perPage: results };
 };
 
-/** Validated analysis with real values put back, plus the field groups that kept unknown placeholders. */
-type Analysis = { result: AnalysisResult; unknownGroups: Set<'due' | 'amount' | 'other'> };
+/** Validated analysis with real values put back, the field groups that kept unknown placeholders, and the language of the native texts. */
+type Analysis = { result: AnalysisResult; unknownGroups: Set<'due' | 'amount' | 'other'>; native: Language };
 
 /**
  * Builds the text that leaves the device: redacted (with the user's profile) in privacy mode, else the original.
@@ -65,9 +67,10 @@ const analyzeSafely = async (deps: ServiceDeps, text: string, settings: Settings
   const { redacted, tokens } = textForAi(text, settings);
   if (!(await previewAccepted(deps, redacted, settings))) return null;
   try {
-    const restored = restoreAnalysis(parseAnalysis(await deps.ai.analyze(redacted)), tokens);
+    const task = analysisTask(redacted, resolveLanguage(settings.language, deps.locale));
+    const restored = restoreAnalysis(parseAnalysis(await deps.ai.generateJson(task)), tokens);
     await rememberAiError(deps, null);
-    return { result: restored.analysis, unknownGroups: new Set(restored.unknown.map((u) => u.group)) };
+    return { result: restored.analysis, unknownGroups: new Set(restored.unknown.map((u) => u.group)), native: resolveLanguage(settings.language, deps.locale) };
   } catch (e) {
     if (e instanceof AiError && !PASSING_ERRORS.includes(e.kind)) await rememberAiError(deps, e.message);
     return null;
@@ -114,6 +117,7 @@ const applyAnalysis = (base: Letter, analysis: Analysis, sender: Sender, analyze
   const a = analysis.result;
   return {
     ...fillFromAnalysis(base, a, sender, analyzedAt),
+    nativeLanguage: analysis.native,
     confidenceDue: analysis.unknownGroups.has('due') ? 0 : a.confidence.due,
     confidenceAmount: analysis.unknownGroups.has('amount') ? 0 : a.confidence.amount,
   };
@@ -143,6 +147,9 @@ const fillFromAnalysis = (base: Letter, a: AnalysisResult, sender: Sender, analy
   status: 'open',
   todo: a.todo,
   explanation: a.explanation,
+  letterLanguage: a.letterLanguage,
+  explanationNative: a.explanationNative,
+  todoNative: a.todoNative,
   aiAnalyzedAt: analyzedAt.toISOString(),
 });
 
@@ -178,6 +185,10 @@ const emptyLetter = (deps: ServiceDeps, id: string, senderId: string, text: stri
   originalText: text,
   todo: 'Fuxi erklärt diesen Brief, sobald die KI-Verbindung klappt.',
   explanation: '',
+  letterLanguage: 'de',
+  explanationNative: null,
+  todoNative: null,
+  nativeLanguage: null,
   isSample: false,
   aiAnalyzedAt: null,
   privacyModeActive: privacy,

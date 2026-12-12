@@ -143,6 +143,21 @@ describe('processLetter with own AI connection', () => {
     expect(letter?.todo).toBe('Als Anna Beispiel bis 18.11. überweisen.');
     expect(letter?.iban).toBe(IBAN);
   });
+  it('muttersprache_erklaerung_wird_gespeichert', async () => {
+    const deps = await withProfile();
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), language: 'fa' });
+    deps.ai.response = { ...validAnalysis(), explanationNative: 'نامه برای [NAME_1]', todoNative: 'پرداخت کن' };
+    const r = await processLetter(deps, input);
+    const letter = r.kind === 'letter' ? await deps.repo.getLetter(r.letterId) : null;
+    expect(deps.ai.tasks[0].system).toContain('Persisch');
+    expect(letter).toMatchObject({ letterLanguage: 'de', explanationNative: 'نامه برای Anna Beispiel', todoNative: 'پرداخت کن', nativeLanguage: 'fa' });
+  });
+  it('ohne_spracheinstellung_geraetesprache', async () => {
+    const deps = await setup();
+    const r = await processLetter(deps, input);
+    const letter = r.kind === 'letter' ? await deps.repo.getLetter(r.letterId) : null;
+    expect(letter?.nativeLanguage).toBe('de');
+  });
   it('unbekannter_platzhalter_frist', async () => {
     const deps = await setup();
     deps.ai.response = { ...validAnalysis(), due: { date: '2026-11-18', relativeDays: null, source: 'bis [X_9]' } };
