@@ -12,6 +12,7 @@ import { Icon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import { useRootNavigation } from '../navigation/rootNavigation';
+import { useT } from '../i18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sent'>;
 
@@ -21,10 +22,11 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Sent'>;
  */
 export const SentScreen = ({ route }: Props) => {
   const c = useTheme();
+  const t = useT();
   const nav = useRootNavigation();
   const record = useApp((s) => s.sent.find((d) => d.id === route.params.sentId));
   const letter = useApp((s) => (record?.letterId ? s.letters.find((l) => l.id === record.letterId) : undefined));
-  if (!record) return <Screen testID="screen-sent"><Button label="Zur Startseite" onPress={nav.goHome} /></Screen>;
+  if (!record) return <Screen testID="screen-sent" title={t('send.title')}><Button label={t('sent.home')} onPress={nav.goHome} /></Screen>;
   const at = new Date(record.sentAt);
   const rows: [string, string][] = [
     ['Versandweg', SEND_WAY_LABEL[record.way]],
@@ -35,7 +37,7 @@ export const SentScreen = ({ route }: Props) => {
   const past = SEND_WAY_PAST[record.way];
 
   return (
-    <Screen testID="screen-sent">
+    <Screen testID="screen-sent" title={t('send.title')}>
       <View style={styles.center}>
         <View style={[styles.circle, { backgroundColor: c.traffic.green.bg }]}><Icon name="check" size={44} color={c.traffic.green.fg} strokeWidth={2.8} /></View>
         <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{`${past.charAt(0).toUpperCase()}${past.slice(1)} & protokolliert`}</Text>
@@ -50,8 +52,8 @@ export const SentScreen = ({ route }: Props) => {
         ))}
       </Card>
       {letter ? <Text style={[styles.small, { color: c.muted }]}>{`Hängt jetzt am Vorgang „${letter.title}“ · Status: In Arbeit`}</Text> : null}
-      {letter ? <Button label="Zum Vorgang" onPress={() => nav.showLetterOnly(letter.id)} /> : null}
-      <Button label="Zur Startseite" variant="secondary" onPress={nav.goHome} />
+      {letter ? <Button label={t('sent.toLetter')} onPress={() => nav.showLetterOnly(letter.id)} /> : null}
+      <Button label={t('sent.home')} variant="secondary" onPress={nav.goHome} />
     </Screen>
   );
 };

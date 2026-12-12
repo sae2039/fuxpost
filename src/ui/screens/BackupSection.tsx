@@ -1,14 +1,12 @@
-/** @file BackupSection.tsx — "Sicherung" in the profile: set up the automatic encrypted Google Drive backup, see its state, back up now, switch it off. */
-import React from 'react';
-import { Text, StyleSheet } from 'react-native';
-import { useApp } from '../../state/AppContext';
+/** @file BackupSection.tsx — "Sicherung" in the profile: set up the automatic encrypted Google Drive backup, see its state, back up now, switch it off; setup errors stay visible in plain words (A1). */
+import React, { useState } from 'react';
+import { useApp, useDeps } from '../../state/AppContext';
 import { startBackupSetup, disableBackup } from '../../services/backupService';
 import { formatGerman, formatTime } from '../../domain/dates';
-import { Card, SectionTitle, BodyText } from '../components/Screen';
+import { Card, SectionTitle, BodyText, ErrorText } from '../components/Screen';
 import { SwitchRow } from '../components/Switch';
 import { Button } from '../components/Button';
-import { useTheme } from '../theme/useTheme';
-import { TYPE } from '../theme/tokens';
+import { useErrorText, useT } from '../i18n';
 
 /**
  * German line for the last backup time.
@@ -24,25 +22,34 @@ const lastBackupText = (iso: string | null): string => {
  * Backup section of the profile.
  */
 export const BackupSection = () => {
-  const c = useTheme();
+  const t = useT();
+  const deps = useDeps();
+  const errorText = useErrorText();
   const backup = useApp((s) => s.settings.backup);
   const run = useApp((s) => s.run);
   const openSheet = useApp((s) => s.openSheet);
   const backupNow = useApp((s) => s.backupNow);
+  const [setupError, setSetupError] = useState<string | null>(null);
 
-  /** Signs in with Google and shows the recovery code. */
+  /** Signs in with Google and shows the recovery code; a failure stays on screen with its solution. */
   const setUp = async () => {
-    const setup = await run(startBackupSetup);
-    if (setup) openSheet({ kind: 'backupCode', setup });
+    setSetupError(null);
+    try {
+      const setup = await startBackupSetup(deps);
+      openSheet({ kind: 'backupCode', setup });
+    } catch (e) {
+      setSetupError(errorText(e));
+    }
   };
 
   if (!backup.enabled) {
     return (
       <>
-        <SectionTitle>Sicherung</SectionTitle>
+        <SectionTitle>{t('backup.title')}</SectionTitle>
         <Card>
           <BodyText muted>Ohne Sicherung sind deine Briefe weg, wenn dein Handy verloren geht oder kaputtgeht. Fuxpost kann alles verschlüsselt in deinem Google Drive sichern – automatisch nach jeder Änderung. Nur du kannst es mit deinem Wiederherstellungscode lesen.</BodyText>
-          <Button label="Automatische Sicherung einrichten" icon="cloud" onPress={() => void setUp()} />
+          {setupError ? <ErrorText>{setupError}</ErrorText> : null}
+          <Button label={t('backup.setUp')} icon="cloud" onPress={() => void setUp()} />
         </Card>
       </>
     );
@@ -50,7 +57,7 @@ export const BackupSection = () => {
 
   return (
     <>
-      <SectionTitle>Sicherung</SectionTitle>
+      <SectionTitle>{t('backup.title')}</SectionTitle>
       <SwitchRow
         label="Automatische Sicherung"
         detail={`Google-Konto: ${backup.account ?? ''}`}
@@ -59,13 +66,9 @@ export const BackupSection = () => {
       />
       <Card>
         <BodyText muted>{lastBackupText(backup.lastBackupAt)}</BodyText>
-        {backup.lastError ? <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.traffic.red.fg }]}>{`Fehler: ${backup.lastError}`}</Text> : null}
-        <Button label="Jetzt sichern" variant="secondary" icon="cloud" onPress={() => void backupNow()} />
+        {backup.lastError ? <ErrorText>{`Fehler: ${backup.lastError}`}</ErrorText> : null}
+        <Button label={t('backup.now')} variant="secondary" icon="cloud" onPress={() => void backupNow()} />
       </Card>
     </>
   );
 };
-
-const styles = StyleSheet.create({
-  error: { fontSize: TYPE.small, fontWeight: '700' },
-});

@@ -7,12 +7,14 @@ import { useApp } from '../../state/AppContext';
 import { useTheme } from '../theme/useTheme';
 import { Icon, type IconName } from '../icons/Icon';
 import type { TabParamList } from './types';
+import type { MessageKey } from '../../i18n/translate';
+import { useDirection, useT } from '../i18n';
 
-const TABS: { name: keyof TabParamList; label: string; icon: IconName }[] = [
-  { name: 'Home', label: 'Start', icon: 'home' },
-  { name: 'Archive', label: 'Archiv', icon: 'archive' },
-  { name: 'Write', label: 'Schreiben', icon: 'write' },
-  { name: 'Profile', label: 'Profil', icon: 'user' },
+const TABS: { name: keyof TabParamList; label: MessageKey; icon: IconName }[] = [
+  { name: 'Home', label: 'tab.home', icon: 'home' },
+  { name: 'Archive', label: 'tab.archive', icon: 'archive' },
+  { name: 'Write', label: 'tab.write', icon: 'write' },
+  { name: 'Profile', label: 'tab.profile', icon: 'user' },
 ];
 
 /**
@@ -21,27 +23,29 @@ const TABS: { name: keyof TabParamList; label: string; icon: IconName }[] = [
  */
 export const TabBar = ({ state, navigation }: BottomTabBarProps) => {
   const c = useTheme();
+  const t = useT();
+  const direction = useDirection();
   const insets = useSafeAreaInsets();
   const openSheet = useApp((s) => s.openSheet);
   const active = state.routes[state.index]?.name;
 
   /** One tab button. */
-  const tab = (t: (typeof TABS)[number]) => {
-    const selected = active === t.name;
+  const tab = (item: (typeof TABS)[number]) => {
+    const selected = active === item.name;
     const color = selected ? c.accentText : c.muted;
     return (
-      <Pressable key={t.name} onPress={() => navigation.navigate(t.name)} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected }} style={styles.tab}>
-        <Icon name={t.icon} color={color} />
-        <Text style={[styles.label, { color }]}>{t.label}</Text>
+      <Pressable key={item.name} onPress={() => navigation.navigate(item.name)} accessibilityRole="tab" accessibilityLabel={t(item.label)} accessibilityState={{ selected }} style={styles.tab}>
+        <Icon name={item.icon} color={color} />
+        <Text numberOfLines={1} style={[styles.label, { color }]}>{t(item.label)}</Text>
       </Pressable>
     );
   };
 
   return (
-    <View testID="tab-bar" style={[styles.bar, { backgroundColor: c.card, borderColor: c.border, paddingBottom: insets.bottom + 6 }]}>
+    <View testID="tab-bar" style={[styles.bar, { backgroundColor: c.card, borderColor: c.border, paddingBottom: insets.bottom + 6, direction }]}>
       {tab(TABS[0])}
       {tab(TABS[1])}
-      <Pressable onPress={() => openSheet({ kind: 'import' })} accessibilityRole="button" accessibilityLabel="Scannen" style={styles.fabWrap}>
+      <Pressable onPress={() => openSheet({ kind: 'import' })} accessibilityRole="button" accessibilityLabel={t('tab.scan')} style={styles.fabWrap}>
         <View style={[styles.fab, { backgroundColor: c.accent }]}>
           <Icon name="scan" size={28} color={c.onAccent} strokeWidth={2.4} />
         </View>

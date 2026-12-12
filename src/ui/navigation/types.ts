@@ -10,10 +10,12 @@ export type TabParamList = { Home: undefined; Archive: undefined; Write: undefin
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   Letter: { letterId: string; askFolder?: boolean; learnedFolder?: string | null; advertising?: boolean };
+  Scan: undefined;
   Processing: { imagePaths: string[]; source: string };
   Reply: { letterId: string };
   NewLetter: { template?: NewTemplate };
   Editor: { source: DraftSource };
   Sent: { sentId: string };
+  SentLetter: { sentId: string };
   AiConnect: undefined;
 };

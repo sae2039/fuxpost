@@ -1,0 +1,44 @@
+/** @file SentLetterScreen.tsx — A sent letter from the archive: recipient, date, way and the letter in the layout it was sent in. */
+import React from 'react';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { useApp } from '../../state/AppContext';
+import { SEND_WAY_LABEL } from '../../services/sendService';
+import { formatGerman, formatTime } from '../../domain/dates';
+import type { RootStackParamList } from '../navigation/types';
+import { Screen, SmallText } from '../components/Screen';
+import { Button } from '../components/Button';
+import { LetterPreview } from '../components/LetterPreview';
+import { useRootNavigation } from '../navigation/rootNavigation';
+import { useT } from '../i18n';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'SentLetter'>;
+
+/**
+ * Sent-letter screen.
+ * @param props Id of the send record.
+ */
+export const SentLetterScreen = ({ route, navigation }: Props) => {
+  const t = useT();
+  const nav = useRootNavigation();
+  const record = useApp((s) => s.sent.find((d) => d.id === route.params.sentId));
+  const profile = useApp((s) => s.settings.profile);
+  const signaturePath = useApp((s) => s.settings.signaturePath);
+  const letter = useApp((s) => (record?.letterId ? s.letters.find((l) => l.id === record.letterId) : undefined));
+  if (!record) return <Screen testID="screen-sent-letter" title={t('sentLetter.title')} onBack={() => navigation.goBack()}>{null}</Screen>;
+  const at = new Date(record.sentAt);
+
+  return (
+    <Screen testID="screen-sent-letter" title={record.subject || t('sentLetter.title')} onBack={() => navigation.goBack()}>
+      <SmallText>{`${t('sentLetter.meta', { to: record.to, date: `${formatGerman(at)} · ${formatTime(at)}` })}\n${SEND_WAY_LABEL[record.way]}`}</SmallText>
+      <LetterPreview
+        layout={record.layout}
+        draft={{ to: record.to, subject: record.subject, body: record.body }}
+        profile={profile}
+        signaturePath={signaturePath}
+        date={at}
+        reference={letter?.reference ?? null}
+      />
+      {letter ? <Button label={t('sent.toLetter')} variant="secondary" onPress={() => nav.openLetter(letter.id)} /> : null}
+    </Screen>
+  );
+};

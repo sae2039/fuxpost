@@ -7,7 +7,6 @@ import { AI_PROVIDERS, validateConnection, type AiConnection, type AiProvider } 
 import { saveAiConnection, testAiConnection } from '../../services/aiConnectionService';
 import type { RootStackParamList } from '../navigation/types';
 import { Screen, Card, BodyText } from '../components/Screen';
-import { ScreenHeader } from '../components/ScreenHeader';
 import { Button, IconButton } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { TextField } from '../components/TextField';
@@ -274,7 +273,8 @@ export const AiConnectAssistant = ({ onDone, onExit, canPreview = true }: { onDo
   return (
     <Screen
       testID="screen-aiConnect"
-      header={<ScreenHeader title={provider ? 'KI verbinden' : 'KI wählen'} onBack={() => (provider ? setProvider(null) : onExit())} />}
+      title={provider ? 'KI verbinden' : 'KI wählen'}
+      onBack={() => (provider ? setProvider(null) : onExit())}
     >
       {provider
         ? <ConnectionForm key={provider} provider={provider} current={current} canPreview={canPreview} onSaved={onDone} />

@@ -4,6 +4,7 @@ import { renderApp, seededDeps } from '../testing/renderApp';
 import { createTestDependencies, type TestAppDeps } from '../../state/testing/testAppDeps';
 import { startBackupSetup, confirmBackupSetup } from '../../services/backupService';
 import { makeLetter, makeSender } from '../../domain/__tests__/fixtures';
+import { UserError } from '../../domain/userError';
 
 /**
  * Starts the app and opens the profile tab.
@@ -54,6 +55,14 @@ describe('backup in the profile', () => {
     const p = await openProfile(deps);
     await fireEvent.press(p.getByText('Automatische Sicherung einrichten'));
     expect(await screen.findByText('Anmeldung bei Google abgebrochen.')).toBeTruthy();
+    expect(screen.queryByTestId('sheet-backupCode')).toBeNull();
+  });
+  it('explains DEVELOPER_ERROR in plain words', async () => {
+    const deps = await seededDeps();
+    deps.cloud.signIn = async () => { throw new UserError('backup.developerError'); };
+    const p = await openProfile(deps);
+    await fireEvent.press(p.getByText('Automatische Sicherung einrichten'));
+    expect(await screen.findByText(/app\.fuxpost mit dem SHA-1/)).toBeTruthy();
     expect(screen.queryByTestId('sheet-backupCode')).toBeNull();
   });
   it('backs up on request and shows the last error', async () => {

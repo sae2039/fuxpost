@@ -51,6 +51,40 @@ describe('S4 letter card', () => {
     await fireEvent.press(card().getByText('Original'));
     expect(await card().findByText(/Festsetzung der Kraftfahrzeugsteuer/)).toBeTruthy();
   });
+  it('shows the explanation in letter language and native language', async () => {
+    const deps = await seededDeps({
+      letters: [makeLetter({ explanationNative: 'اداره گمرک مالیات خودرو را حساب کرده است.', todoNative: 'پرداخت کن', nativeLanguage: 'fa' })],
+      senders: [sender],
+      settings: { language: 'fa' },
+    });
+    await renderApp(deps);
+    await fireEvent.press(await screen.findByText('Kfz-Steuer 2027'));
+    await screen.findByTestId('explain-native');
+    expect(card().getByTestId('explanation-text').props.children).toBe('اداره گمرک مالیات خودرو را حساب کرده است.');
+    await fireEvent.press(card().getByTestId('explain-letter'));
+    expect(card().getByTestId('explanation-text').props.children).toBe('Das Hauptzollamt hat die Kfz-Steuer berechnet.');
+    await fireEvent.press(card().getByTestId('explain-original'));
+    expect(card().getByTestId('explanation-text').props.children).toMatch(/Festsetzung der Kraftfahrzeugsteuer/);
+  });
+  it('explains again after the language changed', async () => {
+    const deps = await seededDeps({
+      letters: [makeLetter({ explanationNative: 'توضیح', todoNative: 'کار', nativeLanguage: 'fa' })],
+      senders: [sender],
+      settings: { language: 'en', aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null } },
+    });
+    deps.ai.responses.letter_explanation = { explanationNative: 'The customs office calculated the car tax.', todoNative: 'Pay 187 €.' };
+    await renderApp(deps);
+    await fireEvent.press(await screen.findByText('Kfz-Steuer 2027'));
+    await fireEvent.press(await screen.findByTestId('explain-again'));
+    expect(await card().findByText('The customs office calculated the car tax.')).toBeTruthy();
+    expect((await deps.repo.getLetter('l1'))?.nativeLanguage).toBe('en');
+  });
+  it('has one simple explanation when letter and native language are the same', async () => {
+    await openLetter(makeLetter());
+    expect(card().queryByTestId('explain-native')).toBeNull();
+    expect(card().queryByTestId('explain-again')).toBeNull();
+    expect(card().getByTestId('explain-letter')).toBeTruthy();
+  });
   it('recomputes a relative deadline from the receipt date', async () => {
     await openLetter(makeLetter({ dueDate: null, dueRelativeDays: 21, receivedOn: '2026-11-15', letterType: 'hearing' }));
     expect(card().getByText('Wann hast du den Brief bekommen?')).toBeTruthy();

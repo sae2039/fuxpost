@@ -41,6 +41,10 @@ export const useRootNavigation = () => {
     openEditor: (source: DraftSource) => { if (ref.isReady()) ref.dispatch(StackActions.push('Editor', { source })); },
     /** Shows the send log of a sent letter. */
     showSent: (sentId: string) => { if (ref.isReady()) ref.dispatch(StackActions.push('Sent', { sentId })); },
+    /** Opens the scan screen (camera, page strip, Wi-Fi scanner). */
+    openScan: () => { if (ref.isReady()) ref.dispatch(StackActions.push('Scan')); },
+    /** Shows a sent letter from the archive. */
+    openSentLetter: (sentId: string) => { if (ref.isReady()) ref.dispatch(StackActions.push('SentLetter', { sentId })); },
     /** Opens the assistant that connects the user's own AI. */
     openAiConnect: () => { if (ref.isReady()) ref.dispatch(StackActions.push('AiConnect')); },
   };

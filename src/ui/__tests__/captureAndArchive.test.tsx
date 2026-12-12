@@ -4,11 +4,13 @@ import { renderApp, seededDeps } from '../testing/renderApp';
 import { makeLetter, makeSender, validAnalysis } from '../../domain/__tests__/fixtures';
 
 /**
- * Taps the scan button and chooses the camera.
+ * Taps the scan button, chooses the camera, takes both pages of the document scanner and finishes.
  */
 const scanWithCamera = async () => {
   await fireEvent.press(await screen.findByLabelText('Scannen'));
   await fireEvent.press(await screen.findByText('Kamera'));
+  await fireEvent.press(await screen.findByText('Automatisch zuschneiden'));
+  await fireEvent.press(await screen.findByText('Fertig (2 Seiten)'));
 };
 
 describe('K1 capture', () => {

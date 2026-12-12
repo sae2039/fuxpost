@@ -2,7 +2,9 @@
 import React, { useState } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import { useApp } from '../../state/AppContext';
-import { Screen, Card, BodyText } from '../components/Screen';
+import { Screen, Card, BodyText, SectionTitle } from '../components/Screen';
+import { LanguagePicker } from '../components/LanguagePicker';
+import { useT } from '../i18n';
 import { Button } from '../components/Button';
 import { CheckboxRow } from '../components/CheckboxRow';
 import { TextField } from '../components/TextField';
@@ -55,6 +57,7 @@ const RestoreStep = ({ onBack }: { onBack: () => void }) => {
  */
 export const OnboardingScreen = () => {
   const c = useTheme();
+  const t = useT();
   const [step, setStep] = useState<number | 'restore' | 'ai'>(0);
   const aiConnection = useApp((s) => s.settings.aiConnection);
   const [consent, setConsent] = useState(false);
@@ -81,9 +84,13 @@ export const OnboardingScreen = () => {
     return (
       <Screen testID="screen-onboarding">
         <View style={styles.hero}><Fuxi mood="hero" size={160} /></View>
+        <Card>
+          <SectionTitle>{t('onboarding.languageTitle')}</SectionTitle>
+          <LanguagePicker />
+        </Card>
         <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Nie wieder eine Frist verpassen – und jeden Brief verstehen</Text>
         <BodyText muted>Fotografiere einen Brief. Fuxi sagt dir in einfachen Worten, was drinsteht, was du tun musst und bis wann.</BodyText>
-        <Button label="Weiter" onPress={() => setStep(1)} />
+        <Button label={t('common.next')} onPress={() => setStep(1)} />
         <Button label="Aus Sicherung wiederherstellen" variant="ghost" icon="download" onPress={() => setStep('restore')} />
       </Screen>
     );

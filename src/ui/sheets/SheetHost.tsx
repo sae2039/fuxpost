@@ -32,7 +32,7 @@ export const SheetHost = () => {
     case 'done': return <DoneSheet letterId={sheet.letterId} />;
     case 'advertising': return <AdvertisingSheet letterId={sheet.letterId} />;
     case 'sender': return <SenderSheet senderId={sheet.senderId} />;
-    case 'send': return <SendSheet outgoing={sheet.outgoing} />;
+    case 'send': return <SendSheet outgoing={sheet.outgoing} layout={sheet.layout} />;
     case 'signature': return <SignatureSheet />;
     case 'senderProfile': return <SenderProfileSheet onDone={sheet.onDone} />;
     case 'backupCode': return <BackupCodeSheet setup={sheet.setup} />;

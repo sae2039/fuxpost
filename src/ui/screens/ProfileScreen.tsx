@@ -12,7 +12,9 @@ import { TextField } from '../components/TextField';
 import { SIGNATURE_BOX } from '../components/SignaturePad';
 import { BackupSection } from './BackupSection';
 import { AiConnectionSection } from './AiConnectionSection';
+import { LanguagePicker } from '../components/LanguagePicker';
 import { useTheme } from '../theme/useTheme';
+import { useT } from '../i18n';
 import { TYPE } from '../theme/tokens';
 
 const REMINDER_LABEL: Record<keyof ReminderDefaults, string> = { d7: '7 Tage vorher', d2: '2 Tage vorher', d0: 'Am Fristtag' };
@@ -50,6 +52,7 @@ const PinSetup = ({ onDone }: { onDone: () => void }) => {
  */
 export const ProfileScreen = () => {
   const c = useTheme();
+  const t = useT();
   const settings = useApp((s) => s.settings);
   const updateSettings = useApp((s) => s.updateSettings);
   const openSheet = useApp((s) => s.openSheet);
@@ -78,10 +81,14 @@ export const ProfileScreen = () => {
   };
 
   return (
-    <Screen testID="screen-profile">
-      <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Profil</Text>
+    <Screen testID="screen-profile" title={t('tab.profile')}>
+      <SectionTitle>{t('profile.language')}</SectionTitle>
+      <Card>
+        <BodyText muted>{t('profile.languageHint')}</BodyText>
+        <LanguagePicker />
+      </Card>
 
-      <SectionTitle>Dein Absender</SectionTitle>
+      <SectionTitle>{t('profile.sender')}</SectionTitle>
       <Card>
         <TextField label="Name" value={profile.name} onChangeText={(v) => setProfile({ ...profile, name: v })} autoComplete="name" />
         <TextField label="Straße und Hausnummer" value={profile.street} onChangeText={(v) => setProfile({ ...profile, street: v })} />
@@ -93,7 +100,7 @@ export const ProfileScreen = () => {
 
       <AiConnectionSection />
 
-      <SectionTitle>Unterschrift</SectionTitle>
+      <SectionTitle>{t('profile.signature')}</SectionTitle>
       <Card>
         {settings.signaturePath ? (
           <View style={styles.signature}>
@@ -105,15 +112,15 @@ export const ProfileScreen = () => {
         <Button label="Unterschrift zeichnen" variant="secondary" icon="signature" onPress={() => openSheet({ kind: 'signature' })} />
       </Card>
 
-      <SectionTitle>Darstellung</SectionTitle>
+      <SectionTitle>{t('profile.appearance')}</SectionTitle>
       <SwitchRow label="Dunkler Modus" value={settings.theme === 'dark'} onChange={(v) => void updateSettings({ theme: v ? 'dark' : 'light' })} />
 
-      <SectionTitle>Standard-Erinnerungen</SectionTitle>
+      <SectionTitle>{t('profile.reminders')}</SectionTitle>
       {(Object.keys(REMINDER_LABEL) as (keyof ReminderDefaults)[]).map((k) => (
         <SwitchRow key={k} label={REMINDER_LABEL[k]} detail="um 08:00 Uhr" value={settings.defaultReminders[k]} onChange={(v) => void updateSettings({ defaultReminders: { ...settings.defaultReminders, [k]: v } })} />
       ))}
 
-      <SectionTitle>Sicherheit & Datenschutz</SectionTitle>
+      <SectionTitle>{t('profile.security')}</SectionTitle>
       <SwitchRow label="App-Sperre" detail="PIN oder Face ID / Fingerabdruck; sperrt nach 5 Minuten im Hintergrund" value={pinSetup || settings.lockEnabled} onChange={toggleLock} />
       {pinSetup ? <PinSetup onDone={() => { setPinSetup(false); showToast('PIN gespeichert – App-Sperre ist an'); }} /> : null}
       <SwitchRow label="Datenschutz-Modus" detail="Name, Anschrift und sensible Nummern vor dem Senden auf dem Handy durch Platzhalter ersetzen" value={settings.privacyMode} onChange={(v) => void updateSettings({ privacyMode: v })} />
@@ -121,7 +128,7 @@ export const ProfileScreen = () => {
 
       <BackupSection />
 
-      <SectionTitle>Daten</SectionTitle>
+      <SectionTitle>{t('profile.data')}</SectionTitle>
       <Card>
         <BodyText muted>Löscht alle Briefe, Bilder, Erinnerungen, dein Profil und alle Einstellungen auf diesem Handy. Eine Sicherung in Google Drive bleibt erhalten.</BodyText>
         {!confirmWipe ? (
@@ -139,7 +146,6 @@ export const ProfileScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  title: { fontSize: TYPE.title, fontWeight: '800' },
   error: { fontSize: TYPE.small, fontWeight: '700' },
   signature: { width: '100%', aspectRatio: SIGNATURE_BOX.width / SIGNATURE_BOX.height, backgroundColor: '#FFFFFF', borderRadius: 12 },
 });

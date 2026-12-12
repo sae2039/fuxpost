@@ -52,6 +52,23 @@ describe('S7 tab bar', () => {
   });
 });
 
+describe('A3 one page template', () => {
+  it('every tab and stack page uses the shared header', async () => {
+    await renderApp(await seededDeps({ letters, senders: [makeSender()] }));
+    for (const [tab, id] of [['Start', 'screen-home'], ['Archiv', 'screen-archive'], ['Schreiben', 'screen-write'], ['Profil', 'screen-profile']]) {
+      await fireEvent.press(await screen.findByLabelText(tab));
+      expect(within(await screen.findByTestId(id)).getByTestId('screen-header')).toBeTruthy();
+    }
+    await fireEvent.press(screen.getByLabelText('Schreiben'));
+    await fireEvent.press(within(await screen.findByTestId('screen-write')).getByText('Neuer Brief'));
+    expect(within(await screen.findByTestId('screen-new-letter')).getByTestId('screen-header')).toBeTruthy();
+    await fireEvent.press(within(screen.getByTestId('screen-new-letter')).getByLabelText('Zurück'));
+    await fireEvent.press(await screen.findByLabelText('Start'));
+    await fireEvent.press(await screen.findByText('Stromabrechnung'));
+    expect(within(await screen.findByTestId('screen-letter')).getByTestId('screen-header')).toBeTruthy();
+  });
+});
+
 describe('S9 notification centre', () => {
   it('shows the daily summary and opens a letter', async () => {
     await renderApp(await seededDeps({ letters, senders: [makeSender()] }));

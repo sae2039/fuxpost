@@ -154,6 +154,8 @@ describe('preview before the first send', () => {
   const scan = async () => {
     await fireEvent.press(await screen.findByLabelText('Scannen'));
     await fireEvent.press(await screen.findByText('Kamera'));
+    await fireEvent.press(await screen.findByText('Automatisch zuschneiden'));
+    await fireEvent.press(await screen.findByText('Fertig (2 Seiten)'));
   };
   const connected = () => seededDeps({ settings: { aiConnection: { provider: 'openai', model: 'gpt-5.4-mini', baseUrl: null } } });
 

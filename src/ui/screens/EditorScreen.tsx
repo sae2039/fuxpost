@@ -1,83 +1,108 @@
-/** @file EditorScreen.tsx — Letter editor: AI-draft badge, recipient/subject/text fields, four rewrite styles, DIN 5008 preview, send button (spec W6–W8, K7–K9). */
+/** @file EditorScreen.tsx — Letter editor: AI-draft badge, recipient/subject/text fields, four rewrite styles, three layouts with preview, send button (spec W6–W8, K7–K9, F1). */
 import React, { useState } from 'react';
-import { Text, View, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useApp } from '../../state/AppContext';
 import type { DraftContent } from '../../domain/types';
 import type { DraftStyle } from '../../domain/draft';
+import { LETTER_LAYOUTS, type LetterLayout } from '../../domain/letterLayouts';
 import type { RootStackParamList } from '../navigation/types';
 import { buildDraft } from '../draftSource';
-import { Screen, FooterBar } from '../components/Screen';
-import { ScreenHeader } from '../components/ScreenHeader';
+import { Screen, FooterBar, SmallText } from '../components/Screen';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { Badge } from '../components/Badge';
 import { TextField } from '../components/TextField';
-import { Din5008Preview } from '../components/Din5008Preview';
-import { useTheme } from '../theme/useTheme';
-import { TYPE } from '../theme/tokens';
+import { LetterPreview } from '../components/LetterPreview';
 import { useLetterData } from '../hooks';
+import { useT } from '../i18n';
+import type { MessageKey } from '../../i18n/translate';
 
-const STYLES: { style: DraftStyle; label: string }[] = [
-  { style: 'standard', label: 'Standard' },
-  { style: 'shorter', label: 'Kürzer' },
-  { style: 'politer', label: 'Höflicher' },
-  { style: 'simpler', label: 'Einfacher' },
+const STYLES: { style: DraftStyle; label: MessageKey }[] = [
+  { style: 'standard', label: 'style.standard' },
+  { style: 'shorter', label: 'style.shorter' },
+  { style: 'politer', label: 'style.politer' },
+  { style: 'simpler', label: 'style.simpler' },
 ];
+const LAYOUT_LABEL: Record<LetterLayout, MessageKey> = { din5008: 'layout.din5008', modern: 'layout.modern', minimal: 'layout.minimal' };
 const EMPTY_DRAFT: DraftContent = { to: '', subject: '', body: '' };
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Editor'>;
 
 /**
- * DIN 5008 preview with the signature button.
- * @param props Draft, today and the reference of the answered letter.
+ * Layout choice; the choice is remembered for the next letter.
+ * @param props Current layout and change handler.
  */
-const PreviewPane = ({ draft, today, reference }: { draft: DraftContent; today: Date; reference: string | null }) => {
-  const c = useTheme();
+const LayoutChips = ({ layout, onChange }: { layout: LetterLayout; onChange: (l: LetterLayout) => void }) => {
+  const t = useT();
+  return (
+    <>
+      <SmallText>{t('editor.layout')}</SmallText>
+      <View style={styles.row}>
+        {LETTER_LAYOUTS.map((l) => <Chip key={l} label={t(LAYOUT_LABEL[l])} selected={layout === l} onPress={() => onChange(l)} />)}
+      </View>
+    </>
+  );
+};
+
+/**
+ * Paper preview with the signature button.
+ * @param props Layout, draft, today and the reference of the answered letter.
+ */
+const PreviewPane = ({ layout, draft, today, reference }: { layout: LetterLayout; draft: DraftContent; today: Date; reference: string | null }) => {
+  const t = useT();
   const profile = useApp((s) => s.settings.profile);
   const signaturePath = useApp((s) => s.settings.signaturePath);
   const openSheet = useApp((s) => s.openSheet);
   return (
     <>
-      <Din5008Preview draft={draft} profile={profile} signaturePath={signaturePath} date={today} reference={reference} />
-      <Button label={signaturePath ? 'Unterschrift ändern' : 'Unterschrift hinzufügen'} variant="ghost" icon="signature" onPress={() => openSheet({ kind: 'signature' })} />
-      <Text style={[styles.small, { color: c.muted }]}>DIN-5008-Format · passt in einen DIN-lang-Fensterumschlag.</Text>
+      <LetterPreview layout={layout} draft={draft} profile={profile} signaturePath={signaturePath} date={today} reference={reference} />
+      <Button label={signaturePath ? t('editor.signatureChange') : t('editor.signatureAdd')} variant="ghost" icon="signature" onPress={() => openSheet({ kind: 'signature' })} />
+      <SmallText>{t('editor.window')}</SmallText>
     </>
   );
 };
 
-type EditPaneProps = { draft: DraftContent; onChange: (d: DraftContent) => void; style: DraftStyle; onRewrite: (s: DraftStyle) => void };
+type EditPaneProps = { draft: DraftContent; onChange: (d: DraftContent) => void; style: DraftStyle; onRewrite: ((s: DraftStyle) => void) | null };
 
 /**
- * Fields An/Betreff/Brieftext and the four rewrite styles.
+ * Fields An/Betreff/Brieftext and the four rewrite styles (not for AI letters).
  * @param props Draft, change handler, current style and rewrite handler.
  */
 const EditPane = ({ draft, onChange, style, onRewrite }: EditPaneProps) => {
-  const c = useTheme();
+  const t = useT();
   return (
     <>
-      <TextField label="Empfänger (An)" value={draft.to} onChangeText={(v) => onChange({ ...draft, to: v })} multiline />
-      <TextField label="Betreff" value={draft.subject} onChangeText={(v) => onChange({ ...draft, subject: v })} />
-      <TextField label="Brieftext" value={draft.body} onChangeText={(v) => onChange({ ...draft, body: v })} multiline />
-      <Text style={[styles.small, { color: c.muted }]}>Tonfall umschreiben</Text>
-      <View style={styles.row}>
-        {STYLES.map((s) => <Chip key={s.style} label={s.label} selected={style === s.style} onPress={() => onRewrite(s.style)} />)}
-      </View>
-      <Text style={[styles.small, { color: c.muted }]}>Fuxi schreibt nur einen Entwurf. Prüfe Empfänger, Betreff und Text, bevor du sendest – keine Rechtsberatung.</Text>
+      <TextField label={t('editor.to')} value={draft.to} onChangeText={(v) => onChange({ ...draft, to: v })} multiline />
+      <TextField label={t('editor.subject')} value={draft.subject} onChangeText={(v) => onChange({ ...draft, subject: v })} />
+      <TextField label={t('editor.body')} value={draft.body} onChangeText={(v) => onChange({ ...draft, body: v })} multiline />
+      {onRewrite ? (
+        <>
+          <SmallText>{t('editor.tone')}</SmallText>
+          <View style={styles.row}>
+            {STYLES.map((s) => <Chip key={s.style} label={t(s.label)} selected={style === s.style} onPress={() => onRewrite(s.style)} />)}
+          </View>
+        </>
+      ) : null}
+      <SmallText>{t('editor.note')}</SmallText>
     </>
   );
 };
 
 /**
  * Editor screen.
- * @param props Draft source (reply or new letter).
+ * @param props Draft source (reply, new letter or AI letter).
  */
 export const EditorScreen = ({ route, navigation }: Props) => {
   const { source } = route.params;
+  const t = useT();
   const { today, letters, senders } = useLetterData();
   const profile = useApp((s) => s.settings.profile);
+  const savedLayout = useApp((s) => s.settings.letterLayout);
+  const updateSettings = useApp((s) => s.updateSettings);
   const openSheet = useApp((s) => s.openSheet);
   const [style, setStyle] = useState<DraftStyle>('standard');
+  const [layout, setLayout] = useState<LetterLayout>(savedLayout);
   const [draft, setDraft] = useState<DraftContent>(() => buildDraft(source, 'standard', letters, senders, profile) ?? EMPTY_DRAFT);
   const [preview, setPreview] = useState(false);
   const letterId = source.kind === 'reply' ? source.letterId : null;
@@ -94,24 +119,35 @@ export const EditorScreen = ({ route, navigation }: Props) => {
     if (next) setDraft({ ...draft, body: next.body });
   };
 
+  /**
+   * Chooses a layout and remembers it.
+   * @param l Layout.
+   */
+  const chooseLayout = (l: LetterLayout) => {
+    setLayout(l);
+    void updateSettings({ letterLayout: l });
+  };
+
   return (
     <Screen
       testID="screen-editor"
-      header={<ScreenHeader title="Brief-Editor" onBack={() => navigation.goBack()} right={<Badge text="KI-Entwurf · bitte prüfen" tone="info" />} />}
-      footer={<FooterBar><Button grow label="Fertig – drucken oder senden" icon="send" disabled={!canSend} onPress={() => openSheet({ kind: 'send', outgoing: { ...draft, letterId } })} /></FooterBar>}
+      title={t('editor.title')}
+      onBack={() => navigation.goBack()}
+      right={<Badge text={t('editor.badge')} tone="info" />}
+      footer={<FooterBar><Button grow label={t('editor.send')} icon="send" disabled={!canSend} onPress={() => openSheet({ kind: 'send', outgoing: { ...draft, letterId }, layout })} /></FooterBar>}
     >
       <View style={styles.row}>
-        <Chip label="Bearbeiten" selected={!preview} onPress={() => setPreview(false)} />
-        <Chip label="Vorschau DIN 5008" selected={preview} onPress={() => setPreview(true)} />
+        <Chip label={t('editor.edit')} selected={!preview} onPress={() => setPreview(false)} />
+        <Chip label={t('editor.preview')} selected={preview} onPress={() => setPreview(true)} />
       </View>
+      <LayoutChips layout={layout} onChange={chooseLayout} />
       {preview
-        ? <PreviewPane draft={draft} today={today} reference={reference} />
-        : <EditPane draft={draft} onChange={setDraft} style={style} onRewrite={rewrite} />}
+        ? <PreviewPane layout={layout} draft={draft} today={today} reference={reference} />
+        : <EditPane draft={draft} onChange={setDraft} style={style} onRewrite={source.kind === 'ai' ? null : rewrite} />}
     </Screen>
   );
 };
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  small: { fontSize: TYPE.small, lineHeight: 19 },
 });

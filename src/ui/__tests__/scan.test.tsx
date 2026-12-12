@@ -1,0 +1,85 @@
+/** @file scan.test.tsx — Scan screen in the app's look: several pages with the camera, edit the page list, network scanner, auto crop. */
+import { screen, fireEvent, waitFor, within } from '@testing-library/react-native';
+import { renderApp, seededDeps } from '../testing/renderApp';
+import { validAnalysis } from '../../domain/__tests__/fixtures';
+import { UserError } from '../../domain/userError';
+
+/** Opens the scan screen through the scan button and "Kamera". */
+const openScan = async () => {
+  const deps = await seededDeps();
+  deps.ai.response = validAnalysis();
+  await renderApp(deps);
+  await fireEvent.press(await screen.findByLabelText('Scannen'));
+  await fireEvent.press(within(await screen.findByTestId('sheet-import')).getByText('Kamera'));
+  await screen.findByTestId('camera-view');
+  return deps;
+};
+
+const scan = () => within(screen.getByTestId('screen-scan'));
+
+describe('scan screen', () => {
+  it('collects several camera pages in the app look', async () => {
+    const deps = await openScan();
+    expect(screen.getByTestId('screen-scan').props.style).toEqual(expect.objectContaining({ backgroundColor: '#FFF7EF' }));
+    await fireEvent.press(scan().getByLabelText('Seite aufnehmen'));
+    await fireEvent.press(scan().getByLabelText('Seite aufnehmen'));
+    await waitFor(() => expect(scan().getAllByTestId('scan-page')).toHaveLength(2));
+    expect(scan().getByText('Fertig (2 Seiten)')).toBeTruthy();
+    await fireEvent.press(scan().getByLabelText('Seite 1 löschen'));
+    expect(scan().getAllByTestId('scan-page')).toHaveLength(1);
+    expect(scan().getByText('Fertig (1 Seite)')).toBeTruthy();
+    await fireEvent.press(scan().getByText('Fertig (1 Seite)'));
+    await screen.findByTestId('screen-letter');
+    expect(deps.files.persisted).toEqual(['file://cam-2.jpg']);
+  });
+  it('moves a page to the front', async () => {
+    const deps = await openScan();
+    await fireEvent.press(scan().getByLabelText('Seite aufnehmen'));
+    await fireEvent.press(scan().getByLabelText('Seite aufnehmen'));
+    await waitFor(() => expect(scan().getAllByTestId('scan-page')).toHaveLength(2));
+    await fireEvent.press(scan().getByLabelText('Seite 2 nach vorn'));
+    await fireEvent.press(scan().getByText('Fertig (2 Seiten)'));
+    await screen.findByTestId('screen-letter');
+    expect(deps.files.persisted).toEqual(['file://cam-2.jpg', 'file://cam-1.jpg']);
+  });
+  it('adds pages from the automatic document scanner', async () => {
+    await openScan();
+    await fireEvent.press(scan().getByText('Automatisch zuschneiden'));
+    await waitFor(() => expect(scan().getAllByTestId('scan-page')).toHaveLength(2));
+  });
+  it('scans from a scanner found in the Wi-Fi', async () => {
+    const deps = await openScan();
+    await fireEvent.press(scan().getByText('Netzwerk-Scanner'));
+    const net = within(await screen.findByTestId('screen-network-scanner'));
+    await fireEvent.press(await net.findByText('HP DeskJet 2600 series'));
+    await waitFor(() => expect(scan().getAllByTestId('scan-page')).toHaveLength(1));
+    expect(deps.networkScanner.scanned).toEqual(['192.168.1.50']);
+  });
+  it('scans from a scanner entered by IP address', async () => {
+    const deps = await openScan();
+    deps.networkScanner.found = [];
+    await fireEvent.press(scan().getByText('Netzwerk-Scanner'));
+    const net = within(await screen.findByTestId('screen-network-scanner'));
+    await fireEvent.changeText(net.getByLabelText('IP-Adresse des Scanners'), '10.0.0.9');
+    await fireEvent.press(net.getByText('Scannen'));
+    await waitFor(() => expect(scan().getAllByTestId('scan-page')).toHaveLength(1));
+    expect(deps.networkScanner.scanned).toEqual(['10.0.0.9']);
+  });
+  it('shows why the network scanner failed', async () => {
+    const deps = await openScan();
+    deps.networkScanner.error = new UserError('scanner.unreachable', { host: '192.168.1.50' });
+    await fireEvent.press(scan().getByText('Netzwerk-Scanner'));
+    const net = within(await screen.findByTestId('screen-network-scanner'));
+    await fireEvent.press(await net.findByText('HP DeskJet 2600 series'));
+    expect(await net.findByText('Der Scanner 192.168.1.50 antwortet nicht. Ist er eingeschaltet und im selben WLAN?')).toBeTruthy();
+  });
+  it('asks for camera access when it is missing', async () => {
+    const deps = await seededDeps();
+    deps.camera.granted = false;
+    await renderApp(deps);
+    await fireEvent.press(await screen.findByLabelText('Scannen'));
+    await fireEvent.press(within(await screen.findByTestId('sheet-import')).getByText('Kamera'));
+    expect(await screen.findByText('Fuxpost braucht die Kamera, um Briefe zu fotografieren.')).toBeTruthy();
+    expect(screen.queryByTestId('camera-view')).toBeNull();
+  });
+});

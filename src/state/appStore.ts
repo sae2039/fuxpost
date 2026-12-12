@@ -7,6 +7,7 @@ import { hashPin, isValidPinFormat } from '../domain/pin';
 import { createSampleLetter } from '../domain/sampleLetter';
 import type { AppDeps } from './appDeps';
 import type { OutgoingLetter } from '../services/sendService';
+import type { LetterLayout } from '../domain/letterLayouts';
 import { runBackup, restoreBackup, type BackupSetup, type BackupResult } from '../services/backupService';
 import { UserError } from '../domain/userError';
 import { translate } from '../i18n/translate';
@@ -52,7 +53,7 @@ type SheetState =
   | { kind: 'done'; letterId: string }
   | { kind: 'advertising'; letterId: string }
   | { kind: 'sender'; senderId: string }
-  | { kind: 'send'; outgoing: OutgoingLetter }
+  | { kind: 'send'; outgoing: OutgoingLetter; layout: LetterLayout }
   | { kind: 'signature' }
   | { kind: 'senderProfile'; onDone: () => void }
   | { kind: 'backupCode'; setup: BackupSetup }

@@ -5,7 +5,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { replyOptionsFor, REPLY_OPTION_LABEL, REPLY_QUESTIONS, NEUTRALITY_NOTE, type ReplyOption } from '../../domain/templates';
 import type { RootStackParamList } from '../navigation/types';
 import { Screen, Card } from '../components/Screen';
-import { ScreenHeader } from '../components/ScreenHeader';
+import { useT } from '../i18n';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { Icon } from '../icons/Icon';
@@ -21,12 +21,13 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Reply'>;
  */
 export const ReplyScreen = ({ route, navigation }: Props) => {
   const c = useTheme();
+  const t = useT();
   const letter = useLetter(route.params.letterId);
   const sender = useSender(letter?.senderId);
   const openEditor = useOpenEditor();
   const [option, setOption] = useState<ReplyOption | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  if (!letter) return <Screen testID="screen-reply"><Text style={{ color: c.text }}>Dieser Brief ist nicht mehr da.</Text></Screen>;
+  if (!letter) return <Screen testID="screen-reply" title={t('letter.reply')} onBack={() => navigation.goBack()}><Text style={{ color: c.text }}>Dieser Brief ist nicht mehr da.</Text></Screen>;
 
   const questions = option ? REPLY_QUESTIONS[option] : [];
   const ready = option !== null && questions.every((q) => Boolean(answers[q.id]));
@@ -38,7 +39,7 @@ export const ReplyScreen = ({ route, navigation }: Props) => {
   };
 
   return (
-    <Screen testID="screen-reply" header={<ScreenHeader title="Antworten" onBack={back} />}>
+    <Screen testID="screen-reply" title={t('letter.reply')} onBack={back}>
       <Text style={[styles.small, { color: c.muted }]}>{`An ${sender?.name ?? 'Absender'} · ${letter.title}`}</Text>
       {!option ? (
         <>

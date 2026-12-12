@@ -28,6 +28,7 @@ export const letterStyles = StyleSheet.create({
   divider: { height: 1 },
   pay: { borderRadius: 12, padding: 12, gap: 4 },
   body: { fontSize: TYPE.body },
+  explanation: { lineHeight: 23 },
   small: { fontSize: TYPE.small },
   actionBar: { flexDirection: 'row', gap: 10, alignItems: 'center', borderTopWidth: 1, paddingHorizontal: 16, paddingTop: 10 },
   doneText: { flex: 1, fontSize: TYPE.body, fontWeight: '800' },
