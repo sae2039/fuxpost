@@ -3,7 +3,7 @@ import React from 'react';
 import Svg, { Path, Circle, Rect, G } from 'react-native-svg';
 
 /** Visible state of Fuxi. */
-export type FuxiMood = 'hero' | 'reading' | 'guard';
+type FuxiMood = 'hero' | 'reading' | 'guard';
 
 const HEAD = 'M 26 66 C 22 44, 28 20, 36 14 C 44 14, 58 28, 65 40 C 74 37, 86 37, 95 40 C 102 28, 116 14, 124 14 C 132 20, 138 44, 134 66 C 142 84, 130 106, 88 132 C 83 135, 77 135, 72 132 C 30 106, 18 84, 26 66 Z';
 const MASK = 'M 80 78 C 72 66, 48 64, 27 75 C 26 93, 44 113, 73 131 C 77 134, 83 134, 87 131 C 116 113, 134 93, 133 75 C 112 64, 88 66, 80 78 Z';

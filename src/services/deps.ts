@@ -22,7 +22,7 @@ export type ServiceDeps = {
 };
 
 /** Thrown when an action refers to a letter that does not exist. */
-export class LetterNotFound extends Error {
+class LetterNotFound extends Error {
   /** @param id Missing letter id. */
   constructor(id: string) {
     super(`Brief nicht gefunden: ${id}`);

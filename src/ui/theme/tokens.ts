@@ -63,8 +63,5 @@ export const DARK: ThemeColors = {
 /** Font sizes (never below 12). */
 export const TYPE = { title: 28, section: 18, body: 16, small: 14, meta: 12.5 };
 
-/** Spacing scale. */
-export const SPACE = { xs: 4, s: 8, m: 12, l: 16, xl: 24 };
-
 /** Minimum touch target. */
 export const MIN_TOUCH = 44;

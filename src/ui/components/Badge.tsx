@@ -4,7 +4,7 @@ import { Text, StyleSheet } from 'react-native';
 import { useTheme } from '../theme/useTheme';
 
 /** Colour family of a badge. */
-export type BadgeTone = 'warn' | 'info' | 'ok' | 'neutral';
+type BadgeTone = 'warn' | 'info' | 'ok' | 'neutral';
 
 /**
  * Renders a small rounded label.

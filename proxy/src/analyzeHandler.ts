@@ -7,7 +7,7 @@ import type { Upstream } from './upstream';
 export const MAX_TEXT_LENGTH = 100_000;
 
 /** HTTP status plus JSON body. */
-export type HandlerResult = { status: number; json: unknown };
+type HandlerResult = { status: number; json: unknown };
 
 /**
  * Validates the request, asks the upstream and checks its answer against the shared schema.

@@ -6,13 +6,13 @@ import { calcTrafficLight } from './trafficLight';
 const SNIPPET_RADIUS = 30;
 
 /** One search hit; snippet is set only for hits in the original text. */
-export type SearchHit = { letterId: string; snippet: string | null };
+type SearchHit = { letterId: string; snippet: string | null };
 
 /** Quick filters of the archive. */
 export type ArchiveFilters = { openOnly: boolean; withDue: boolean; withAmount: boolean; urgent: boolean };
 
 /** A highlighted character range [start, end). */
-export type TextRange = { start: number; end: number };
+type TextRange = { start: number; end: number };
 
 /**
  * Cuts a snippet around a hit in the original text ("…Fahrverbot von…").

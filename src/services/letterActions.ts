@@ -25,7 +25,7 @@ export class InvalidReceivedDate extends Error {
 }
 
 /** Corrected facts from the edit sheet; dueDate null means "Keine Frist". */
-export type FactsForm = { dueDate: string | null; amountValue: number | null; amountKind: AmountKind; paymentMethod: PaymentMethod };
+type FactsForm = { dueDate: string | null; amountValue: number | null; amountKind: AmountKind; paymentMethod: PaymentMethod };
 
 /**
  * Marks deadline and amount as checked by the user ("Stimmt").

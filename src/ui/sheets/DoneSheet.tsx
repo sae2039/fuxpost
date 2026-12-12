@@ -1,6 +1,6 @@
 /** @file DoneSheet.tsx — "Wie hast du es erledigt?": four reasons; marking done deletes the reminders (spec H5, K4). */
 import React from 'react';
-import { useApp } from '../../state/AppContext';
+import { useSheetAction } from '../hooks';
 import type { DoneReason } from '../../domain/types';
 import { markDone, DONE_REASON_LABEL } from '../../services/letterActions';
 import { BottomSheet } from '../components/BottomSheet';
@@ -20,17 +20,13 @@ const REASONS: { reason: DoneReason; icon: IconName }[] = [
  * @param props Letter id.
  */
 export const DoneSheet = ({ letterId }: { letterId: string }) => {
-  const run = useApp((s) => s.run);
-  const close = useApp((s) => s.closeSheet);
+  const { close, act } = useSheetAction();
 
   /**
    * Marks the letter done with the reason.
    * @param reason Chosen reason.
    */
-  const choose = async (reason: DoneReason) => {
-    close();
-    await run((d) => markDone(d, letterId, reason), 'Erledigt – Erinnerungen gelöscht');
-  };
+  const choose = (reason: DoneReason) => act((d) => markDone(d, letterId, reason), 'Erledigt – Erinnerungen gelöscht');
 
   return (
     <BottomSheet title="Wie hast du es erledigt?" onClose={close} testID="sheet-done">

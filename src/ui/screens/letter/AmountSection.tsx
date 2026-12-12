@@ -1,0 +1,60 @@
+/** @file AmountSection.tsx — Amount part of the letter card: value, kind badge, quote, check badge and the transfer data (spec H2, H6, A5). */
+import React from 'react';
+import { Text, View } from 'react-native';
+import type { Letter } from '../../../domain/types';
+import { formatEuro, paymentGuard } from '../../../domain/amount';
+import { Badge } from '../../components/Badge';
+import { Icon } from '../../icons/Icon';
+import { useTheme } from '../../theme/useTheme';
+import { AMOUNT_KIND_LABEL } from '../../hooks';
+import { CheckBadge } from './CheckBadge';
+import { letterStyles as styles } from './letterStyles';
+
+/**
+ * Badge for amounts that are not simply "to pay" (refund, instalment info, threatened).
+ * @param props Letter.
+ */
+const AmountKindBadge = ({ letter }: { letter: Letter }) => {
+  if (letter.amountKind === 'none' || letter.amountKind === 'to_pay') return null;
+  return <Badge text={AMOUNT_KIND_LABEL[letter.amountKind]} tone={letter.amountKind === 'refund' ? 'ok' : 'info'} />;
+};
+
+/**
+ * Transfer data (IBAN, reference) shown only when the user has to pay by transfer.
+ * @param props Letter.
+ */
+const TransferData = ({ letter }: { letter: Letter }) => {
+  const c = useTheme();
+  if (paymentGuard(letter) !== 'pay') return null;
+  return (
+    <View style={[styles.pay, { backgroundColor: c.bg }]}>
+      <Text style={[styles.small, { color: c.muted }]}>Überweisung</Text>
+      {letter.iban ? <Text selectable style={[styles.body, { color: c.text }]}>{`IBAN: ${letter.iban}`}</Text> : null}
+      {letter.paymentReference ? <Text selectable style={[styles.body, { color: c.text }]}>{`Verwendungszweck: ${letter.paymentReference}`}</Text> : null}
+    </View>
+  );
+};
+
+/**
+ * Amount block of the facts card.
+ * @param props Letter.
+ */
+export const AmountSection = ({ letter }: { letter: Letter }) => {
+  const c = useTheme();
+  const hasAmount = letter.amountValue !== null;
+  return (
+    <>
+      <View style={styles.factRow}>
+        <Icon name="creditCard" color={c.accentText} />
+        <View style={styles.factTexts}>
+          <Text style={[styles.label, { color: c.muted }]}>Betrag</Text>
+          <Text style={[styles.factValue, { color: c.text }]}>{hasAmount ? formatEuro(letter.amountValue as number) : 'Kein Betrag'}</Text>
+          <AmountKindBadge letter={letter} />
+          {letter.amountSource ? <Text style={[styles.quote, { color: c.muted }]}>{`Im Brief: „${letter.amountSource}“`}</Text> : null}
+        </View>
+        {hasAmount ? <CheckBadge verified={letter.verified} confidence={letter.confidenceAmount} /> : null}
+      </View>
+      <TransferData letter={letter} />
+    </>
+  );
+};

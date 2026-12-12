@@ -7,7 +7,7 @@ import { toIsoDate } from '../domain/dates';
 import { logEvent, type ServiceDeps } from './deps';
 
 /** Minimum OCR confidence before text may go to the AI in privacy mode. */
-export const MIN_OCR_CONFIDENCE = 0.55;
+const MIN_OCR_CONFIDENCE = 0.55;
 
 /** Outcome of processing a capture. */
 export type ProcessResult =
@@ -18,7 +18,7 @@ export type ProcessResult =
   | { kind: 'waiting'; letterId: string };
 
 /** Captured pages and where they came from ("Kamera", "PDF", "Galerie"). */
-export type CaptureInput = { imagePaths: string[]; source: string };
+type CaptureInput = { imagePaths: string[]; source: string };
 
 /**
  * Runs OCR on all pages and joins the text; confidence is the weakest page.

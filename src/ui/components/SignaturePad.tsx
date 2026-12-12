@@ -9,7 +9,7 @@ import { Button } from './Button';
 export const SIGNATURE_BOX = { width: 310, height: 110 };
 
 /** One stroke is a list of [x, y] points. */
-export type Stroke = [number, number][];
+type Stroke = [number, number][];
 
 /**
  * Turns strokes into an SVG path ("M0.0 0.0 L10.0 5.0").

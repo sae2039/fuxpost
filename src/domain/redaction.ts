@@ -1,7 +1,7 @@
 /** @file redaction.ts — On-device redaction of IBAN, tax id, social security number and birth date before any AI call (spec P6). */
 
 /** Result of redaction: text for the AI plus the locally kept originals per token. */
-export type RedactionResult = { redacted: string; tokens: Record<string, string> };
+type RedactionResult = { redacted: string; tokens: Record<string, string> };
 
 const IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/g;
 const SOCIAL_SECURITY = /\b\d{2} ?\d{6} ?[A-Z] ?\d{3}\b/g;

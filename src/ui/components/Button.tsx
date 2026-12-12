@@ -6,7 +6,7 @@ import { Icon, type IconName } from '../icons/Icon';
 import { MIN_TOUCH, TYPE } from '../theme/tokens';
 
 /** Look of a button. */
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 type ButtonProps = {
   label: string;

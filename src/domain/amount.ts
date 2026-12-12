@@ -2,7 +2,7 @@
 import type { Letter } from './types';
 
 /** What the letter card shows about paying. */
-export type PaymentGuard = 'debit_banner' | 'refund' | 'pay' | 'none';
+type PaymentGuard = 'debit_banner' | 'refund' | 'pay' | 'none';
 
 /**
  * Parses an amount typed the German way ("1.234,56", "187,00 €") into a number.

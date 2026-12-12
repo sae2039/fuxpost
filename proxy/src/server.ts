@@ -69,15 +69,27 @@ const createRateLimiter = (max: number, now: () => number) => {
  */
 export const createServer = (upstream: Upstream, opts: ServerOptions = {}): http.Server => {
   const allow = createRateLimiter(opts.maxPerMinute ?? DEFAULT_MAX_PER_MINUTE, opts.now ?? Date.now);
+
+  /**
+   * Returns the refusal for a request before its body is read, or null when it may pass.
+   * @param req Incoming request.
+   */
+  const refusal = (req: http.IncomingMessage): { status: number; error: string } | null => {
+    if (req.method !== 'POST' || req.url !== '/v1/analyze') return { status: 404, error: 'nicht gefunden' };
+    if (opts.token && req.headers.authorization !== `Bearer ${opts.token}`) return { status: 401, error: 'nicht berechtigt' };
+    if (!allow(req.socket.remoteAddress ?? 'unbekannt')) return { status: 429, error: 'zu viele Anfragen' };
+    return null;
+  };
+
   return http.createServer(async (req, res) => {
-    if (req.method !== 'POST' || req.url !== '/v1/analyze') return sendJson(res, 404, { error: 'nicht gefunden' });
-    if (opts.token && req.headers.authorization !== `Bearer ${opts.token}`) return sendJson(res, 401, { error: 'nicht berechtigt' });
-    if (!allow(req.socket.remoteAddress ?? 'unbekannt')) return sendJson(res, 429, { error: 'zu viele Anfragen' });
+    const refused = refusal(req);
+    if (refused) return sendJson(res, refused.status, { error: refused.error });
     let body: unknown;
     try {
       body = JSON.parse(await readBody(req));
     } catch (e) {
-      return sendJson(res, e instanceof BodyTooLarge ? 413 : 400, { error: e instanceof BodyTooLarge ? 'Text zu lang' : 'ungültiges JSON' });
+      const tooLarge = e instanceof BodyTooLarge;
+      return sendJson(res, tooLarge ? 413 : 400, { error: tooLarge ? 'Text zu lang' : 'ungültiges JSON' });
     }
     const result = await handleAnalyze(body, upstream);
     sendJson(res, result.status, result.json);

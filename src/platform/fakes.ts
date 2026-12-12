@@ -91,11 +91,6 @@ export class FakeNetwork implements NetworkPort {
     this.listeners.push(cb);
     return () => { this.listeners = this.listeners.filter((l) => l !== cb); };
   }
-  /** Switches online and notifies listeners. */
-  goOnline(): void {
-    this.online = true;
-    this.listeners.forEach((l) => l());
-  }
 }
 
 /** AI client that returns a preset answer (or throws) and records what it received. */

@@ -4,7 +4,7 @@
 export type Upstream = { complete(system: string, user: string, schema: object): Promise<string> };
 
 /** Environment of the upstream LLM. */
-export type UpstreamEnv = { UPSTREAM_URL: string; UPSTREAM_MODEL: string; UPSTREAM_KEY: string };
+type UpstreamEnv = { UPSTREAM_URL: string; UPSTREAM_MODEL: string; UPSTREAM_KEY: string };
 
 type ChatResponse = { choices?: { message?: { content?: string } }[] };
 

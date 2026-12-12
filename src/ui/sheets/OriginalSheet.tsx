@@ -16,7 +16,7 @@ import { useLetter } from '../hooks';
  * Builds the HTML of the original for the PDF: page images, then the text.
  * @param letter Letter. @param pages Scanned pages.
  */
-export const originalHtml = (letter: Letter, pages: Page[]): string =>
+const originalHtml = (letter: Letter, pages: Page[]): string =>
   `<html><body style="font-family:sans-serif">${pages.map((p) => `<img src="${escapeHtml(p.imagePath)}" style="width:100%;page-break-after:always"/>`).join('')}` +
   `<h2>${escapeHtml(letter.title)}</h2><p style="white-space:pre-wrap">${escapeHtml(letter.originalText)}</p></body></html>`;
 

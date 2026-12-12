@@ -54,6 +54,32 @@ export const useOpenEditor = (): ((source: DraftSource) => void) => {
 };
 
 /**
+ * Returns today plus all letters and senders, the data most screens list.
+ */
+export const useLetterData = (): { today: Date; letters: Letter[]; senders: Sender[] } => {
+  const today = useNow();
+  const letters = useApp((s) => s.letters);
+  const senders = useApp((s) => s.senders);
+  return { today, letters, senders };
+};
+
+/**
+ * Returns the sheet closer and an action runner that closes the sheet first, then runs the service with a toast.
+ */
+export const useSheetAction = () => {
+  const run = useApp((s) => s.run);
+  const close = useApp((s) => s.closeSheet);
+  /**
+   * @param action Service call. @param toast Message on success.
+   */
+  const act: typeof run = async (action, toast) => {
+    close();
+    return run(action, toast);
+  };
+  return { close, act };
+};
+
+/**
  * Returns a sender by id.
  * @param id Sender id (may be undefined while the letter is missing).
  */

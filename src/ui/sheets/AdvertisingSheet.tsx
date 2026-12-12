@@ -1,6 +1,6 @@
 /** @file AdvertisingSheet.tsx — Detected advertising: throw away completely (letter, pages, reminders) or keep as info (spec E9, K6). */
 import React from 'react';
-import { useApp } from '../../state/AppContext';
+import { useSheetAction } from '../hooks';
 import { discardAdvertising, keepAdvertising } from '../../services/letterActions';
 import { BottomSheet } from '../components/BottomSheet';
 import { Button } from '../components/Button';
@@ -12,22 +12,17 @@ import { useRootNavigation } from '../navigation/rootNavigation';
  * @param props Letter id.
  */
 export const AdvertisingSheet = ({ letterId }: { letterId: string }) => {
-  const run = useApp((s) => s.run);
-  const close = useApp((s) => s.closeSheet);
+  const { close, act } = useSheetAction();
   const nav = useRootNavigation();
 
   /** Deletes the advertising and returns to the start screen. */
-  const discard = async () => {
-    close();
+  const discard = () => {
     nav.goHome();
-    await run((d) => discardAdvertising(d, letterId), 'Werbung weggeworfen');
+    return act((d) => discardAdvertising(d, letterId), 'Werbung weggeworfen');
   };
 
   /** Keeps the letter as information without a task. */
-  const keep = async () => {
-    close();
-    await run((d) => keepAdvertising(d, letterId), 'Behalten als Info');
-  };
+  const keep = () => act((d) => keepAdvertising(d, letterId), 'Behalten als Info');
 
   return (
     <BottomSheet title="Werbung erkannt" onClose={close} testID="sheet-advertising">

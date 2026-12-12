@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Text, TextInput, View, StyleSheet } from 'react-native';
 import { useApp } from '../../state/AppContext';
-import type { AmountKind, PaymentMethod } from '../../domain/types';
+import type { AmountKind, Letter, PaymentMethod } from '../../domain/types';
 import { calcDueDate } from '../../domain/dueDate';
 import { formatGerman, parseGermanDate } from '../../domain/dates';
 import { parseGermanAmount } from '../../domain/amount';
@@ -24,6 +24,63 @@ const METHODS: PaymentMethod[] = ['transfer', 'direct_debit', 'already_paid'];
 const amountInput = (n: number | null): string => (n === null ? '' : n.toFixed(2).replace('.', ','));
 
 /**
+ * Deadline of the letter as TT.MM.JJJJ, empty when there is none.
+ * @param letter Letter or undefined.
+ */
+const initialDue = (letter: Letter | undefined): string => {
+  const d = letter ? calcDueDate(letter) : null;
+  return d ? formatGerman(d) : '';
+};
+
+/**
+ * Preselected amount kind ("Zu zahlen" when the analysis found none).
+ * @param letter Letter or undefined.
+ */
+const initialKind = (letter: Letter | undefined): AmountKind =>
+  !letter || letter.amountKind === 'none' ? 'to_pay' : letter.amountKind;
+
+/**
+ * Preselected payment way ("Überweisung" when the analysis found none).
+ * @param letter Letter or undefined.
+ */
+const initialMethod = (letter: Letter | undefined): PaymentMethod =>
+  !letter || letter.paymentMethod === 'none' ? 'transfer' : letter.paymentMethod;
+
+type FactsInput = { due: string; amount: string; kind: AmountKind; method: PaymentMethod };
+
+/**
+ * Turns the typed inputs into the facts to store, or a user-facing error.
+ * @param input Raw field values and chip choices.
+ */
+const toFacts = ({ due, amount, kind, method }: FactsInput): { error: string } | { facts: Parameters<typeof editFacts>[2] } => {
+  const dueIso = optional(due, parseGermanDate);
+  if (dueIso === undefined) return { error: 'Bitte ein gültiges Datum eingeben (TT.MM.JJJJ).' };
+  const value = optional(amount, parseGermanAmount);
+  if (value === undefined) return { error: 'Bitte einen gültigen Betrag eingeben, z. B. 187,00.' };
+  if (value === null) return { facts: { dueDate: dueIso, amountValue: null, amountKind: 'none', paymentMethod: 'none' } };
+  const paysSomething = kind === 'to_pay' || kind === 'threatened';
+  return { facts: { dueDate: dueIso, amountValue: value, amountKind: kind, paymentMethod: paysSomething ? method : 'none' } };
+};
+
+/**
+ * Parses an optional field: empty gives null, unparsable gives undefined.
+ * @param raw Typed text. @param parse Parser returning null for invalid input.
+ */
+function optional<T>(raw: string, parse: (s: string) => T | null): T | null | undefined {
+  if (!raw.trim()) return null;
+  return parse(raw) ?? undefined;
+}
+
+/**
+ * Original quote from the letter, if the analysis found one.
+ * @param props Quote text.
+ */
+const Quote = ({ text }: { text: string | null }) => {
+  const c = useTheme();
+  return text ? <Text style={[styles.quote, { color: c.text }]}>{`„${text}“`}</Text> : null;
+};
+
+/**
  * Edit sheet for deadline and amount.
  * @param props Letter id.
  */
@@ -32,38 +89,31 @@ export const EditFactsSheet = ({ letterId }: { letterId: string }) => {
   const letter = useLetter(letterId);
   const run = useApp((s) => s.run);
   const close = useApp((s) => s.closeSheet);
-  const initialDue = letter ? calcDueDate(letter) : null;
-  const [due, setDue] = useState(initialDue ? formatGerman(initialDue) : '');
+  const [due, setDue] = useState(() => initialDue(letter));
   const [amount, setAmount] = useState(amountInput(letter?.amountValue ?? null));
-  const [kind, setKind] = useState<AmountKind>(letter?.amountKind === 'none' ? 'to_pay' : letter?.amountKind ?? 'to_pay');
-  const [method, setMethod] = useState<PaymentMethod>(letter?.paymentMethod === 'none' ? 'transfer' : letter?.paymentMethod ?? 'transfer');
+  const [kind, setKind] = useState<AmountKind>(() => initialKind(letter));
+  const [method, setMethod] = useState<PaymentMethod>(() => initialMethod(letter));
   const [error, setError] = useState<string | null>(null);
   if (!letter) return null;
 
   /** Validates the inputs and stores them. */
   const save = async () => {
-    const dueIso = due.trim() ? parseGermanDate(due) : null;
-    if (due.trim() && !dueIso) { setError('Bitte ein gültiges Datum eingeben (TT.MM.JJJJ).'); return; }
-    const value = amount.trim() ? parseGermanAmount(amount) : null;
-    if (amount.trim() && value === null) { setError('Bitte einen gültigen Betrag eingeben, z. B. 187,00.'); return; }
-    const paysSomething = kind === 'to_pay' || kind === 'threatened';
+    const result = toFacts({ due, amount, kind, method });
+    if ('error' in result) { setError(result.error); return; }
     close();
-    await run(
-      (d) => editFacts(d, letterId, { dueDate: dueIso, amountValue: value, amountKind: value === null ? 'none' : kind, paymentMethod: paysSomething ? method : 'none' }),
-      'Gespeichert und als geprüft markiert',
-    );
+    await run((d) => editFacts(d, letterId, result.facts), 'Gespeichert und als geprüft markiert');
   };
 
   const inputStyle = [styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.card }];
   return (
     <BottomSheet title="Frist und Betrag prüfen" onClose={close} testID="sheet-edit-facts">
       <Text style={[styles.label, { color: c.muted }]}>Frist</Text>
-      {letter.dueSource ? <Text style={[styles.quote, { color: c.text }]}>{`„${letter.dueSource}“`}</Text> : null}
+      <Quote text={letter.dueSource} />
       <TextInput value={due} onChangeText={setDue} placeholder="TT.MM.JJJJ" placeholderTextColor={c.muted} accessibilityLabel="Fristdatum" keyboardType="numbers-and-punctuation" style={inputStyle} />
       <View style={styles.chips}><Chip label="Keine Frist" selected={!due.trim()} onPress={() => setDue('')} /></View>
 
       <Text style={[styles.label, { color: c.muted }]}>Betrag in € (leer = kein Betrag)</Text>
-      {letter.amountSource ? <Text style={[styles.quote, { color: c.text }]}>{`„${letter.amountSource}“`}</Text> : null}
+      <Quote text={letter.amountSource} />
       <TextInput value={amount} onChangeText={setAmount} placeholder="0,00" placeholderTextColor={c.muted} accessibilityLabel="Betrag" keyboardType="decimal-pad" style={inputStyle} />
       <Text style={[styles.label, { color: c.muted }]}>Was bedeutet der Betrag?</Text>
       <View style={styles.chips}>

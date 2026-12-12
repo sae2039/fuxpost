@@ -9,10 +9,10 @@ import type { AppDeps } from './appDeps';
 import type { OutgoingLetter } from '../services/sendService';
 
 /** Time in the background after which the app locks again (spec P6). */
-export const RELOCK_AFTER_MS = 5 * 60_000;
+const RELOCK_AFTER_MS = 5 * 60_000;
 
 /** The one bottom sheet that can be open at a time. */
-export type SheetState =
+type SheetState =
   | { kind: 'import' }
   | { kind: 'notifications' }
   | { kind: 'folder'; letterId: string }

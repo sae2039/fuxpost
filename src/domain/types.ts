@@ -71,7 +71,7 @@ export type Sender = {
 };
 
 /** Kind of an entry in the letter timeline (spec A3). */
-export type TimelineEventKind = 'received' | 'verified' | 'reminder' | 'reply' | 'done' | 'reopened';
+type TimelineEventKind = 'received' | 'verified' | 'reminder' | 'reply' | 'done' | 'reopened';
 
 /** One entry in the timeline of a letter (spec A3). */
 export type TimelineEvent = {

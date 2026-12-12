@@ -1,7 +1,6 @@
 /** @file WriteScreen.tsx — "Schreiben" tab: new letter, replies to all open letters, the six templates and the neutrality note (spec S7, W5). */
 import React, { useMemo } from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
-import { useApp } from '../../state/AppContext';
 import { sortTodo } from '../../domain/todaySort';
 import { START_TEMPLATES, NEW_TEMPLATE_LABEL, NEUTRALITY_NOTE } from '../../domain/templates';
 import { Screen, SectionTitle } from '../components/Screen';
@@ -9,7 +8,7 @@ import { Button } from '../components/Button';
 import { Icon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
-import { useNow } from '../hooks';
+import { useLetterData } from '../hooks';
 import { useRootNavigation } from '../navigation/rootNavigation';
 
 /**
@@ -17,9 +16,7 @@ import { useRootNavigation } from '../navigation/rootNavigation';
  */
 export const WriteScreen = () => {
   const c = useTheme();
-  const today = useNow();
-  const letters = useApp((s) => s.letters);
-  const senders = useApp((s) => s.senders);
+  const { today, letters, senders } = useLetterData();
   const nav = useRootNavigation();
   const open = useMemo(() => sortTodo(letters, today).filter((l) => l.status !== 'waiting_for_connection'), [letters, today.getTime()]);
 

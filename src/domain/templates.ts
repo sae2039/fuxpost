@@ -13,13 +13,13 @@ export type ReplyOption =
   | 'request_documents';
 
 /** One chip question with fixed answers. */
-export type Question = { id: string; label: string; choices: string[] };
+type Question = { id: string; label: string; choices: string[] };
 
 /** Templates for a new letter. */
 export type NewTemplate = 'cancellation' | 'defect' | 'address_change' | 'power_of_attorney' | 'objection' | 'installments' | 'free';
 
 /** One text field asked before a new letter is written. */
-export type Field = { id: string; label: string; defaultValue: string };
+type Field = { id: string; label: string; defaultValue: string };
 
 /** German labels of the reply options. */
 export const REPLY_OPTION_LABEL: Record<ReplyOption, string> = {

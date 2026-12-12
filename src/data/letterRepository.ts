@@ -6,7 +6,7 @@ import type { Letter, Sender, TimelineEvent, Settings } from '../domain/types';
 export type Page = { id: string; letterId: string; number: number; imagePath: string; ocrConfidence: number };
 
 /** One planned local notification. */
-export type Reminder = { id: string; letterId: string; at: string; channel: 'push'; notificationId: string };
+type Reminder = { id: string; letterId: string; at: string; channel: 'push'; notificationId: string };
 
 /** Way an outgoing letter left the app. */
 export type SendWay = 'print' | 'pdf' | 'email';

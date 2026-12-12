@@ -2,7 +2,7 @@
 
 /**
  * Returns the Babel configuration used by Metro and babel-jest.
- * @param {import('@babel/core').ConfigAPI} api Babel config API (used for caching).
+ * @param {{ cache: (value: boolean) => void }} api Babel config API (used for caching).
  */
 module.exports = function babelConfig(api) {
   api.cache(true);

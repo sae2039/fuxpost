@@ -14,52 +14,55 @@ type SentenceSet = { core: string[]; simple: string[]; subject: string; keepCase
  * @param l Letter. @param opt Reply option. @param a Chip answers.
  */
 const replySentences = (l: Letter, opt: ReplyOption, a: Record<string, string>): SentenceSet => {
+  /** Chip answer or its default. */
+  const v = (id: string, fallback: string): string => a[id] ?? fallback;
   const ref = l.reference ? ` (${l.reference})` : '';
-  const ofDate = formatGerman(parseIsoDate(l.receivedOn));
+  const ofDate = `vom ${formatGerman(parseIsoDate(l.receivedOn))}${ref}`;
+  const topic = a.topic ? ` zum Thema ${a.topic}` : '';
   const sets: Record<ReplyOption, SentenceSet> = {
     installments: {
       subject: 'Antrag auf Ratenzahlung',
-      core: [`hiermit bitte ich zu Ihrem Schreiben vom ${ofDate}${ref} um Ratenzahlung.`, `Ich schlage vor, den Betrag in ${a.count ?? '3 Raten'} zu begleichen, beginnend ${(a.start ?? 'sofort').toLowerCase()}.`, 'Bitte bestätigen Sie mir die Vereinbarung schriftlich.'],
-      simple: [`ich möchte in ${a.count ?? '3 Raten'} zahlen.`, 'Bitte schreiben Sie mir, ob das geht.'],
+      core: [`hiermit bitte ich zu Ihrem Schreiben ${ofDate} um Ratenzahlung.`, `Ich schlage vor, den Betrag in ${v('count', '3 Raten')} zu begleichen, beginnend ${v('start', 'sofort').toLowerCase()}.`, 'Bitte bestätigen Sie mir die Vereinbarung schriftlich.'],
+      simple: [`ich möchte in ${v('count', '3 Raten')} zahlen.`, 'Bitte schreiben Sie mir, ob das geht.'],
     },
     deferral: {
       subject: 'Antrag auf Stundung',
-      core: [`hiermit beantrage ich zu Ihrem Schreiben vom ${ofDate}${ref} eine Stundung um ${a.until ?? '1 Monat'}.`, 'Ich kann den Betrag derzeit nicht fristgerecht zahlen.', 'Bitte bestätigen Sie mir die Stundung schriftlich.'],
-      simple: [`ich brauche ${a.until ?? '1 Monat'} mehr Zeit zum Zahlen.`, 'Bitte schreiben Sie mir, ob das geht.'],
+      core: [`hiermit beantrage ich zu Ihrem Schreiben ${ofDate} eine Stundung um ${v('until', '1 Monat')}.`, 'Ich kann den Betrag derzeit nicht fristgerecht zahlen.', 'Bitte bestätigen Sie mir die Stundung schriftlich.'],
+      simple: [`ich brauche ${v('until', '1 Monat')} mehr Zeit zum Zahlen.`, 'Bitte schreiben Sie mir, ob das geht.'],
     },
     question: {
       subject: 'Rückfrage zu Ihrem Schreiben',
-      core: [`zu Ihrem Schreiben vom ${ofDate}${ref} habe ich eine Rückfrage${a.topic ? ` zum Thema ${a.topic}` : ''}.`, 'Bitte erläutern Sie mir den Sachverhalt.', 'Vielen Dank für eine kurze Rückmeldung.'],
+      core: [`zu Ihrem Schreiben ${ofDate} habe ich eine Rückfrage${topic}.`, 'Bitte erläutern Sie mir den Sachverhalt.', 'Vielen Dank für eine kurze Rückmeldung.'],
       simple: ['ich habe eine Frage zu Ihrem Brief.', 'Bitte erklären Sie es mir.'],
     },
     objection: {
       subject: 'Widerspruch / Einspruch',
-      core: [`gegen Ihr Schreiben vom ${ofDate}${ref} lege ich hiermit fristwahrend Widerspruch bzw. Einspruch ein.`, `Aus meiner Sicht ist folgender Punkt nicht zutreffend: ${a.reason ?? 'Betrag'}.`, 'Eine ausführliche Begründung reiche ich nach.'],
-      simple: ['ich bin mit Ihrem Brief nicht einverstanden.', `Der Punkt ${a.reason ?? 'Betrag'} stimmt aus meiner Sicht nicht.`],
+      core: [`gegen Ihr Schreiben ${ofDate} lege ich hiermit fristwahrend Widerspruch bzw. Einspruch ein.`, `Aus meiner Sicht ist folgender Punkt nicht zutreffend: ${v('reason', 'Betrag')}.`, 'Eine ausführliche Begründung reiche ich nach.'],
+      simple: ['ich bin mit Ihrem Brief nicht einverstanden.', `Der Punkt ${v('reason', 'Betrag')} stimmt aus meiner Sicht nicht.`],
     },
     already_paid: {
       subject: 'Zahlung bereits erfolgt',
-      core: [`zu Ihrem Schreiben vom ${ofDate}${ref} teile ich mit, dass die Zahlung bereits erfolgt ist (${a.paidOn ?? 'diese Woche'}).`, 'Bitte prüfen Sie den Zahlungseingang.', 'Weitere Mahngebühren bitte ich zu unterlassen.'],
+      core: [`zu Ihrem Schreiben ${ofDate} teile ich mit, dass die Zahlung bereits erfolgt ist (${v('paidOn', 'diese Woche')}).`, 'Bitte prüfen Sie den Zahlungseingang.', 'Weitere Mahngebühren bitte ich zu unterlassen.'],
       simple: ['ich habe schon bezahlt.', 'Bitte prüfen Sie das.'],
     },
     adjust_installment: {
       subject: 'Anpassung des Abschlags',
-      core: [`zu Ihrem Schreiben vom ${ofDate}${ref} bitte ich um Anpassung des monatlichen Abschlags (${a.amount ?? 'niedriger'}).`, 'Bitte bestätigen Sie den neuen Abschlag schriftlich.'],
+      core: [`zu Ihrem Schreiben ${ofDate} bitte ich um Anpassung des monatlichen Abschlags (${v('amount', 'niedriger')}).`, 'Bitte bestätigen Sie den neuen Abschlag schriftlich.'],
       simple: ['bitte ändern Sie meinen Abschlag.', 'Bitte schreiben Sie mir den neuen Betrag.'],
     },
     return_hearing: {
       subject: 'Rücksendung Anhörungsbogen',
-      core: [`anbei sende ich den Anhörungsbogen zu Ihrem Schreiben vom ${ofDate}${ref} zurück.`, `${a.statement ?? 'Keine Angaben zur Sache'}.`, 'Angaben zur Person habe ich geprüft.'],
-      simple: ['hier ist der ausgefüllte Bogen zurück.', `${a.statement ?? 'Keine Angaben zur Sache'}.`],
+      core: [`anbei sende ich den Anhörungsbogen zu Ihrem Schreiben ${ofDate} zurück.`, `${v('statement', 'Keine Angaben zur Sache')}.`, 'Angaben zur Person habe ich geprüft.'],
+      simple: ['hier ist der ausgefüllte Bogen zurück.', `${v('statement', 'Keine Angaben zur Sache')}.`],
     },
     request_documents: {
       subject: 'Anforderung von Unterlagen',
-      core: [`zu Ihrem Schreiben vom ${ofDate}${ref} bitte ich um Übersendung folgender Unterlagen: ${a.what ?? 'Messfoto'}.`, 'Vielen Dank im Voraus.'],
-      simple: [`bitte schicken Sie mir: ${a.what ?? 'Messfoto'}.`, 'Danke.'],
+      core: [`zu Ihrem Schreiben ${ofDate} bitte ich um Übersendung folgender Unterlagen: ${v('what', 'Messfoto')}.`, 'Vielen Dank im Voraus.'],
+      simple: [`bitte schicken Sie mir: ${v('what', 'Messfoto')}.`, 'Danke.'],
     },
   };
   const set = sets[opt];
-  return { ...set, subject: `${set.subject}${l.reference ? ` – ${l.reference}` : ''}` };
+  return { ...set, subject: l.reference ? `${set.subject} – ${l.reference}` : set.subject };
 };
 
 /**

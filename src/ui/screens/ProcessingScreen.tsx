@@ -13,7 +13,7 @@ import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 
 /** The four steps shown while processing. */
-export const PROCESSING_STEPS = [
+const PROCESSING_STEPS = [
   'Text auf dem Handy erkennen & sensible Nummern schützen',
   'Absender, Frist und Betrag finden',
   'In einfachen Sätzen erklären',

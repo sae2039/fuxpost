@@ -6,7 +6,7 @@ import { createTestDependencies, type TestAppDeps } from '../../state/testing/te
 import type { Letter, Sender, Settings } from '../../domain/types';
 
 /** What a test wants in the database before the app starts. */
-export type Seed = { letters?: Letter[]; senders?: Sender[]; settings?: Partial<Settings> };
+type Seed = { letters?: Letter[]; senders?: Sender[]; settings?: Partial<Settings> };
 
 /**
  * Creates test dependencies and stores the seed; by default onboarding is done and the lock is off.
