@@ -10,11 +10,13 @@ import { Fuxi } from '../icons/Fuxi';
 import { Icon, type IconName } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
+import { AI_PROVIDERS } from '../../domain/aiConnection';
+import { AiConnectAssistant } from './AiConnectScreen';
 
 const PRIVACY_POINTS: { icon: IconName; text: string }[] = [
   { icon: 'lock', text: 'Deine Briefe liegen verschlüsselt nur auf deinem Handy.' },
-  { icon: 'shield', text: 'IBAN, Steuer-ID und Sozialversicherungsnummer werden vor der Analyse auf dem Handy geschwärzt.' },
-  { icon: 'mapPin', text: 'Zur Erklärung geht nur der geschwärzte Text an einen Server in der EU. Er speichert nichts und trainiert keine KI.' },
+  { icon: 'shield', text: 'Name, Anschrift, IBAN und Kennnummern werden vor dem Senden auf dem Handy durch Platzhalter ersetzt.' },
+  { icon: 'sparkle', text: 'Der Text geht nur an die KI, die du selbst verbindest.' },
   { icon: 'alert', text: 'Fuxpost erklärt Briefe, ist aber keine Rechtsberatung.' },
 ];
 
@@ -53,7 +55,8 @@ const RestoreStep = ({ onBack }: { onBack: () => void }) => {
  */
 export const OnboardingScreen = () => {
   const c = useTheme();
-  const [step, setStep] = useState<number | 'restore'>(0);
+  const [step, setStep] = useState<number | 'restore' | 'ai'>(0);
+  const aiConnection = useApp((s) => s.settings.aiConnection);
   const [consent, setConsent] = useState(false);
   const createSample = useApp((s) => s.createSample);
   const finish = useApp((s) => s.finishOnboarding);
@@ -72,6 +75,7 @@ export const OnboardingScreen = () => {
   };
 
   if (step === 'restore') return <RestoreStep onBack={() => setStep(0)} />;
+  if (step === 'ai') return <AiConnectAssistant onDone={() => setStep(2)} onExit={() => setStep(2)} />;
 
   if (step === 0) {
     return (
@@ -101,7 +105,7 @@ export const OnboardingScreen = () => {
           checked={consent}
           onChange={setConsent}
           label="Einwilligung Datenschutz"
-          text="Ich habe die Datenschutzhinweise gelesen und bin einverstanden, dass geschwärzter Brieftext zur Erklärung verarbeitet wird."
+          text="Ich habe die Datenschutzhinweise gelesen und bin einverstanden, dass gefilterter Brieftext zur Erklärung an die KI geht, die ich verbinde."
         />
         <Button label="Weiter" disabled={!consent} onPress={() => setStep(2)} />
       </Screen>
@@ -113,6 +117,22 @@ export const OnboardingScreen = () => {
       <View style={styles.hero}><Fuxi mood="reading" size={140} /></View>
       <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Los geht’s</Text>
       <BodyText muted>Scanne deinen ersten Brief – oder probier Fuxpost mit einem Musterbrief aus. Den kannst du später mit einem Tipp löschen.</BodyText>
+      <Card>
+        {aiConnection ? (
+          <View style={styles.point}>
+            <Icon name="check" color={c.traffic.green.dot} />
+            <View style={styles.pointText}><BodyText>{`KI verbunden: ${AI_PROVIDERS[aiConnection.provider].label}`}</BodyText></View>
+          </View>
+        ) : (
+          <>
+            <View style={styles.point}>
+              <Icon name="sparkle" color={c.accentText} />
+              <View style={styles.pointText}><BodyText>Damit Fuxi Briefe erklären kann, verbinde deine eigene KI. Das geht auch später im Profil.</BodyText></View>
+            </View>
+            <Button label="KI verbinden" variant="secondary" icon="sparkle" onPress={() => setStep('ai')} />
+          </>
+        )}
+      </Card>
       <Button label="Ersten Brief scannen" icon="camera" onPress={() => void startWithScan()} />
       <Button label="Mit Musterbrief ausprobieren" variant="secondary" icon="fileText" onPress={() => void startWithSample()} />
     </Screen>

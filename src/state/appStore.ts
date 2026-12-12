@@ -43,7 +43,8 @@ type SheetState =
   | { kind: 'send'; outgoing: OutgoingLetter }
   | { kind: 'signature' }
   | { kind: 'senderProfile'; onDone: () => void }
-  | { kind: 'backupCode'; setup: BackupSetup };
+  | { kind: 'backupCode'; setup: BackupSetup }
+  | { kind: 'aiPreview'; text: string; resolve: (ok: boolean) => void };
 
 /** State and actions of the app. */
 export type AppState = {

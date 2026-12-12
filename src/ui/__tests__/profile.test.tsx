@@ -70,6 +70,11 @@ describe('F1 profile', () => {
     });
   });
 
+  it('explains the privacy mode with placeholders', async () => {
+    const p = await openProfile(await seededDeps());
+    expect(p.getByText('Name, Anschrift und sensible Nummern vor dem Senden auf dem Handy durch Platzhalter ersetzen')).toBeTruthy();
+  });
+
   it('asks for the PIN twice when the lock is switched on without PIN', async () => {
     const deps = await seededDeps();
     const p = await openProfile(deps);

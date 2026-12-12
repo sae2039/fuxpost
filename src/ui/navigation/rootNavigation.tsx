@@ -41,5 +41,7 @@ export const useRootNavigation = () => {
     openEditor: (source: DraftSource) => { if (ref.isReady()) ref.dispatch(StackActions.push('Editor', { source })); },
     /** Shows the send log of a sent letter. */
     showSent: (sentId: string) => { if (ref.isReady()) ref.dispatch(StackActions.push('Sent', { sentId })); },
+    /** Opens the assistant that connects the user's own AI. */
+    openAiConnect: () => { if (ref.isReady()) ref.dispatch(StackActions.push('AiConnect')); },
   };
 };
