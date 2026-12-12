@@ -11,6 +11,7 @@ import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
 import { SIGNATURE_BOX } from '../components/SignaturePad';
 import { BackupSection } from './BackupSection';
+import { AiConnectionSection } from './AiConnectionSection';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 
@@ -90,6 +91,8 @@ export const ProfileScreen = () => {
         <Button label="Profil speichern" onPress={() => void saveProfile()} />
       </Card>
 
+      <AiConnectionSection />
+
       <SectionTitle>Unterschrift</SectionTitle>
       <Card>
         {settings.signaturePath ? (
@@ -113,7 +116,7 @@ export const ProfileScreen = () => {
       <SectionTitle>Sicherheit & Datenschutz</SectionTitle>
       <SwitchRow label="App-Sperre" detail="PIN oder Face ID / Fingerabdruck; sperrt nach 5 Minuten im Hintergrund" value={pinSetup || settings.lockEnabled} onChange={toggleLock} />
       {pinSetup ? <PinSetup onDone={() => { setPinSetup(false); showToast('PIN gespeichert – App-Sperre ist an'); }} /> : null}
-      <SwitchRow label="Datenschutz-Modus" detail="Sensible Nummern vor der Analyse auf dem Handy schwärzen" value={settings.privacyMode} onChange={(v) => void updateSettings({ privacyMode: v })} />
+      <SwitchRow label="Datenschutz-Modus" detail="Name, Anschrift und sensible Nummern vor dem Senden auf dem Handy durch Platzhalter ersetzen" value={settings.privacyMode} onChange={(v) => void updateSettings({ privacyMode: v })} />
       <SwitchRow label="Beträge auf Sperrbildschirm ausblenden" detail="Mitteilungen zeigen dann keinen Euro-Betrag" value={settings.hideAmountsOnLockScreen} onChange={(v) => void updateSettings({ hideAmountsOnLockScreen: v })} />
 
       <BackupSection />

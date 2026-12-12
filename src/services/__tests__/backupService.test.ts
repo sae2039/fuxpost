@@ -130,6 +130,35 @@ describe('restoreBackup', () => {
     await restoreBackup(phone, `  ${code.toUpperCase().replace(/ /g, '   ')} `);
     expect(await phone.repo.listLetters()).toHaveLength(1);
   });
+  it('schluessel_nicht_im_backup', async () => {
+    const old = await phoneWithData();
+    await old.aiKey.set('geheim-123');
+    await old.repo.saveSettings({ ...(await old.repo.getSettings()), aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null } });
+    const code = await setUp(old);
+    const phone = await newPhoneSharing(old);
+    await restoreBackup(phone, code);
+    const restored = await phone.repo.getSettings();
+    expect(JSON.stringify(restored)).not.toContain('geheim-123');
+    expect(phone.aiKey.value).toBeNull();
+  });
+  it('verbindung_ohne_schluessel_wird_nicht_uebernommen', async () => {
+    const old = await phoneWithData();
+    await old.aiKey.set('geheim-123');
+    await old.repo.saveSettings({ ...(await old.repo.getSettings()), aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null } });
+    const code = await setUp(old);
+    const phone = await newPhoneSharing(old);
+    await restoreBackup(phone, code);
+    expect((await phone.repo.getSettings()).aiConnection).toBeNull();
+  });
+  it('eigener_server_ohne_schluessel_bleibt', async () => {
+    const old = await phoneWithData();
+    const server = { provider: 'custom' as const, model: 'llama3.1', baseUrl: 'http://192.168.0.10:11434/v1' };
+    await old.repo.saveSettings({ ...(await old.repo.getSettings()), aiConnection: server });
+    const code = await setUp(old);
+    const phone = await newPhoneSharing(old);
+    await restoreBackup(phone, code);
+    expect((await phone.repo.getSettings()).aiConnection).toEqual(server);
+  });
   it('rejects a malformed code before signing in', async () => {
     const phone = await createServiceTestDeps();
     await expect(restoreBackup(phone, 'eins zwei drei')).rejects.toBeInstanceOf(InvalidRecoveryCode);

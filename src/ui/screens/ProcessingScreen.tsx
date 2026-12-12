@@ -40,6 +40,7 @@ export const ProcessingScreen = ({ route, navigation }: Props) => {
   const deps = useDeps();
   const refresh = useApp((s) => s.refresh);
   const openSheet = useApp((s) => s.openSheet);
+  const confirmSend = useApp((s) => s.confirmSend);
   const [step, setStep] = useState(0);
   const [failure, setFailure] = useState<keyof typeof FAILURE_TEXT | null>(null);
   const started = useRef(false);
@@ -51,7 +52,7 @@ export const ProcessingScreen = ({ route, navigation }: Props) => {
     const go = async () => {
       let result: ProcessResult;
       try {
-        result = await processLetter({ ...deps, onProgress: setStep }, { imagePaths, source });
+        result = await processLetter({ ...deps, onProgress: setStep, confirmSend }, { imagePaths, source });
       } catch {
         setFailure('error');
         return;
@@ -94,7 +95,7 @@ export const ProcessingScreen = ({ route, navigation }: Props) => {
           );
         })}
       </View>
-      <Text style={[styles.note, { color: c.muted }]}>Sensible Nummern werden auf dem Handy geschwärzt, bevor etwas das Gerät verlässt.</Text>
+      <Text style={[styles.note, { color: c.muted }]}>Name, Anschrift und sensible Nummern werden auf dem Handy durch Platzhalter ersetzt, bevor etwas das Gerät verlässt.</Text>
     </View>
   );
 };

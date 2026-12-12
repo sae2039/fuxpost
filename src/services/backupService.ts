@@ -8,6 +8,7 @@ import { calcDueDate } from '../domain/dueDate';
 import { pushText } from '../domain/reminders';
 import { wipeEverything } from './dataReset';
 import type { ServiceDeps } from './deps';
+import { AI_PROVIDERS, type AiConnection } from '../domain/aiConnection';
 
 const SNAPSHOT_FILE = 'snapshot.fxb';
 const PAGE_PREFIX = 'page-';
@@ -189,7 +190,18 @@ const writeSnapshot = async (deps: ServiceDeps, snap: Snapshot, pages: Page[], b
   for (const p of pages) await deps.repo.savePage(p);
   for (const d of snap.drafts) await deps.repo.saveSentDraft(d);
   // Defaults first, so settings added after the backup was made get their default value.
-  await deps.repo.saveSettings({ ...freshDefaultSettings(), ...snap.settings, backup });
+  await deps.repo.saveSettings({ ...freshDefaultSettings(), ...snap.settings, aiConnection: await usableConnection(deps, snap.settings.aiConnection), backup });
+};
+
+/**
+ * Keeps the backed-up AI connection only when this phone still holds its key (keys are never in the backup);
+ * otherwise the profile asks to connect again instead of showing a connection that cannot work.
+ * @param deps Services. @param conn Connection from the backup.
+ */
+const usableConnection = async (deps: ServiceDeps, conn: AiConnection | null | undefined): Promise<AiConnection | null> => {
+  if (!conn) return null;
+  if (!AI_PROVIDERS[conn.provider].keyRequired) return conn;
+  return (await deps.aiKey.get()) ? conn : null;
 };
 
 /** Fresh default settings (no shared object references). */

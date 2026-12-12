@@ -15,4 +15,5 @@ export type RootStackParamList = {
   NewLetter: { template?: NewTemplate };
   Editor: { source: DraftSource };
   Sent: { sentId: string };
+  AiConnect: undefined;
 };

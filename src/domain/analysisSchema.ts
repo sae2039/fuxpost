@@ -1,7 +1,7 @@
-/** @file analysisSchema.ts — Strict JSON schema and validator for the AI analysis result (spec Kap. 11); shared by app and proxy. */
+/** @file analysisSchema.ts — Strict JSON schema and validator for the AI analysis result (spec Kap. 11); sent to every AI provider. */
 import type { LetterType, AmountKind, PaymentMethod } from './types';
 
-/** Structured analysis of one letter as returned by the proxy. */
+/** Structured analysis of one letter as returned by the AI. */
 export type AnalysisResult = {
   isLetter: boolean;
   sender: { name: string; address: string };
@@ -136,7 +136,7 @@ const confidence = (o: Obj, key: string): number => {
 
 /**
  * Validates untrusted AI output and returns a typed analysis.
- * @param json Parsed JSON from the proxy.
+ * @param json Parsed JSON from the AI.
  */
 export const parseAnalysis = (json: unknown): AnalysisResult => {
   const o = obj(json, 'root');

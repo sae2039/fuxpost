@@ -5,8 +5,8 @@ Fuxpost ist eine React-Native-App (Expo). Sie fotografiert Briefe, erklärt sie 
 ## Aufbau
 
 - **Local first:** Briefe, Seitenbilder, Profil und Einstellungen liegen nur auf dem Handy, in einer mit SQLCipher verschlüsselten SQLite-Datenbank. Den Schlüssel verwahrt Keychain bzw. Keystore (`expo-secure-store`).
-- **Texterkennung auf dem Gerät:** ML Kit. Im Datenschutz-Modus werden IBAN, Steuer-ID, Sozialversicherungsnummer und Geburtsdatum vor der Analyse lokal geschwärzt.
-- **Ein zustandsloser EU-Proxy** (`proxy/`) bietet nur `POST /v1/analyze` an. Er reicht den geschwärzten Text an ein OpenAI-kompatibles Modell weiter (`store: false`, strenges JSON-Schema) und speichert nichts.
+- **Texterkennung auf dem Gerät:** ML Kit. Im Datenschutz-Modus ersetzt die App vor dem Senden den eigenen Namen und die Anschrift aus dem Profil, E-Mail, Telefon, IBAN, BIC, Kartennummern, Kunden- und Vertragsnummern, Steuer-ID, Sozialversicherungsnummer und Geburtsdatum durch Platzhalter wie `[NAME_1]`. Die Antwort der KI setzt sie danach auf dem Handy wieder mit den echten Werten zusammen.
+- **Eigene KI, kein Fuxpost-Server:** Jeder Nutzer verbindet in der App sein eigenes Modell (Mistral, OpenAI, Google Gemini, Anthropic Claude oder einen eigenen OpenAI-kompatiblen Server wie Ollama). Der API-Schlüssel liegt nur in Keychain bzw. Keystore, nie in der Datenbank oder der Sicherung. Ohne Verbindung warten neue Briefe, bis eine eingerichtet ist.
 - **In der App gerechnet:** Ampel, Fristen, Erinnerungen, Ordner-Lernen und Doppelzahlungs-Schutz. Die KI liefert nur Fakten und Texte.
 - **Automatische Sicherung (freiwillig):** verschlüsselt mit AES-256-GCM in den versteckten App-Ordner des eigenen Google Drive (`drive.appdata`). Den Schlüssel bildet ein Wiederherstellungscode aus 12 Wörtern, den nur der Nutzer kennt. Google und Fuxpost können die Sicherung nicht lesen.
 - Firebase wird nicht verwendet.
@@ -23,12 +23,9 @@ npx expo run:android   # oder: npx expo run:ios
 
 Die App braucht einen Dev-Build (kein Expo Go), weil sie native Module nutzt: Dokumentenscanner, ML Kit, SQLCipher und PDF-Seiten.
 
-Adresse des Proxys für die App, z. B. in `.env`:
+## KI verbinden
 
-```
-EXPO_PUBLIC_PROXY_URL=https://proxy.example.eu
-EXPO_PUBLIC_PROXY_TOKEN=<derselbe Wert wie PROXY_TOKEN am Proxy>
-```
+In der App unter **Profil → KI-Verbindung** (oder im letzten Schritt der Einrichtung) Anbieter wählen, eigenen API-Schlüssel eintragen, Modell wählen und „Verbindung testen“ tippen. Der Test schickt einen erfundenen Musterbrief ohne echte Daten.
 
 ## Sicherung in Google Drive einrichten (einmalig, für Entwickler)
 
@@ -53,18 +50,10 @@ So funktioniert die Sicherung:
 - Nach „Alle Daten löschen“ ist der Schlüssel auf dem Handy weg. Das leere Handy überschreibt die Sicherung also nicht.
 - Auf einem neuen Handy: beim ersten Start „Aus Sicherung wiederherstellen“ wählen und die 12 Wörter eingeben.
 
-## Proxy
-
-```bash
-UPSTREAM_URL=https://api.example.eu/v1 UPSTREAM_MODEL=<modell> UPSTREAM_KEY=<schlüssel> PROXY_TOKEN=<app-token> PORT=8787 npm run proxy
-```
-
-Einzelheiten stehen in `proxy/README.md`. Der Proxy sollte in der EU laufen, und mit dem Modellanbieter sollte ein Vertrag zur Auftragsverarbeitung (AVV) bestehen.
-
 ## Tests
 
 ```bash
 npm test
 ```
 
-`npm test` führt zuerst `tsc --noEmit` aus und dann Jest. Geprüft werden Domänenregeln, Repository (sql.js), Services, Proxy und Oberfläche (Testing Library mit Fakes für alle Geräte-Ports). Kamera, ML Kit, Druck und Biometrie musst du auf echter Hardware von Hand testen.
+`npm test` führt zuerst `tsc --noEmit` aus und dann Jest. Geprüft werden Domänenregeln, Repository (sql.js), Services, KI-Adapter und Oberfläche (Testing Library mit Fakes für alle Geräte-Ports). Kamera, ML Kit, Druck und Biometrie musst du auf echter Hardware von Hand testen.

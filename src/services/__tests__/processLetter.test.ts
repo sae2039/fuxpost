@@ -2,6 +2,7 @@
 import { processLetter, retryWaiting } from '../processLetter';
 import { createServiceTestDeps } from '../testing/testDeps';
 import { makeSender, validAnalysis } from '../../domain/__tests__/fixtures';
+import { AiError, AI_ERROR_MESSAGES } from '../../platform/ai/aiErrors';
 
 const IBAN = 'DE89 3704 0044 0532 0130 00';
 const input = { imagePaths: ['file://p1.jpg', 'file://p2.jpg'], source: 'Kamera' };
@@ -78,7 +79,7 @@ describe('processLetter', () => {
     expect(r.kind).toBe('waiting');
     expect(await deps.repo.listLetters()).toHaveLength(1);
   });
-  it('keeps the letter when the proxy fails', async () => {
+  it('keeps the letter when the AI fails', async () => {
     const deps = await setup();
     deps.ai.error = new Error('timeout');
     expect((await processLetter(deps, input)).kind).toBe('waiting');
@@ -110,6 +111,100 @@ describe('processLetter', () => {
     const letter = r.kind === 'letter' ? await deps.repo.getLetter(r.letterId) : null;
     expect(letter?.dueRelativeDays).toBe(21);
     expect(letter?.receivedOn).toBe('2026-11-15');
+  });
+});
+
+describe('processLetter with own AI connection', () => {
+  const withProfile = async () => {
+    const deps = await setup();
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), profile: { name: 'Anna Beispiel', street: 'Lindenweg 5', city: '80331 München', email: '', phone: '' } });
+    deps.ocr.text = `Frau Anna Beispiel, Lindenweg 5. Zahlung auf ${IBAN} bis zum 18.11.2026.`;
+    return deps;
+  };
+  it('ohne_verbindung_kein_aufruf', async () => {
+    const deps = await setup();
+    deps.ai.error = new AiError('noConnection');
+    const r = await processLetter(deps, input);
+    expect(r.kind).toBe('waiting');
+    const letter = r.kind === 'waiting' ? await deps.repo.getLetter(r.letterId) : null;
+    expect(letter?.status).toBe('waiting_for_connection');
+  });
+  it('profil_wird_gefiltert', async () => {
+    const deps = await withProfile();
+    await processLetter(deps, input);
+    expect(deps.ai.received[0]).not.toMatch(/Anna|Beispiel|Lindenweg/);
+    expect(deps.ai.received[0]).toContain('[NAME_1]');
+  });
+  it('antwort_wird_zusammengesetzt', async () => {
+    const deps = await withProfile();
+    deps.ai.response = { ...validAnalysis(), todo: 'Als [NAME_1] bis 18.11. überweisen.' };
+    const r = await processLetter(deps, input);
+    const letter = r.kind === 'letter' ? await deps.repo.getLetter(r.letterId) : null;
+    expect(letter?.todo).toBe('Als Anna Beispiel bis 18.11. überweisen.');
+    expect(letter?.iban).toBe(IBAN);
+  });
+  it('unbekannter_platzhalter_frist', async () => {
+    const deps = await setup();
+    deps.ai.response = { ...validAnalysis(), due: { date: '2026-11-18', relativeDays: null, source: 'bis [X_9]' } };
+    const r = await processLetter(deps, input);
+    const letter = r.kind === 'letter' ? await deps.repo.getLetter(r.letterId) : null;
+    expect(letter?.confidenceDue).toBe(0);
+    expect(letter?.dueSource).toBe('bis [X_9]');
+    expect(letter?.confidenceAmount).toBe(0.99);
+  });
+  const connected = async () => {
+    const deps = await setup();
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null } });
+    return deps;
+  };
+  it('vorschau_abgelehnt', async () => {
+    const deps = await connected();
+    const shown: string[] = [];
+    const r = await processLetter({ ...deps, confirmSend: async (t) => { shown.push(t); return false; } }, input);
+    expect(r.kind).toBe('waiting');
+    expect(deps.ai.received).toEqual([]);
+    expect(shown[0]).toContain('[IBAN_1]');
+    expect((await deps.repo.getSettings()).aiPreviewSeen).toBe(false);
+  });
+  it('vorschau_bestaetigt', async () => {
+    const deps = await connected();
+    const r = await processLetter({ ...deps, confirmSend: async () => true }, input);
+    expect(r.kind).toBe('letter');
+    expect((await deps.repo.getSettings()).aiPreviewSeen).toBe(true);
+  });
+  it('ohne_vorschau_wird_nicht_gesendet', async () => {
+    const deps = await connected();
+    const r = await processLetter(deps, input);
+    expect(r.kind).toBe('waiting');
+    expect(deps.ai.received).toEqual([]);
+  });
+  it('ki_fehler_wird_gemerkt', async () => {
+    const deps = await setup();
+    deps.ai.error = new AiError('auth');
+    await processLetter(deps, input);
+    expect((await deps.repo.getSettings()).aiLastError).toBe(AI_ERROR_MESSAGES.auth);
+    deps.ai.error = null;
+    await processLetter(deps, input);
+    expect((await deps.repo.getSettings()).aiLastError).toBeNull();
+  });
+  it('netzfehler_wird_nicht_gemerkt', async () => {
+    const deps = await setup();
+    deps.ai.error = new AiError('network');
+    await processLetter(deps, input);
+    expect((await deps.repo.getSettings()).aiLastError).toBeNull();
+  });
+  it('nachholen_zeigt_vorschau_einmal', async () => {
+    const deps = await connected();
+    deps.network.online = false;
+    await processLetter(deps, input);
+    await processLetter(deps, input);
+    deps.network.online = true;
+    expect(await retryWaiting(deps)).toBe(0);
+    expect(deps.ai.received).toEqual([]);
+    const shown: string[] = [];
+    expect(await retryWaiting({ ...deps, confirmSend: async (t) => { shown.push(t); return true; } })).toBe(2);
+    expect(shown).toHaveLength(1);
+    expect(deps.ai.received).toHaveLength(2);
   });
 });
 

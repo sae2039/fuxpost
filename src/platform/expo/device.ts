@@ -1,4 +1,4 @@
-/** @file device.ts — Real notifications, biometrics, printing/sharing/mail, files, network, crypto, database key and backup key storage. */
+/** @file device.ts — Real notifications, biometrics, printing/sharing/mail, files, network, crypto, database key, backup key and AI key storage. */
 import * as Notifications from 'expo-notifications';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Print from 'expo-print';
@@ -9,7 +9,7 @@ import * as Crypto from 'expo-crypto';
 import NetInfo from '@react-native-community/netinfo';
 import { Directory, File, Paths } from 'expo-file-system';
 import type {
-  NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, KeyStorePort, Clock, IdGenerator, BackupKeyPort,
+  NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, KeyStorePort, Clock, IdGenerator, BackupKeyPort, AiKeyPort,
 } from '../ports';
 
 const DB_KEY_NAME = 'fuxpost-db-key';
@@ -164,6 +164,24 @@ export const expoBackupKey: BackupKeyPort = {
   /** Removes the key. */
   async clear() {
     await SecureStore.deleteItemAsync(BACKUP_KEY_NAME);
+  },
+};
+
+const AI_KEY_NAME = 'fuxpost-ai-key';
+
+/** API key of the user's AI connection in the Keychain / Keystore (never synced, never in the backup). */
+export const expoAiKey: AiKeyPort = {
+  /** Returns the stored key or null. */
+  async get() {
+    return SecureStore.getItemAsync(AI_KEY_NAME);
+  },
+  /** Stores the key. */
+  async set(key) {
+    await SecureStore.setItemAsync(AI_KEY_NAME, key, { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY });
+  },
+  /** Removes the key. */
+  async clear() {
+    await SecureStore.deleteItemAsync(AI_KEY_NAME);
   },
 };
 

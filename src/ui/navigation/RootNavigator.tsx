@@ -14,6 +14,7 @@ import { ReplyScreen } from '../screens/ReplyScreen';
 import { NewLetterScreen } from '../screens/NewLetterScreen';
 import { EditorScreen } from '../screens/EditorScreen';
 import { SentScreen } from '../screens/SentScreen';
+import { AiConnectScreen } from '../screens/AiConnectScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tabs = createBottomTabNavigator<TabParamList>();
@@ -42,5 +43,6 @@ export const RootNavigator = () => (
     <Stack.Screen name="NewLetter" component={NewLetterScreen} />
     <Stack.Screen name="Editor" component={EditorScreen} />
     <Stack.Screen name="Sent" component={SentScreen} options={{ gestureEnabled: false }} />
+    <Stack.Screen name="AiConnect" component={AiConnectScreen} />
   </Stack.Navigator>
 );
