@@ -1,0 +1,99 @@
+/** @file OnboardingScreen.tsx — First start in German: welcome, privacy consent, then first scan or the sample letter (spec O1–O3, S1). */
+import React, { useState } from 'react';
+import { Pressable, Text, View, StyleSheet } from 'react-native';
+import { useApp } from '../../state/AppContext';
+import { Screen, Card, BodyText } from '../components/Screen';
+import { Button } from '../components/Button';
+import { Fuxi } from '../icons/Fuxi';
+import { Icon, type IconName } from '../icons/Icon';
+import { useTheme } from '../theme/useTheme';
+import { TYPE } from '../theme/tokens';
+
+const PRIVACY_POINTS: { icon: IconName; text: string }[] = [
+  { icon: 'lock', text: 'Deine Briefe liegen verschlüsselt nur auf deinem Handy.' },
+  { icon: 'shield', text: 'IBAN, Steuer-ID und Sozialversicherungsnummer werden vor der Analyse auf dem Handy geschwärzt.' },
+  { icon: 'mapPin', text: 'Zur Erklärung geht nur der geschwärzte Text an einen Server in der EU. Er speichert nichts und trainiert keine KI.' },
+  { icon: 'alert', text: 'Fuxpost erklärt Briefe, ist aber keine Rechtsberatung.' },
+];
+
+/**
+ * Three-step onboarding; ends with the sample letter or the import sheet.
+ */
+export const OnboardingScreen = () => {
+  const c = useTheme();
+  const [step, setStep] = useState(0);
+  const [consent, setConsent] = useState(false);
+  const createSample = useApp((s) => s.createSample);
+  const finish = useApp((s) => s.finishOnboarding);
+  const openSheet = useApp((s) => s.openSheet);
+
+  /** Stores the sample letter and opens it. */
+  const startWithSample = async () => {
+    const id = await createSample();
+    await finish(id);
+  };
+
+  /** Finishes onboarding and opens the import sheet. */
+  const startWithScan = async () => {
+    await finish(null);
+    openSheet({ kind: 'import' });
+  };
+
+  if (step === 0) {
+    return (
+      <Screen testID="screen-onboarding">
+        <View style={styles.hero}><Fuxi mood="hero" size={160} /></View>
+        <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Nie wieder eine Frist verpassen – und jeden Brief verstehen</Text>
+        <BodyText muted>Fotografiere einen Brief. Fuxi sagt dir in einfachen Worten, was drinsteht, was du tun musst und bis wann.</BodyText>
+        <Button label="Weiter" onPress={() => setStep(1)} />
+      </Screen>
+    );
+  }
+
+  if (step === 1) {
+    return (
+      <Screen testID="screen-onboarding">
+        <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Deine Briefe bleiben bei dir</Text>
+        <Card>
+          {PRIVACY_POINTS.map((p) => (
+            <View key={p.text} style={styles.point}>
+              <Icon name={p.icon} color={c.accentText} />
+              <View style={styles.pointText}><BodyText>{p.text}</BodyText></View>
+            </View>
+          ))}
+        </Card>
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: consent }}
+          accessibilityLabel="Einwilligung Datenschutz"
+          onPress={() => setConsent(!consent)}
+          style={styles.point}
+        >
+          <View style={[styles.box, { borderColor: c.accent, backgroundColor: consent ? c.accent : 'transparent' }]}>
+            {consent ? <Icon name="check" size={18} color={c.onAccent} strokeWidth={3} /> : null}
+          </View>
+          <View style={styles.pointText}><BodyText>Ich habe die Datenschutzhinweise gelesen und bin einverstanden, dass geschwärzter Brieftext zur Erklärung verarbeitet wird.</BodyText></View>
+        </Pressable>
+        <Button label="Weiter" disabled={!consent} onPress={() => setStep(2)} />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen testID="screen-onboarding">
+      <View style={styles.hero}><Fuxi mood="reading" size={140} /></View>
+      <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Los geht’s</Text>
+      <BodyText muted>Scanne deinen ersten Brief – oder probier Fuxpost mit einem Musterbrief aus. Den kannst du später mit einem Tipp löschen.</BodyText>
+      <Button label="Ersten Brief scannen" icon="camera" onPress={() => void startWithScan()} />
+      <Button label="Mit Musterbrief ausprobieren" variant="secondary" icon="fileText" onPress={() => void startWithSample()} />
+    </Screen>
+  );
+};
+
+const styles = StyleSheet.create({
+  hero: { alignItems: 'center', marginTop: 24 },
+  title: { fontSize: TYPE.title, fontWeight: '800', lineHeight: 34 },
+  point: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: 44 },
+  pointText: { flex: 1 },
+  box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+});

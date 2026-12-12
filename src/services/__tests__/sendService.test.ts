@@ -1,0 +1,67 @@
+/** @file sendService.test.ts — Tests print, PDF share and e-mail of a DIN 5008 letter plus the send log (spec W9, W10). */
+import { send } from '../sendService';
+import { createServiceTestDeps } from '../testing/testDeps';
+import { makeLetter } from '../../domain/__tests__/fixtures';
+
+const draft = { letterId: 'l1', to: 'Hauptzollamt Düsseldorf\nPostfach 10 12 51', subject: 'Antrag auf Ratenzahlung', body: 'Sehr geehrte Damen und Herren,\n\nText' };
+
+const setup = async () => {
+  const deps = await createServiceTestDeps();
+  await deps.repo.saveLetter(makeLetter());
+  return deps;
+};
+
+describe('send', () => {
+  it('shares a PDF', async () => {
+    const deps = await setup();
+    await send(deps, draft, 'pdf');
+    expect(deps.output.calls.map((c) => c.kind)).toEqual(['pdf', 'share']);
+    expect(deps.output.calls[0].arg).toContain('Ihr Zeichen: KFZ 4711-26');
+  });
+  it('mails the PDF as attachment', async () => {
+    const deps = await setup();
+    await send(deps, draft, 'email');
+    expect(deps.output.calls.map((c) => c.kind)).toEqual(['pdf', 'email']);
+    expect(deps.output.calls[1].arg).toBe('Antrag auf Ratenzahlung|file://letter.pdf');
+  });
+  it('deletes the temporary PDF after sharing or mailing, also on failure', async () => {
+    const deps = await setup();
+    await send(deps, draft, 'pdf');
+    await send(deps, draft, 'email');
+    deps.output.share = async () => { throw new Error('cancelled'); };
+    await expect(send(deps, draft, 'pdf')).rejects.toThrow('cancelled');
+    expect(deps.files.deleted).toEqual(['file://letter.pdf', 'file://letter.pdf', 'file://letter.pdf']);
+  });
+  it('prints the HTML', async () => {
+    const deps = await setup();
+    await send(deps, draft, 'print');
+    expect(deps.output.calls.map((c) => c.kind)).toEqual(['print']);
+  });
+  it('moves an open letter to in progress and logs the reply', async () => {
+    const deps = await setup();
+    const rec = await send(deps, draft, 'pdf');
+    expect((await deps.repo.getLetter('l1'))?.status).toBe('in_progress');
+    const events = await deps.repo.listEvents('l1');
+    expect(events[events.length - 1]).toMatchObject({ kind: 'reply', text: 'Antwort als PDF geteilt: Antrag auf Ratenzahlung' });
+    expect(rec).toMatchObject({ way: 'pdf', to: 'Hauptzollamt Düsseldorf', subject: 'Antrag auf Ratenzahlung' });
+    expect((await deps.repo.listSentDrafts()).map((d) => d.subject)).toEqual(['Antrag auf Ratenzahlung']);
+  });
+  it('keeps a done letter done', async () => {
+    const deps = await setup();
+    await deps.repo.saveLetter(makeLetter({ status: 'done', doneReason: 'paid' }));
+    await send(deps, draft, 'print');
+    expect((await deps.repo.getLetter('l1'))?.status).toBe('done');
+  });
+  it('logs a new letter without letter id', async () => {
+    const deps = await setup();
+    await send(deps, { ...draft, letterId: null }, 'pdf');
+    expect(await deps.repo.listSentDrafts()).toHaveLength(1);
+    expect((await deps.repo.getLetter('l1'))?.status).toBe('open');
+  });
+  it('does not log anything when output fails', async () => {
+    const deps = await setup();
+    deps.output.share = async () => { throw new Error('cancelled'); };
+    await expect(send(deps, draft, 'pdf')).rejects.toThrow('cancelled');
+    expect(await deps.repo.listSentDrafts()).toEqual([]);
+  });
+});

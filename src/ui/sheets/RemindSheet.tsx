@@ -1,0 +1,92 @@
+/** @file RemindSheet.tsx — Reminders: three switches (7 days, 2 days, due day at 08:00) with dates, or quick chips for letters without deadline (spec H4, K3). */
+import React, { useState } from 'react';
+import { View, StyleSheet } from 'react-native';
+import { useApp } from '../../state/AppContext';
+import type { ReminderDefaults } from '../../domain/types';
+import { calcDueDate } from '../../domain/dueDate';
+import { addDays, formatGermanShort, weekdayShort } from '../../domain/dates';
+import type { QuickReminderKind } from '../../domain/reminders';
+import { setReminders, setQuickReminder } from '../../services/reminderService';
+import { BottomSheet } from '../components/BottomSheet';
+import { Button } from '../components/Button';
+import { Chip } from '../components/Chip';
+import { SwitchRow } from '../components/Switch';
+import { BodyText } from '../components/Screen';
+import { useLetter, useNow } from '../hooks';
+
+const REMINDER_HOUR = 8;
+const SLOTS: { key: keyof ReminderDefaults; label: string; offset: number }[] = [
+  { key: 'd7', label: '7 Tage vorher', offset: -7 },
+  { key: 'd2', label: '2 Tage vorher', offset: -2 },
+  { key: 'd0', label: 'Am Fristtag', offset: 0 },
+];
+const QUICK: { kind: QuickReminderKind; label: string }[] = [
+  { kind: 'tomorrow', label: 'Morgen früh' },
+  { kind: 'in3days', label: 'In 3 Tagen' },
+  { kind: 'in1week', label: 'In 1 Woche' },
+];
+
+/**
+ * Reminder sheet.
+ * @param props Letter id.
+ */
+export const RemindSheet = ({ letterId }: { letterId: string }) => {
+  const now = useNow();
+  const letter = useLetter(letterId);
+  const defaults = useApp((s) => s.settings.defaultReminders);
+  const run = useApp((s) => s.run);
+  const close = useApp((s) => s.closeSheet);
+  const [opts, setOpts] = useState<ReminderDefaults>(defaults);
+  if (!letter) return null;
+  const due = calcDueDate(letter);
+
+  /** Schedules the switched-on reminders. */
+  const save = async () => {
+    close();
+    await run((d) => setReminders(d, letterId, opts), (slots) => (slots.length > 0 ? `${slots.length} Erinnerung${slots.length === 1 ? '' : 'en'} gesetzt` : 'Keine Erinnerung mehr möglich – die Termine liegen in der Vergangenheit'));
+  };
+
+  /**
+   * Schedules one quick reminder.
+   * @param kind Chosen chip.
+   */
+  const quick = async (kind: QuickReminderKind) => {
+    close();
+    await run((d) => setQuickReminder(d, letterId, kind), 'Erinnerung gesetzt');
+  };
+
+  if (!due) {
+    return (
+      <BottomSheet title="Erinnern" onClose={close} testID="sheet-remind">
+        <BodyText muted>Dieser Brief hat keine Frist. Wann soll Fuxi dich erinnern?</BodyText>
+        <View style={styles.chips}>
+          {QUICK.map((q) => <Chip key={q.kind} label={q.label} onPress={() => void quick(q.kind)} />)}
+        </View>
+      </BottomSheet>
+    );
+  }
+
+  return (
+    <BottomSheet title="Erinnern" onClose={close} testID="sheet-remind">
+      {SLOTS.map((s) => {
+        const at = addDays(due, s.offset);
+        at.setHours(REMINDER_HOUR, 0, 0, 0);
+        const past = at.getTime() <= now.getTime();
+        return (
+          <SwitchRow
+            key={s.key}
+            label={s.label}
+            detail={past ? `${weekdayShort(at)}, ${formatGermanShort(at)} · vorbei` : `${weekdayShort(at)}, ${formatGermanShort(at)} · 08:00`}
+            value={opts[s.key] && !past}
+            disabled={past}
+            onChange={(v) => setOpts({ ...opts, [s.key]: v })}
+          />
+        );
+      })}
+      <BodyText muted>Erinnerungen kommen als Mitteilung auf dein Handy – auch ohne Internet.</BodyText>
+      <Button label="Speichern" onPress={() => void save()} />
+    </BottomSheet>
+  );
+};
+
+const styles = StyleSheet.create({ chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } });

@@ -1,0 +1,48 @@
+/** @file deps.ts — The dependency set every service function receives (repository, device ports, clock, ids). */
+import type { LetterRepository } from '../data/letterRepository';
+import type {
+  OcrPort, AiClient, NetworkPort, NotificationPort, FilePort, DocumentOutputPort, CryptoPort, Clock, IdGenerator,
+} from '../platform/ports';
+import type { TimelineEvent } from '../domain/types';
+import { toIsoDate } from '../domain/dates';
+
+/** Dependencies of the service layer. */
+export type ServiceDeps = {
+  repo: LetterRepository;
+  ocr: OcrPort;
+  ai: AiClient;
+  network: NetworkPort;
+  notifications: NotificationPort;
+  files: FilePort;
+  output: DocumentOutputPort;
+  crypto: CryptoPort;
+  clock: Clock;
+  ids: IdGenerator;
+  onProgress?: (step: 1 | 2 | 3 | 4) => void;
+};
+
+/** Thrown when an action refers to a letter that does not exist. */
+class LetterNotFound extends Error {
+  /** @param id Missing letter id. */
+  constructor(id: string) {
+    super(`Brief nicht gefunden: ${id}`);
+    this.name = 'LetterNotFound';
+  }
+}
+
+/**
+ * Loads a letter or throws LetterNotFound.
+ * @param deps Services. @param id Letter id.
+ */
+export const requireLetter = async (deps: ServiceDeps, id: string) => {
+  const l = await deps.repo.getLetter(id);
+  if (!l) throw new LetterNotFound(id);
+  return l;
+};
+
+/**
+ * Appends a timeline entry dated today.
+ * @param deps Services. @param letterId Letter. @param kind Event kind. @param text Shown text.
+ */
+export const logEvent = (deps: ServiceDeps, letterId: string, kind: TimelineEvent['kind'], text: string): Promise<void> =>
+  deps.repo.addEvent({ id: deps.ids.next(), letterId, date: toIsoDate(deps.clock.now()), kind, text });

@@ -1,0 +1,46 @@
+/** @file capture.ts — Real document camera, PDF/gallery import and on-device OCR (VisionKit / ML Kit, all local). */
+import DocumentScanner from 'react-native-document-scanner-plugin';
+import TextRecognition from '@react-native-ml-kit/text-recognition';
+import PdfThumbnail from 'react-native-pdf-thumbnail';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
+import type { ScannerPort, DocumentPickerPort, OcrPort } from '../ports';
+import { estimateOcrConfidence } from '../../domain/ocrQuality';
+
+const MAX_PAGES = 20;
+const JPEG_QUALITY = 85;
+
+/** Document camera with edge detection, perspective correction and auto shutter. */
+export const expoScanner: ScannerPort = {
+  /** Opens the native scanner and returns the page images (empty when cancelled). */
+  async scan() {
+    const res = await DocumentScanner.scanDocument({ maxNumDocuments: MAX_PAGES, croppedImageQuality: JPEG_QUALITY });
+    return res.scannedImages ?? [];
+  },
+};
+
+/** File and gallery import. */
+export const expoDocumentPicker: DocumentPickerPort = {
+  /** Picks a PDF and renders all its pages to images for OCR. */
+  async pickPdf() {
+    const res = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
+    if (res.canceled || !res.assets[0]) return null;
+    const pages = await PdfThumbnail.generateAllPages(res.assets[0].uri, { quality: JPEG_QUALITY, maxWidth: 2000 });
+    return pages.map((p) => p.uri);
+  },
+  /** Picks one or more photos from the gallery. */
+  async pickImage() {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, quality: 0.85 });
+    if (res.canceled) return null;
+    return res.assets.map((a) => a.uri);
+  },
+};
+
+/** On-device text recognition; the confidence is estimated from the text. */
+export const expoOcr: OcrPort = {
+  /** Recognises the text of one page image. */
+  async recognize(imagePath: string) {
+    const res = await TextRecognition.recognize(imagePath);
+    return { text: res.text, confidence: estimateOcrConfidence(res.text) };
+  },
+};

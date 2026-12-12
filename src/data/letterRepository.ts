@@ -1,0 +1,185 @@
+/** @file letterRepository.ts — Reads and writes all local data through the SqlDatabase interface. */
+import type { SqlDatabase } from './sqlDatabase';
+import type { Letter, Sender, TimelineEvent, Settings } from '../domain/types';
+
+/** One stored page image of a letter. */
+export type Page = { id: string; letterId: string; number: number; imagePath: string; ocrConfidence: number };
+
+/** One planned local notification. */
+type Reminder = { id: string; letterId: string; at: string; channel: 'push'; notificationId: string };
+
+/** Way an outgoing letter left the app. */
+export type SendWay = 'print' | 'pdf' | 'email';
+
+/** An outgoing letter in the send log and the "Gesendet" folder. */
+export type SentDraft = { id: string; letterId: string | null; way: SendWay; to: string; subject: string; body: string; sentAt: string };
+
+/** Settings used before anything is stored. */
+export const DEFAULT_SETTINGS: Settings = {
+  onboardingDone: false,
+  theme: 'light',
+  lockEnabled: true,
+  pinHash: null,
+  pinSalt: null,
+  privacyMode: true,
+  hideAmountsOnLockScreen: false,
+  pushEnabled: true,
+  defaultReminders: { d7: true, d2: true, d0: true },
+  profile: { name: '', street: '', city: '', email: '', phone: '' },
+  signaturePath: null,
+  customFolders: [],
+};
+
+type DataRow = { data: string };
+type PageRow = { id: string; letter_id: string; number: number; image_path: string; ocr_confidence: number };
+type EventRow = { id: string; letter_id: string; date: string; kind: TimelineEvent['kind']; text: string };
+type ReminderRow = { id: string; letter_id: string; at: string; channel: 'push'; notification_id: string };
+type DraftRow = { id: string; letter_id: string | null; way: SendWay; recipient: string; subject: string; body: string; sent_at: string };
+
+/**
+ * Maps a page row to a Page.
+ * @param r Row.
+ */
+const toPage = (r: PageRow): Page => ({ id: r.id, letterId: r.letter_id, number: r.number, imagePath: r.image_path, ocrConfidence: r.ocr_confidence });
+
+/**
+ * Maps a reminder row to a Reminder.
+ * @param r Row.
+ */
+const toReminder = (r: ReminderRow): Reminder => ({ id: r.id, letterId: r.letter_id, at: r.at, channel: r.channel, notificationId: r.notification_id });
+
+/** Repository for letters, senders, timeline, pages, reminders, drafts and settings. */
+export class LetterRepository {
+  /** @param db Open, migrated database. */
+  constructor(private readonly db: SqlDatabase) {}
+
+  /** Inserts or replaces a letter. */
+  async saveLetter(l: Letter): Promise<void> {
+    await this.db.execute('INSERT OR REPLACE INTO letters (id, sender_id, status, data) VALUES (?, ?, ?, ?)', [l.id, l.senderId, l.status, JSON.stringify(l)]);
+  }
+
+  /** Returns a letter or null. */
+  async getLetter(id: string): Promise<Letter | null> {
+    const rows = await this.db.query<DataRow>('SELECT data FROM letters WHERE id = ?', [id]);
+    return rows[0] ? (JSON.parse(rows[0].data) as Letter) : null;
+  }
+
+  /** Returns all letters. */
+  async listLetters(): Promise<Letter[]> {
+    const rows = await this.db.query<DataRow>('SELECT data FROM letters ORDER BY rowid');
+    return rows.map((r) => JSON.parse(r.data) as Letter);
+  }
+
+  /** Deletes a letter together with its pages, events and reminders. */
+  async deleteLetter(id: string): Promise<void> {
+    await this.db.transaction(async () => {
+      for (const table of ['pages', 'events', 'reminders']) await this.db.execute(`DELETE FROM ${table} WHERE letter_id = ?`, [id]);
+      await this.db.execute('DELETE FROM letters WHERE id = ?', [id]);
+    });
+  }
+
+  /** Inserts or replaces a sender. */
+  async saveSender(s: Sender): Promise<void> {
+    await this.db.execute('INSERT OR REPLACE INTO senders (id, name, data) VALUES (?, ?, ?)', [s.id, s.name, JSON.stringify(s)]);
+  }
+
+  /** Returns a sender or null. */
+  async getSender(id: string): Promise<Sender | null> {
+    const rows = await this.db.query<DataRow>('SELECT data FROM senders WHERE id = ?', [id]);
+    return rows[0] ? (JSON.parse(rows[0].data) as Sender) : null;
+  }
+
+  /** Finds a sender by exact name (case-insensitive). */
+  async findSenderByName(name: string): Promise<Sender | null> {
+    const rows = await this.db.query<DataRow>('SELECT data FROM senders WHERE lower(name) = lower(?)', [name.trim()]);
+    return rows[0] ? (JSON.parse(rows[0].data) as Sender) : null;
+  }
+
+  /** Deletes a sender (used for the placeholder of an offline scan once it is no longer needed). */
+  async deleteSender(id: string): Promise<void> {
+    await this.db.execute('DELETE FROM senders WHERE id = ?', [id]);
+  }
+
+  /** Returns all senders. */
+  async listSenders(): Promise<Sender[]> {
+    const rows = await this.db.query<DataRow>('SELECT data FROM senders ORDER BY rowid');
+    return rows.map((r) => JSON.parse(r.data) as Sender);
+  }
+
+  /** Appends a timeline event. */
+  async addEvent(e: TimelineEvent): Promise<void> {
+    await this.db.execute('INSERT INTO events (id, letter_id, date, kind, text) VALUES (?, ?, ?, ?, ?)', [e.id, e.letterId, e.date, e.kind, e.text]);
+  }
+
+  /** Returns the timeline of a letter in insertion order. */
+  async listEvents(letterId: string): Promise<TimelineEvent[]> {
+    const rows = await this.db.query<EventRow>('SELECT id, letter_id, date, kind, text FROM events WHERE letter_id = ? ORDER BY seq', [letterId]);
+    return rows.map((r) => ({ id: r.id, letterId: r.letter_id, date: r.date, kind: r.kind, text: r.text }));
+  }
+
+  /** Stores a page image reference. */
+  async savePage(p: Page): Promise<void> {
+    await this.db.execute('INSERT OR REPLACE INTO pages (id, letter_id, number, image_path, ocr_confidence) VALUES (?, ?, ?, ?, ?)', [p.id, p.letterId, p.number, p.imagePath, p.ocrConfidence]);
+  }
+
+  /** Returns the pages of a letter in page order. */
+  async listPages(letterId: string): Promise<Page[]> {
+    const rows = await this.db.query<PageRow>('SELECT * FROM pages WHERE letter_id = ? ORDER BY number', [letterId]);
+    return rows.map(toPage);
+  }
+
+  /** Returns all pages of all letters. */
+  async listAllPages(): Promise<Page[]> {
+    return (await this.db.query<PageRow>('SELECT * FROM pages')).map(toPage);
+  }
+
+  /** Stores a planned reminder. */
+  async saveReminder(r: Reminder): Promise<void> {
+    await this.db.execute('INSERT OR REPLACE INTO reminders (id, letter_id, at, channel, notification_id) VALUES (?, ?, ?, ?, ?)', [r.id, r.letterId, r.at, r.channel, r.notificationId]);
+  }
+
+  /** Returns the reminders of a letter in time order. */
+  async listReminders(letterId: string): Promise<Reminder[]> {
+    return (await this.db.query<ReminderRow>('SELECT * FROM reminders WHERE letter_id = ? ORDER BY at', [letterId])).map(toReminder);
+  }
+
+  /** Returns all reminders. */
+  async listAllReminders(): Promise<Reminder[]> {
+    return (await this.db.query<ReminderRow>('SELECT * FROM reminders ORDER BY at')).map(toReminder);
+  }
+
+  /** Deletes the reminder rows of a letter. */
+  async deleteReminders(letterId: string): Promise<void> {
+    await this.db.execute('DELETE FROM reminders WHERE letter_id = ?', [letterId]);
+  }
+
+  /** Stores an outgoing letter in the send log. */
+  async saveSentDraft(d: SentDraft): Promise<void> {
+    await this.db.execute('INSERT OR REPLACE INTO drafts (id, letter_id, way, recipient, subject, body, sent_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [d.id, d.letterId, d.way, d.to, d.subject, d.body, d.sentAt]);
+  }
+
+  /** Returns the send log, newest first. */
+  async listSentDrafts(): Promise<SentDraft[]> {
+    const rows = await this.db.query<DraftRow>('SELECT * FROM drafts ORDER BY sent_at DESC');
+    return rows.map((r) => ({ id: r.id, letterId: r.letter_id, way: r.way, to: r.recipient, subject: r.subject, body: r.body, sentAt: r.sent_at }));
+  }
+
+  /** Returns the settings, filled up with defaults for missing fields. */
+  async getSettings(): Promise<Settings> {
+    const rows = await this.db.query<DataRow>('SELECT data FROM settings WHERE id = 1');
+    if (!rows[0]) return structuredClone(DEFAULT_SETTINGS);
+    return { ...structuredClone(DEFAULT_SETTINGS), ...(JSON.parse(rows[0].data) as Partial<Settings>) };
+  }
+
+  /** Stores the settings. */
+  async saveSettings(s: Settings): Promise<void> {
+    await this.db.execute('INSERT OR REPLACE INTO settings (id, data) VALUES (1, ?)', [JSON.stringify(s)]);
+  }
+
+  /** Deletes every row of every table. */
+  async wipeAll(): Promise<void> {
+    await this.db.transaction(async () => {
+      for (const table of ['letters', 'pages', 'senders', 'events', 'reminders', 'drafts', 'settings']) await this.db.execute(`DELETE FROM ${table}`);
+    });
+  }
+}

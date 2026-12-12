@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "Fuxpost",
+    "slug": "fuxpost",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "app.fuxpost",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Fuxpost fotografiert deine Briefe, damit Fuxi sie erklären kann.",
+        "NSFaceIDUsageDescription": "Fuxpost entsperrt sich mit Face ID."
+      }
+    },
+    "android": {
+      "package": "app.fuxpost",
+      "permissions": ["CAMERA", "USE_BIOMETRIC", "POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED"]
+    },
+    "plugins": [
+      ["expo-sqlite", { "useSQLCipher": true }],
+      "expo-secure-store",
+      "expo-sharing",
+      "expo-mail-composer",
+      "expo-status-bar",
+      "expo-notifications",
+      ["expo-local-authentication", { "faceIDPermission": "Fuxpost entsperrt sich mit Face ID." }]
+    ]
+  }
+}
