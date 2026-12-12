@@ -1,10 +1,11 @@
 /** @file letterActions.ts — Actions on a letter card: confirm/edit facts, done/reopen, traffic light, receipt date, folder, advertising (spec H1, H2, H5, E5, A1, E9). */
-import type { AmountKind, DoneReason, PaymentMethod, TrafficLight } from '../domain/types';
+import type { AmountKind, DoneReason, PaymentMethod, ReminderDefaults, TrafficLight } from '../domain/types';
 import { calcTrafficLight, nextTrafficLight } from '../domain/trafficLight';
-import { validateReceivedOn } from '../domain/dueDate';
+import { calcDueDate, validateReceivedOn } from '../domain/dueDate';
+import { daysBetween } from '../domain/dates';
 import { learnFolder, STANDARD_FOLDERS, SENT_FOLDER } from '../domain/folders';
 import { logEvent, requireLetter, type ServiceDeps } from './deps';
-import { cancelReminders, setReminders } from './reminderService';
+import { cancelReminders, setReminders, NotificationPermissionDenied } from './reminderService';
 
 /** German words of the done reasons. */
 export const DONE_REASON_LABEL: Record<DoneReason, string> = {
@@ -42,6 +43,7 @@ export const confirmFacts = async (deps: ServiceDeps, id: string): Promise<void>
  */
 export const editFacts = async (deps: ServiceDeps, id: string, f: FactsForm): Promise<void> => {
   const l = await requireLetter(deps, id);
+  const chosenSlots = await currentSlots(deps, id, calcDueDate(l));
   const noAmount = f.amountKind === 'none';
   await deps.repo.saveLetter({
     ...l,
@@ -53,9 +55,27 @@ export const editFacts = async (deps: ServiceDeps, id: string, f: FactsForm): Pr
     verified: true,
   });
   await logEvent(deps, id, 'verified', 'Frist/Betrag geprüft & angepasst');
-  if ((await deps.repo.listReminders(id)).length > 0) {
-    await setReminders(deps, id, (await deps.repo.getSettings()).defaultReminders);
+  if (!chosenSlots) return;
+  try {
+    await setReminders(deps, id, chosenSlots);
+  } catch (e) {
+    if (!(e instanceof NotificationPermissionDenied)) throw e;
+    await cancelReminders(deps, id);
+    await logEvent(deps, id, 'reminder', 'Erinnerungen entfernt – Mitteilungen sind nicht erlaubt');
   }
+};
+
+/**
+ * Reads which deadline slots (7 days, 2 days, due day) the letter's reminders use now.
+ * Returns null when there is nothing to move: no reminders, no old deadline or only quick reminders.
+ * @param deps Services. @param id Letter. @param oldDue Deadline before the edit.
+ */
+const currentSlots = async (deps: ServiceDeps, id: string, oldDue: Date | null): Promise<ReminderDefaults | null> => {
+  const reminders = await deps.repo.listReminders(id);
+  if (!oldDue || reminders.length === 0) return null;
+  const before = new Set(reminders.map((r) => daysBetween(new Date(r.at), oldDue)));
+  const slots = { d7: before.has(7), d2: before.has(2), d0: before.has(0) };
+  return slots.d7 || slots.d2 || slots.d0 ? slots : null;
 };
 
 /**

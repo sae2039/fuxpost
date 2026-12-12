@@ -44,6 +44,22 @@ describe('letter actions', () => {
     expect(deps.notifications.scheduled.map((n) => n.at)).toContainEqual(new Date(2026, 11, 1, 8));
     expect(deps.notifications.scheduled.map((n) => n.at)).not.toContainEqual(new Date(2026, 10, 25, 8));
   });
+  it('keeps the chosen reminder slots when the deadline moves', async () => {
+    const deps = await setup();
+    await setReminders(deps, 'l1', { d7: true, d2: false, d0: false });
+    await editFacts(deps, 'l1', { dueDate: '2026-12-10', amountValue: 187, amountKind: 'to_pay', paymentMethod: 'transfer' });
+    expect(deps.notifications.scheduled.map((n) => n.at)).toEqual([new Date(2026, 11, 3, 8)]);
+  });
+  it('saves the facts and drops stale reminders when notifications were revoked', async () => {
+    const deps = await setup();
+    await setReminders(deps, 'l1', { d7: true, d2: true, d0: true });
+    deps.notifications.granted = false;
+    await editFacts(deps, 'l1', { dueDate: '2026-12-10', amountValue: 187, amountKind: 'to_pay', paymentMethod: 'transfer' });
+    expect((await deps.repo.getLetter('l1'))?.dueDate).toBe('2026-12-10');
+    expect(await deps.repo.listReminders('l1')).toEqual([]);
+    expect(deps.notifications.scheduled).toEqual([]);
+    expect((await lastEvent(deps)).text).toBe('Erinnerungen entfernt – Mitteilungen sind nicht erlaubt');
+  });
   it('marks done, cancels reminders and logs the reason', async () => {
     const deps = await setup();
     await setReminders(deps, 'l1', { d7: true, d2: true, d0: true });
