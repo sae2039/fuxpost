@@ -13,16 +13,20 @@ const ipv4Parts = (host: string): number[] | null => {
   return parts.every((p) => p <= 255) ? parts : null;
 };
 
+/** Private, loopback and link-local ranges: first number, and the allowed range of the second. */
+const LOCAL_RANGES: { a: number; bFrom: number; bTo: number }[] = [
+  { a: 10, bFrom: 0, bTo: 255 },
+  { a: 127, bFrom: 0, bTo: 255 },
+  { a: 192, bFrom: 168, bTo: 168 },
+  { a: 172, bFrom: 16, bTo: 31 },
+  { a: 169, bFrom: 254, bTo: 254 },
+];
+
 /**
- * True for a private, loopback or link-local IPv4 address.
- * @param host Host without port.
+ * True for the numbers of a private, loopback or link-local IPv4 address.
+ * @param parts The four numbers.
  */
-export const isPrivateIpv4 = (host: string): boolean => {
-  const p = ipv4Parts(host);
-  if (!p) return false;
-  const [a, b] = p;
-  return a === 10 || a === 127 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254);
-};
+const isPrivateIpv4 = ([a, b]: number[]): boolean => LOCAL_RANGES.some((r) => r.a === a && b >= r.bFrom && b <= r.bTo);
 
 /**
  * True when the host is reachable only inside the own network: private IPv4, localhost, *.local or a name without dots.
@@ -31,7 +35,8 @@ export const isPrivateIpv4 = (host: string): boolean => {
 export const isLocalHost = (host: string): boolean => {
   const h = host.trim().toLowerCase();
   if (!h) return false;
-  if (ipv4Parts(h)) return isPrivateIpv4(h);
+  const parts = ipv4Parts(h);
+  if (parts) return isPrivateIpv4(parts);
   if (h === 'localhost' || h === '[::1]' || h.endsWith('.local')) return true;
   return /^[a-z0-9-]+$/.test(h);
 };

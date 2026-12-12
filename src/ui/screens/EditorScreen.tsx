@@ -90,24 +90,15 @@ const EditPane = ({ draft, onChange, style, onRewrite }: EditPaneProps) => {
 };
 
 /**
- * Editor screen.
- * @param props Draft source (reply, new letter or AI letter).
+ * Draft state of the editor: text, rewrite style and what the answered letter adds.
+ * @param source Draft source.
  */
-export const EditorScreen = ({ route, navigation }: Props) => {
-  const { source } = route.params;
-  const t = useT();
+const useEditorDraft = (source: Props['route']['params']['source']) => {
   const { today, letters, senders } = useLetterData();
   const profile = useApp((s) => s.settings.profile);
-  const savedLayout = useApp((s) => s.settings.letterLayout);
-  const updateSettings = useApp((s) => s.updateSettings);
-  const openSheet = useApp((s) => s.openSheet);
   const [style, setStyle] = useState<DraftStyle>('standard');
-  const [layout, setLayout] = useState<LetterLayout>(savedLayout);
   const [draft, setDraft] = useState<DraftContent>(() => buildDraft(source, 'standard', letters, senders, profile) ?? EMPTY_DRAFT);
-  const [preview, setPreview] = useState(false);
   const letterId = source.kind === 'reply' ? source.letterId : null;
-  const reference = letters.find((l) => l.id === letterId)?.reference ?? null;
-  const canSend = Boolean(draft.to.trim() && draft.body.trim());
 
   /**
    * Rewrites the text in another style (manual edits of the text are replaced).
@@ -119,6 +110,22 @@ export const EditorScreen = ({ route, navigation }: Props) => {
     if (next) setDraft({ ...draft, body: next.body });
   };
 
+  return {
+    today, draft, setDraft, style, letterId,
+    rewrite: source.kind === 'ai' ? null : rewrite,
+    reference: letters.find((l) => l.id === letterId)?.reference ?? null,
+    canSend: Boolean(draft.to.trim() && draft.body.trim()),
+  };
+};
+
+/**
+ * The chosen letter layout; a new choice is remembered for the next letter.
+ */
+const useLayoutChoice = () => {
+  const savedLayout = useApp((s) => s.settings.letterLayout);
+  const updateSettings = useApp((s) => s.updateSettings);
+  const [layout, setLayout] = useState<LetterLayout>(savedLayout);
+
   /**
    * Chooses a layout and remembers it.
    * @param l Layout.
@@ -127,6 +134,20 @@ export const EditorScreen = ({ route, navigation }: Props) => {
     setLayout(l);
     void updateSettings({ letterLayout: l });
   };
+
+  return { layout, chooseLayout };
+};
+
+/**
+ * Editor screen.
+ * @param props Draft source (reply, new letter or AI letter).
+ */
+export const EditorScreen = ({ route, navigation }: Props) => {
+  const t = useT();
+  const openSheet = useApp((s) => s.openSheet);
+  const { today, draft, setDraft, style, letterId, rewrite, reference, canSend } = useEditorDraft(route.params.source);
+  const { layout, chooseLayout } = useLayoutChoice();
+  const [preview, setPreview] = useState(false);
 
   return (
     <Screen
@@ -143,7 +164,7 @@ export const EditorScreen = ({ route, navigation }: Props) => {
       <LayoutChips layout={layout} onChange={chooseLayout} />
       {preview
         ? <PreviewPane layout={layout} draft={draft} today={today} reference={reference} />
-        : <EditPane draft={draft} onChange={setDraft} style={style} onRewrite={source.kind === 'ai' ? null : rewrite} />}
+        : <EditPane draft={draft} onChange={setDraft} style={style} onRewrite={rewrite} />}
     </Screen>
   );
 };

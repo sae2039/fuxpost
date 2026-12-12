@@ -8,7 +8,7 @@ import { de } from '../i18n/de';
 import '../i18n';
 
 /** Translate function of the active language. */
-export type T = (key: MessageKey, vars?: MessageVars) => string;
+type T =(key: MessageKey, vars?: MessageVars) => string;
 
 /**
  * The active language: the user's choice, else the device language.

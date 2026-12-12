@@ -240,29 +240,51 @@ const ConnectionForm = ({ provider, current, canPreview, onSaved }: { provider: 
   const [baseUrl, setBaseUrl] = useState(same?.baseUrl ?? '');
   const [key, setKey] = useState('');
   const conn: AiConnection = { provider, model, baseUrl: provider === 'custom' ? baseUrl : info.baseUrl };
-  const { error, probe, saving, test, save } = useConnectionActions(conn, key, same !== null, canPreview, onSaved);
-  const busy = probe.state === 'busy';
+  const actions = useConnectionActions(conn, key, same !== null, canPreview, onSaved);
 
   return (
     <>
-      <View style={styles.formHead}>
-        <ProviderBadge provider={provider} size={56} />
-        <View style={styles.providerText}>
-          <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{info.label}</Text>
-          <BodyText muted>{info.hint}</BodyText>
-        </View>
-      </View>
+      <FormHead provider={provider} />
       {provider === 'custom' ? <ServerCard value={baseUrl} onChange={setBaseUrl} /> : null}
       <KeyCard provider={provider} value={key} onChange={setKey} stored={same !== null} />
       <ModelCard provider={provider} value={model} onChange={setModel} />
-      {error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : null}
-      <ProbeResult probe={probe} />
+      {actions.error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{actions.error}</Text> : null}
+      <ProbeResult probe={actions.probe} />
       <Text style={[styles.help, { color: c.muted }]}>Vor dem Speichern schickt Fuxpost einen erfundenen Probebrief an die KI und prüft, ob sie ihn richtig liest.</Text>
-      <View style={styles.actions}>
-        <Button label={busy ? 'Teste …' : 'Verbindung testen'} variant="secondary" icon="check" disabled={busy || saving} grow onPress={() => void test()} />
-        <Button label={saving ? 'Prüft …' : 'Speichern'}disabled={saving} grow onPress={() => void save()} />
-      </View>
+      <FormButtons {...actions} />
     </>
+  );
+};
+
+/**
+ * Badge, name and hint of the chosen provider.
+ * @param props Provider.
+ */
+const FormHead = ({ provider }: { provider: AiProvider }) => {
+  const c = useTheme();
+  const info = AI_PROVIDERS[provider];
+  return (
+    <View style={styles.formHead}>
+      <ProviderBadge provider={provider} size={56} />
+      <View style={styles.providerText}>
+        <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{info.label}</Text>
+        <BodyText muted>{info.hint}</BodyText>
+      </View>
+    </View>
+  );
+};
+
+/**
+ * "Verbindung testen" and "Speichern" with their busy states.
+ * @param props Probe state, saving flag, test and save.
+ */
+const FormButtons = ({ probe, saving, test, save }: Pick<ReturnType<typeof useConnectionActions>, 'probe' | 'saving' | 'test' | 'save'>) => {
+  const busy = probe.state === 'busy';
+  return (
+    <View style={styles.actions}>
+      <Button label={busy ? 'Teste …' : 'Verbindung testen'} variant="secondary" icon="check" disabled={busy || saving} grow onPress={() => void test()} />
+      <Button label={saving ? 'Prüft …' : 'Speichern'} disabled={saving} grow onPress={() => void save()} />
+    </View>
   );
 };
 
