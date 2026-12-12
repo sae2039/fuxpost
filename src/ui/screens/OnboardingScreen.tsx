@@ -75,7 +75,7 @@ export const OnboardingScreen = () => {
   };
 
   if (step === 'restore') return <RestoreStep onBack={() => setStep(0)} />;
-  if (step === 'ai') return <AiConnectAssistant onDone={() => setStep(2)} onExit={() => setStep(2)} />;
+  if (step === 'ai') return <AiConnectAssistant onDone={() => setStep(2)} onExit={() => setStep(2)} canPreview={false} />;
 
   if (step === 0) {
     return (

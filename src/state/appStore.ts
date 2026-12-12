@@ -66,6 +66,7 @@ export type AppState = {
   clearToast(): void;
   openSheet(sheet: SheetState): void;
   closeSheet(): void;
+  confirmSend(text: string): Promise<boolean>;
   run<T>(action: (deps: AppDeps) => Promise<T>, successToast?: string | ((result: T) => string | null)): Promise<T | undefined>;
   updateSettings(patch: Partial<Settings>): Promise<void>;
   finishOnboarding(startLetterId?: string | null): Promise<void>;
@@ -162,6 +163,11 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     /** Closes the open bottom sheet. */
     closeSheet() {
       set({ sheet: null });
+    },
+
+    /** Shows the text that would go to the AI and resolves with the user's answer ("Senden" = true). */
+    confirmSend(text) {
+      return new Promise<boolean>((resolve) => { set({ sheet: { kind: 'aiPreview', text, resolve } }); });
     },
 
     /** Runs a service action, reloads data and shows a success or error message. */

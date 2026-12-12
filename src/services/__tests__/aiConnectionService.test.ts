@@ -70,7 +70,8 @@ describe('saveAiConnection', () => {
     await processLetter(deps, { imagePaths: ['file://p1.jpg'], source: 'Kamera' });
     deps.ai.error = null;
     deps.ai.response = validAnalysis();
-    expect(await saveAiConnection(deps, OPENAI, 'k')).toBe(1);
+    expect(await saveAiConnection(deps, OPENAI, 'k')).toBe(0);
+    expect(await saveAiConnection({ ...deps, confirmSend: async () => true }, OPENAI, 'k')).toBe(1);
     expect((await deps.repo.listLetters())[0].status).toBe('open');
   });
 });

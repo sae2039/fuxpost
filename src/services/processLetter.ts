@@ -41,13 +41,28 @@ type Analysis = { result: AnalysisResult; unknownGroups: Set<'due' | 'amount' | 
 const textForAi = (text: string, settings: Settings): RedactionResult => (settings.privacyMode ? redact(text, settings.profile) : { redacted: text, tokens: {} });
 
 /**
+ * Before the very first send to the user's own AI, the user sees the outgoing text and agrees; without a way
+ * to ask (no confirmSend) the letter waits. The answer "Senden" is stored, so the preview appears only once.
+ * @param deps Services. @param redacted Text that would leave the device. @param settings Settings of this run.
+ */
+const previewAccepted = async (deps: ServiceDeps, redacted: string, settings: Settings): Promise<boolean> => {
+  if (settings.aiConnection === null) return true;
+  // Read again: an earlier letter of the same run may already have shown the preview.
+  const current = await deps.repo.getSettings();
+  if (current.aiPreviewSeen) return true;
+  if (!deps.confirmSend || !(await deps.confirmSend(redacted))) return false;
+  await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), aiPreviewSeen: true });
+  return true;
+};
+
+/**
  * Asks the user's AI, validates the answer and puts the originals back; any failure means "try again later".
  * @param deps Services. @param text OCR text. @param settings Privacy mode and profile.
  */
 const analyzeSafely = async (deps: ServiceDeps, text: string, settings: Settings): Promise<Analysis | null> => {
   if (!(await deps.network.isOnline())) return null;
   const { redacted, tokens } = textForAi(text, settings);
-  if (deps.confirmSend && !(await deps.confirmSend(redacted))) return null;
+  if (!(await previewAccepted(deps, redacted, settings))) return null;
   try {
     const restored = restoreAnalysis(parseAnalysis(await deps.ai.analyze(redacted)), tokens);
     return { result: restored.analysis, unknownGroups: new Set(restored.unknown.map((u) => u.group)) };

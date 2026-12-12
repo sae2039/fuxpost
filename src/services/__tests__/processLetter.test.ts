@@ -152,18 +152,44 @@ describe('processLetter with own AI connection', () => {
     expect(letter?.dueSource).toBe('bis [X_9]');
     expect(letter?.confidenceAmount).toBe(0.99);
   });
-  it('vorschau_abgelehnt', async () => {
+  const connected = async () => {
     const deps = await setup();
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null } });
+    return deps;
+  };
+  it('vorschau_abgelehnt', async () => {
+    const deps = await connected();
     const shown: string[] = [];
     const r = await processLetter({ ...deps, confirmSend: async (t) => { shown.push(t); return false; } }, input);
     expect(r.kind).toBe('waiting');
     expect(deps.ai.received).toEqual([]);
     expect(shown[0]).toContain('[IBAN_1]');
+    expect((await deps.repo.getSettings()).aiPreviewSeen).toBe(false);
   });
   it('vorschau_bestaetigt', async () => {
-    const deps = await setup();
+    const deps = await connected();
     const r = await processLetter({ ...deps, confirmSend: async () => true }, input);
     expect(r.kind).toBe('letter');
+    expect((await deps.repo.getSettings()).aiPreviewSeen).toBe(true);
+  });
+  it('ohne_vorschau_wird_nicht_gesendet', async () => {
+    const deps = await connected();
+    const r = await processLetter(deps, input);
+    expect(r.kind).toBe('waiting');
+    expect(deps.ai.received).toEqual([]);
+  });
+  it('nachholen_zeigt_vorschau_einmal', async () => {
+    const deps = await connected();
+    deps.network.online = false;
+    await processLetter(deps, input);
+    await processLetter(deps, input);
+    deps.network.online = true;
+    expect(await retryWaiting(deps)).toBe(0);
+    expect(deps.ai.received).toEqual([]);
+    const shown: string[] = [];
+    expect(await retryWaiting({ ...deps, confirmSend: async (t) => { shown.push(t); return true; } })).toBe(2);
+    expect(shown).toHaveLength(1);
+    expect(deps.ai.received).toHaveLength(2);
   });
 });
 

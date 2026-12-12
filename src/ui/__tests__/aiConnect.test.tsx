@@ -3,7 +3,7 @@ import { Linking } from 'react-native';
 import { screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { renderApp, seededDeps } from '../testing/renderApp';
 import { createTestDependencies, type TestAppDeps } from '../../state/testing/testAppDeps';
-import { validAnalysis } from '../../domain/__tests__/fixtures';
+import { makeLetter, makeSender, validAnalysis } from '../../domain/__tests__/fixtures';
 import { AI_ERROR_MESSAGES } from '../../platform/ai/aiErrors';
 
 /**
@@ -84,6 +84,22 @@ describe('AI connection assistant', () => {
     expect(await p.findByText('KI verbinden')).toBeTruthy();
     await waitFor(async () => expect((await deps.repo.getSettings()).aiConnection).toBeNull());
     expect(deps.aiKey.value).toBeNull();
+  });
+});
+
+describe('waiting letters after connecting', () => {
+  it('vorschau_vor_dem_nachholen', async () => {
+    const deps = await seededDeps({ letters: [makeLetter({ status: 'waiting_for_connection', originalText: 'Zahlung auf DE89 3704 0044 0532 0130 00.' })], senders: [makeSender()] });
+    deps.ai.response = validAnalysis();
+    const a = await openAssistant(deps);
+    await fireEvent.press(a.getByText('OpenAI'));
+    await fireEvent.changeText(await a.findByLabelText('API-Schlüssel'), 'sk-test');
+    await fireEvent.press(a.getByText('Speichern'));
+    const sheet = within(await screen.findByTestId('sheet-aiPreview'));
+    expect(deps.ai.received).toEqual([]);
+    await fireEvent.press(sheet.getByText('Senden'));
+    await waitFor(async () => expect((await deps.repo.listLetters())[0].status).toBe('open'));
+    expect(deps.ai.received[0]).toContain('[IBAN_1]');
   });
 });
 

@@ -76,12 +76,13 @@ const ProviderList = ({ onPick }: { onPick: (p: AiProvider) => void }) => {
 
 /**
  * Step 2: key, model and (for own servers) address; test and save.
- * @param props Chosen provider, the stored connection (when changing it) and onSaved.
+ * @param props Chosen provider, the stored connection (when changing it), whether the preview sheet can open, and onSaved.
  */
-const ConnectionForm = ({ provider, current, onSaved }: { provider: AiProvider; current: AiConnection | null; onSaved: () => void }) => {
+const ConnectionForm = ({ provider, current, canPreview, onSaved }: { provider: AiProvider; current: AiConnection | null; canPreview: boolean; onSaved: () => void }) => {
   const c = useTheme();
   const deps = useDeps();
   const run = useApp((s) => s.run);
+  const confirmSend = useApp((s) => s.confirmSend);
   const info = AI_PROVIDERS[provider];
   const same = current?.provider === provider ? current : null;
   const [model, setModel] = useState(same?.model ?? info.defaultModel);
@@ -121,7 +122,8 @@ const ConnectionForm = ({ provider, current, onSaved }: { provider: AiProvider; 
     const k = await effectiveKey();
     if (!valid(k)) return;
     setSaving(true);
-    const n = await run((d) => saveAiConnection(d, conn, k), (count) => (count > 0
+    // Waiting letters go out only after the preview; where no sheet can open (onboarding) they keep waiting.
+    const n = await run((d) => saveAiConnection(canPreview ? { ...d, confirmSend } : d, conn, k), (count) => (count > 0
       ? `KI verbunden – Fuxi erklärt jetzt ${count === 1 ? 'einen wartenden Brief' : `${count} wartende Briefe`}`
       : 'KI verbunden'));
     setSaving(false);
@@ -206,9 +208,9 @@ const ConnectionForm = ({ provider, current, onSaved }: { provider: AiProvider; 
 
 /**
  * The assistant without frame; used by the stack screen and by the onboarding.
- * @param props onDone after saving, onExit when the user leaves the provider list.
+ * @param props onDone after saving, onExit when the user leaves the provider list, canPreview false where no sheet can open.
  */
-export const AiConnectAssistant = ({ onDone, onExit }: { onDone: () => void; onExit: () => void }) => {
+export const AiConnectAssistant = ({ onDone, onExit, canPreview = true }: { onDone: () => void; onExit: () => void; canPreview?: boolean }) => {
   const current = useApp((s) => s.settings.aiConnection);
   const [provider, setProvider] = useState<AiProvider | null>(current?.provider ?? null);
   return (
@@ -217,7 +219,7 @@ export const AiConnectAssistant = ({ onDone, onExit }: { onDone: () => void; onE
       header={<ScreenHeader title={provider ? 'KI verbinden' : 'KI wählen'} onBack={() => (provider ? setProvider(null) : onExit())} />}
     >
       {provider
-        ? <ConnectionForm key={provider} provider={provider} current={current} onSaved={onDone} />
+        ? <ConnectionForm key={provider} provider={provider} current={current} canPreview={canPreview} onSaved={onDone} />
         : <ProviderList onPick={setProvider} />}
     </Screen>
   );

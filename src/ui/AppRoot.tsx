@@ -76,7 +76,7 @@ export const AppRoot = ({ deps, backupDelayMs }: { deps: AppDeps; backupDelayMs?
     return () => sub.remove();
   }, [store]);
   useEffect(() => deps.network.onOnline(() => {
-    void store.getState().run(retryWaiting, (n) => (n > 0 ? `Fuxi hat ${n} wartende${n === 1 ? 'n Brief' : ' Briefe'} erklärt` : null));
+    void store.getState().run((d) => retryWaiting({ ...d, confirmSend: store.getState().confirmSend }), (n) => (n > 0 ? `Fuxi hat ${n} wartende${n === 1 ? 'n Brief' : ' Briefe'} erklärt` : null));
     if (store.getState().settings.backup.enabled) void store.getState().backupNow(true);
   }), [deps, store]);
 

@@ -40,8 +40,7 @@ export const ProcessingScreen = ({ route, navigation }: Props) => {
   const deps = useDeps();
   const refresh = useApp((s) => s.refresh);
   const openSheet = useApp((s) => s.openSheet);
-  const updateSettings = useApp((s) => s.updateSettings);
-  const settings = useApp((s) => s.settings);
+  const confirmSend = useApp((s) => s.confirmSend);
   const [step, setStep] = useState(0);
   const [failure, setFailure] = useState<keyof typeof FAILURE_TEXT | null>(null);
   const started = useRef(false);
@@ -49,28 +48,11 @@ export const ProcessingScreen = ({ route, navigation }: Props) => {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    /**
-     * Shows the text that would go to the AI and waits for "Senden" or "Nicht senden".
-     * @param text Filtered text.
-     */
-    const confirmSend = (text: string) => new Promise<boolean>((resolve) => {
-      openSheet({
-        kind: 'aiPreview',
-        text,
-        resolve: (ok) => {
-          if (!ok) { resolve(false); return; }
-          void updateSettings({ aiPreviewSeen: true }).then(() => resolve(true));
-        },
-      });
-    });
-    // The preview appears only once, and only when the user's own AI is connected.
-    const askFirst = settings.aiConnection !== null && !settings.aiPreviewSeen;
-
     /** Runs the pipeline and decides where to go next. */
     const go = async () => {
       let result: ProcessResult;
       try {
-        result = await processLetter({ ...deps, onProgress: setStep, confirmSend: askFirst ? confirmSend : undefined }, { imagePaths, source });
+        result = await processLetter({ ...deps, onProgress: setStep, confirmSend }, { imagePaths, source });
       } catch {
         setFailure('error');
         return;
