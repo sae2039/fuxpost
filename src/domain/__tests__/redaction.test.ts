@@ -16,7 +16,7 @@ describe('redact', () => {
     expect(redact('Steuer-ID 12 345 678 901').redacted).toBe('Steuer-ID [STEUER_ID]');
   });
   it('replaces a birth date after "geb."', () => {
-    expect(redact('Herr Ali E., geb. 03.04.1985').redacted).toBe('Herr Ali E., geb. [GEBURTSDATUM]');
+    expect(redact('Herr Ali E., geb. 03.04.1985').redacted).toBe('Herr [NAME_1], geb. [GEBURTSDATUM]');
   });
   it('replaces a social security number', () => {
     expect(redact('SV-Nr. 65 170839 J 003').redacted).toBe('SV-Nr. [SV_NUMMER]');
@@ -89,5 +89,93 @@ describe('redact with profile and new kinds', () => {
   });
   it('absender_bleibt', () => {
     expect(redact('Finanzamt München', profile({ name: 'Anna Beispiel' })).redacted).toBe('Finanzamt München');
+  });
+});
+
+const BESCHEID = [
+  'Kassenzeichen 88142069761260',
+  'Aktenzeichen 6.976.126-0/Ma',
+  'Stadt Beispielstadt Der Oberbürgermeister',
+  'Bonner Straße 100 42648 Beispielstadt',
+  'Herrn',
+  'Max Muster',
+  'Beispielweg 5',
+  '12345 Beispielstadt',
+  'Bußgeldbescheid',
+  'Geburtsname: Muster',
+  'Geburtsort: Teheran',
+  'Geburtstag: 21.04.1989',
+  'Verwendungszweck: 88142069761260',
+  'Der Betroffene MUSTER hat die Geschwindigkeit überschritten.',
+].join('\n');
+
+describe('redact: Bescheid ohne Profil', () => {
+  const r = redact(BESCHEID);
+  it('anschrift_ersetzt', () => {
+    for (const secret of ['Max', 'Muster', 'Beispielweg', '12345']) expect(r.redacted).not.toContain(secret);
+    expect(r.redacted).toMatch(/\[NAME_\d\]/);
+    expect(r.redacted).toMatch(/\[ADRESSE_\d\]/);
+  });
+  it('name_global_gelernt', () => {
+    expect(r.redacted).toContain('Der Betroffene [NAME_');
+    expect(r.redacted).not.toMatch(/muster/i);
+  });
+  it('beschriftete_werte', () => {
+    expect(r.redacted).toMatch(/Geburtsort: \[GEBURTSORT_\d\]/);
+    expect(r.redacted).toMatch(/Geburtstag: \[GEBURTSDATUM/);
+    expect(r.redacted).toMatch(/Geburtsname: \[(NAME|GEBURTSNAME)_\d\]/);
+    expect(r.redacted).toMatch(/Kassenzeichen \[KASSENZEICHEN_\d\]/);
+    expect(r.redacted).toMatch(/Aktenzeichen \[AKTENZEICHEN_\d\]/);
+    expect(r.redacted).toMatch(/Verwendungszweck: \[KASSENZEICHEN_\d\]/);
+    for (const secret of ['Teheran', '21.04.1989', '88142069761260', '6.976.126']) expect(r.redacted).not.toContain(secret);
+  });
+  it('behoerde_bleibt', () => {
+    expect(r.redacted).toContain('Stadt Beispielstadt Der Oberbürgermeister');
+    expect(r.redacted).toContain('Bonner Straße 100 42648 Beispielstadt');
+    expect(r.redacted).toContain('Bußgeldbescheid');
+  });
+  it('wiedereinsetzen', () => {
+    const back = r.redacted.replace(/\[[A-Z_]+_?\d*\]/g, (m) => r.tokens[m] ?? m);
+    for (const secret of ['Max Muster', 'Beispielweg 5', '12345 Beispielstadt', 'Teheran', '88142069761260']) expect(back).toContain(secret);
+  });
+});
+
+describe('redact: Namen und Kennzeichen', () => {
+  it('herr_mann_ist_name', () => {
+    const r = redact('Sehr geehrter Herr Mann, bitte melden Sie sich.');
+    expect(r.redacted).not.toContain('Mann');
+    expect(r.redacted).toMatch(/Herr \[NAME_\d\]/);
+  });
+  it('titel_kein_name', () => {
+    expect(redact('Bitte wenden Sie sich an Frau Doktor oder Herrn Professor.').redacted).toBe('Bitte wenden Sie sich an Frau Doktor oder Herrn Professor.');
+  });
+  it('kennzeichen', () => {
+    const r = redact('Fahrzeug mit Kennzeichen SG-AB 123 wurde gemessen.');
+    expect(r.redacted).toMatch(/\[KENNZEICHEN_1\]/);
+    expect(r.redacted).not.toContain('SG-AB');
+  });
+  it('gewoehnliche_woerter_bleiben', () => {
+    expect(redact('Die Frist endet bald. Herr der Ringe.').redacted).toBe('Die Frist endet bald. Herr der Ringe.');
+  });
+  it('grossgeschrieben_im_ganzen_text', () => {
+    const r = redact('Frau Beispiel wohnt hier. BEISPIEL ist bekannt.');
+    expect(r.redacted).not.toMatch(/beispiel/i);
+  });
+});
+
+describe('redact: Werte in getrennten Zeilen', () => {
+  it('geburtsdatum_und_ort_allein_in_zeile', () => {
+    const r = redact('Datum\n06.07.2026\n21.04.1989\nTeheran\nTOYOTA EUROPE (B) / SB-N 710');
+    expect(r.redacted).toContain('06.07.2026');
+    expect(r.redacted).not.toContain('21.04.1989');
+    expect(r.redacted).not.toContain('Teheran');
+    expect(r.redacted).toContain('TOYOTA EUROPE (B) / SB-N 710');
+  });
+  it('leere_beschriftung_nimmt_naechste_zeile_nicht', () => {
+    const text = 'Geburtsort:\nGeburtstag:\nZimmer:';
+    expect(redact(text).redacted).toBe(text);
+  });
+  it('datum_im_satz_bleibt', () => {
+    expect(redact('Rechnung vom 12.03.2008 ist offen.').redacted).toBe('Rechnung vom 12.03.2008 ist offen.');
   });
 });

@@ -1,5 +1,6 @@
-/** @file redaction.ts — On-device redaction before any AI call: the user's own name and address, contact data, bank and card data, tax, social security, customer and contract numbers, birth date (spec P6). */
+/** @file redaction.ts — On-device redaction before any AI call: the user's own name and address, the private person of the letter (names, address, birth data, case and file numbers), contact data, bank and card data, tax, social security, customer and contract numbers (spec P6). */
 import type { Profile } from './types';
+import { redactPersonal } from './redactionPersonal';
 
 /** Result of redaction: text for the AI plus the locally kept originals per token. */
 export type RedactionResult = { redacted: string; tokens: Record<string, string> };
@@ -20,7 +21,7 @@ const PHONE_FREE = /(?<![\w+])(?:\+49 ?|0)[1-9]\d{1,4}(?:[ /-]?\d{2,}){1,3}/g;
 const SOCIAL_SECURITY = /\b\d{2} ?\d{6} ?[A-Z] ?\d{3}\b/g;
 /** Tax id: 11 digits, never starting with 0, not after "+" (phone numbers). */
 const TAX_ID = /(?<![+\d] ?)\b[1-9]\d ?\d{3} ?\d{3} ?\d{3}\b/g;
-const BIRTH_DATE = /((?:geb\.|geboren am|Geburtsdatum:?)\s*)(\d{1,2}\.\d{1,2}\.\d{4})/gi;
+const BIRTH_DATE = /((?:geb\.|geboren am|Geburtsdatum:?|Geburtstag:?)\s*)(\d{1,2}\.\d{1,2}\.\d{4})/gi;
 /** Words right before a number that say it is not a tax id. */
 const NOT_TAX_CONTEXT = /(kunden|rechnung|vertrag|telefon|tel\.|fax|mobil|bestell|auftrag)[\w.-]*\s*:?\s*$/i;
 const CONTEXT_CHARS = 25;
@@ -135,6 +136,7 @@ export const redact = (text: string, profile?: Profile): RedactionResult => {
   const token = createTokenizer(tokens);
   let out = text.replace(EMAIL, (m) => token('EMAIL', m));
   if (profile) out = redactProfile(out, profile, token);
+  out = redactPersonal(out, token);
   out = redactContactAndBank(out, token);
   return { redacted: redactOfficialNumbers(out, token), tokens };
 };

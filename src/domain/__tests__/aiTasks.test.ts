@@ -27,6 +27,23 @@ describe('writeLetterTask', () => {
   });
 });
 
+describe('writeLetterTask mit Kontext', () => {
+  it('schreibaufgabe_mit_kontext', () => {
+    const t = writeLetterTask('Ich brauche mehr Zeit', sampleProfile, { letterTitle: 'Mahnung Strom', letterText: 'Zahlen Sie bis 15.01.2027' });
+    expect(t.user).toContain('Mahnung Strom');
+    expect(t.user).toContain('Zahlen Sie bis 15.01.2027');
+    expect(t.user).toContain('Ich brauche mehr Zeit');
+  });
+  it('ohne_kontext_unveraendert', () => {
+    expect(writeLetterTask('x', sampleProfile).user).not.toContain('Brief, auf den geantwortet wird');
+  });
+  it('eigener_text_beliebige_sprache', () => {
+    const t = writeLetterTask('x', sampleProfile);
+    expect(t.system).toContain('jeder Sprache');
+    expect(t.system).toContain('immer auf Deutsch');
+  });
+});
+
 describe('explainTask', () => {
   it('zielsprache', () => {
     const t = explainTask('Text', 'ar');

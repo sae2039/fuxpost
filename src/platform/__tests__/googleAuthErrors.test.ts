@@ -32,6 +32,11 @@ describe('googleSignInError', () => {
     expect(e.message).toContain('app.fuxpost');
     expect(e.message).toContain('SHA-1');
   });
+  it.each([{ code: 'access_denied' }, { code: '403' }, { message: 'Error 403: access_denied' }])('access_denied_%j', (err) => {
+    const e = googleSignInError(err);
+    expect(e).toBeInstanceOf(UserError);
+    expect((e as UserError).key).toBe('backup.accessDenied');
+  });
   it('abgebrochen', () => {
     expect(googleSignInError({ code: '12501' })).toBeInstanceOf(SignInCancelled);
     expect(googleSignInError({ code: 'SIGN_IN_CANCELLED' })).toBeInstanceOf(SignInCancelled);

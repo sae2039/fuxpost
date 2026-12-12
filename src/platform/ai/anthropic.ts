@@ -21,7 +21,7 @@ export const createAnthropicClient = (conn: AiConnection, key: string, fetchFn: 
       system: task.system,
       messages: [{ role: 'user', content: task.user }],
       output_config: { effort: 'low', format: { type: 'json_schema', schema: task.schema } },
-    })) as MessagesResponse;
+    }, key)) as MessagesResponse;
     if (data.stop_reason === 'refusal') throw new AiError('invalid');
     return parseModelJson(data.content?.find((b) => b.type === 'text')?.text);
   },

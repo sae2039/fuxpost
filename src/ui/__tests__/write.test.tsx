@@ -115,7 +115,7 @@ describe('F1 letter layouts', () => {
     await fireEvent.press(within(await screen.findByTestId('sheet-send')).getByText('Als PDF teilen'));
     await screen.findByTestId('screen-sent');
     expect((await deps.repo.listSentDrafts())[0].layout).toBe('modern');
-    expect(deps.output.calls[0].arg).toContain('#F26B1D');
+    expect(deps.output.calls[0].arg).toContain('#1F4E79');
   });
   it('starts with the layout chosen last', async () => {
     await renderApp(await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile, letterLayout: 'minimal' } }));

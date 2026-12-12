@@ -25,21 +25,29 @@ const EXPLANATION_SCHEMA = strictObject({ explanationNative: str, todoNative: st
  */
 export const analysisTask = (text: string, native: Language): AiTask => ({ name: 'letter_analysis', system: analysisSystemPrompt(native), user: text, schema: ANALYSIS_JSON_SCHEMA });
 
+/** The received letter a reply refers to (already redacted by the caller). */
+type ReplyContext = { letterTitle: string; letterText: string };
+
 /**
  * A complete German business letter from a short description.
  * @param description What the user wants (any language). @param profile Sender (name, address).
+ * @param context The received letter the reply answers, or undefined for a new letter.
  */
-export const writeLetterTask = (description: string, profile: Profile): AiTask => ({
+export const writeLetterTask = (description: string, profile: Profile, context?: ReplyContext): AiTask => ({
   name: 'letter_writing',
   system: [
     'Du schreibst für die App Fuxpost einen sachlichen, höflichen Geschäftsbrief auf Deutsch und antwortest nur mit JSON nach dem Schema.',
     'to: Empfänger mit Anschrift, soweit bekannt, eine Angabe pro Zeile. subject: kurzer Betreff ohne das Wort „Betreff“.',
     'body: Anrede, klarer Text in einfachen Sätzen, Grußformel „Mit freundlichen Grüßen“ und darunter der Name des Absenders.',
-    'Die Beschreibung kann in jeder Sprache sein; der Brief ist immer auf Deutsch. Erfinde keine Fakten, die nicht in der Beschreibung stehen.',
+    'Die Beschreibung kann in jeder Sprache und in einfachen Worten geschrieben sein; der Brief ist immer auf Deutsch. Erfinde keine Fakten, die nicht in der Beschreibung oder im Brief stehen, auf den geantwortet wird.',
     KEEP_PLACEHOLDERS,
     NO_LEGAL_ADVICE,
   ].join('\n'),
-  user: `Absender: ${[profile.name, profile.street, profile.city].filter(Boolean).join(', ')}\nAnliegen: ${description}`,
+  user: [
+    `Absender: ${[profile.name, profile.street, profile.city].filter(Boolean).join(', ')}`,
+    ...(context ? [`Brief, auf den geantwortet wird: ${context.letterTitle}\n${context.letterText}`] : []),
+    `Anliegen: ${description}`,
+  ].join('\n'),
   schema: LETTER_SCHEMA,
 });
 

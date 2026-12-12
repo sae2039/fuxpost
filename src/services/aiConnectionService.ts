@@ -23,13 +23,16 @@ const PROBE_LETTER = [
 export const PROBE_MISREAD = de['ai.probeMisread'];
 
 /** Outcome of the connection test; key names the message for the user's language, message is its German text. */
-type TestResult = { ok: true } | { ok: false; message: string; key: MessageKey };
+type TestResult = { ok: true; model: string } | { ok: false; message: string; key: MessageKey; detail: string | null };
+
+/** How many further models are tried when the chosen one is unknown to the provider. */
+const MAX_FALLBACK_MODELS = 3;
 
 /**
  * Failed test result for a message key.
- * @param key Message key.
+ * @param key Message key. @param detail Short provider message or null.
  */
-const failed = (key: MessageKey): TestResult => ({ ok: false, message: de[key], key });
+const failed = (key: MessageKey, detail: string | null = null): TestResult => ({ ok: false, message: de[key], key, detail });
 
 /**
  * True when the answer found the facts of the sample letter: a letter, 42,10 € and the deadline 15.01.2027.
@@ -39,17 +42,32 @@ const readProbeCorrectly = (a: AnalysisResult): boolean =>
   a.isLetter && a.due.date === '2027-01-15' && a.amount.value !== null && Math.abs(a.amount.value - 42.1) < 0.005;
 
 /**
- * Sends the sample letter and checks the answer: the analysis schema and the facts of the letter.
- * @param conn Connection to test. @param key API key as typed. @param fetchFn fetch implementation.
+ * Sends the sample letter with one model and checks the answer: the analysis schema and the facts of the letter.
+ * @param conn Connection with the model to test. @param key API key as typed. @param fetchFn fetch implementation.
  */
-export const testAiConnection = async (conn: AiConnection, key: string, fetchFn: typeof fetch = fetch): Promise<TestResult> => {
+const probeModel = async (conn: AiConnection, key: string, fetchFn: typeof fetch): Promise<TestResult> => {
   let answer: AnalysisResult;
   try {
     answer = parseAnalysis(await createAiClient(conn, key.trim(), fetchFn).generateJson(analysisTask(PROBE_LETTER, 'de')));
   } catch (e) {
-    return failed(e instanceof AiError ? e.key : 'ai.invalid');
+    return e instanceof AiError ? failed(e.key, e.detail) : failed('ai.invalid');
   }
-  return readProbeCorrectly(answer) ? { ok: true } : failed('ai.probeMisread');
+  return readProbeCorrectly(answer) ? { ok: true, model: conn.model } : failed('ai.probeMisread');
+};
+
+/**
+ * Tests the connection; when the provider does not know the chosen model, the next models of the list are tried (at most 3).
+ * @param conn Connection to test. @param key API key as typed. @param fetchFn fetch implementation.
+ * @param candidates Models the provider listed; the chosen model is tried first, the rest in this order.
+ */
+export const testAiConnection = async (conn: AiConnection, key: string, fetchFn: typeof fetch = fetch, candidates: string[] = []): Promise<TestResult> => {
+  const others = candidates.filter((m) => m !== conn.model).slice(0, MAX_FALLBACK_MODELS);
+  let result = await probeModel(conn, key, fetchFn);
+  for (const model of others) {
+    if (result.ok || result.key !== 'ai.model') break;
+    result = await probeModel({ ...conn, model }, key, fetchFn);
+  }
+  return result;
 };
 
 /**
@@ -57,17 +75,18 @@ export const testAiConnection = async (conn: AiConnection, key: string, fetchFn:
  * switches privacy mode on for the first connection, then analyses waiting letters.
  * Returns how many waiting letters were explained.
  * @param deps Services. @param conn Connection. @param key API key as typed ('' allowed for own servers).
+ * @param candidates Models the provider listed (tried when the chosen one is unknown); the model that worked is saved.
  */
-export const saveAiConnection = async (deps: ServiceDeps, conn: AiConnection, key: string): Promise<number> => {
+export const saveAiConnection = async (deps: ServiceDeps, conn: AiConnection, key: string, candidates: string[] = []): Promise<number> => {
   const error = validateConnection(conn, key);
   if (error) throw new Error(error);
-  const probe = await testAiConnection(conn, key, deps.fetch);
+  const probe = await testAiConnection(conn, key, deps.fetch, candidates);
   if (!probe.ok) throw new UserError(probe.key);
   const trimmed = key.trim();
   if (trimmed) await deps.aiKey.set(trimmed);
   else await deps.aiKey.clear();
   const settings = await deps.repo.getSettings();
-  const clean: AiConnection = { provider: conn.provider, model: conn.model.trim(), baseUrl: conn.baseUrl?.trim() || null };
+  const clean: AiConnection = { provider: conn.provider, model: probe.model.trim(), baseUrl: conn.baseUrl?.trim() || null };
   await deps.repo.saveSettings({ ...settings, aiConnection: clean, aiLastError: null, privacyMode: settings.aiConnection === null ? true : settings.privacyMode });
   return retryWaiting(deps);
 };

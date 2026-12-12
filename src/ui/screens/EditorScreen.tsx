@@ -24,7 +24,10 @@ const STYLES: { style: DraftStyle; label: MessageKey }[] = [
   { style: 'politer', label: 'style.politer' },
   { style: 'simpler', label: 'style.simpler' },
 ];
-const LAYOUT_LABEL: Record<LetterLayout, MessageKey> = { din5008: 'layout.din5008', modern: 'layout.modern', minimal: 'layout.minimal' };
+const LAYOUT_LABEL: Record<LetterLayout, MessageKey> = {
+  din5008: 'layout.din5008', modern: 'layout.modern', minimal: 'layout.minimal', klassisch: 'layout.klassisch', elegant: 'layout.elegant', nordisch: 'layout.nordisch',
+  kompakt: 'layout.kompakt', dezent: 'layout.dezent', akzentlinie: 'layout.akzentlinie', formal: 'layout.formal',
+};
 const EMPTY_DRAFT: DraftContent = { to: '', subject: '', body: '' };
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Editor'>;

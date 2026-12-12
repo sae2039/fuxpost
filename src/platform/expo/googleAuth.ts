@@ -10,11 +10,13 @@ let configured = false;
 let cachedToken: string | null = null;
 
 /**
- * Turns a Google sign-in error into one a person can act on (DEVELOPER_ERROR = app not registered in Google Cloud).
+ * Turns a Google sign-in error into one a person can act on (DEVELOPER_ERROR = app not registered in Google Cloud; access_denied/403 = Google project still in test mode).
  * @param e Error thrown by the sign-in SDK.
  */
 export const googleSignInError = (e: unknown): Error => {
   const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : '';
+  const message = typeof e === 'object' && e !== null && 'message' in e ? String((e as { message: unknown }).message) : '';
+  if (/access_denied/i.test(code) || code === '403' || /access_denied|\b403\b/i.test(message)) return new UserError('backup.accessDenied');
   if (code === 'DEVELOPER_ERROR' || code === '10') return new UserError('backup.developerError');
   if (code === 'SIGN_IN_CANCELLED' || code === '12501') return new SignInCancelled();
   if (code === 'PLAY_SERVICES_NOT_AVAILABLE') return new UserError('backup.playServices');
