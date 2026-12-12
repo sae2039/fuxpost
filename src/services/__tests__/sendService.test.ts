@@ -24,6 +24,14 @@ describe('send', () => {
     expect(deps.output.calls.map((c) => c.kind)).toEqual(['pdf', 'email']);
     expect(deps.output.calls[1].arg).toBe('Antrag auf Ratenzahlung|file://letter.pdf');
   });
+  it('deletes the temporary PDF after sharing or mailing, also on failure', async () => {
+    const deps = await setup();
+    await send(deps, draft, 'pdf');
+    await send(deps, draft, 'email');
+    deps.output.share = async () => { throw new Error('cancelled'); };
+    await expect(send(deps, draft, 'pdf')).rejects.toThrow('cancelled');
+    expect(deps.files.deleted).toEqual(['file://letter.pdf', 'file://letter.pdf', 'file://letter.pdf']);
+  });
   it('prints the HTML', async () => {
     const deps = await setup();
     await send(deps, draft, 'print');

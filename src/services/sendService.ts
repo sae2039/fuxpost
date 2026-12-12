@@ -19,13 +19,18 @@ export const SEND_WAY_LABEL: Record<SendWay, string> = {
 
 /**
  * Hands the letter to the chosen output; only after the user's explicit tap.
+ * The temporary PDF is deleted afterwards, also when sharing fails, so no letter copy stays in the cache.
  * @param deps Services. @param html DIN 5008 HTML. @param subject Subject. @param way Chosen way.
  */
 const deliver = async (deps: ServiceDeps, html: string, subject: string, way: SendWay): Promise<void> => {
   if (way === 'print') return deps.output.printHtml(html);
   const pdf = await deps.output.htmlToPdf(html);
-  if (way === 'pdf') return deps.output.share(pdf);
-  return deps.output.email(null, subject, pdf);
+  try {
+    if (way === 'pdf') await deps.output.share(pdf);
+    else await deps.output.email(null, subject, pdf);
+  } finally {
+    await deps.files.delete(pdf);
+  }
 };
 
 /**
