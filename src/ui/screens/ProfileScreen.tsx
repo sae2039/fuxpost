@@ -1,4 +1,4 @@
-/** @file ProfileScreen.tsx — "Profil" tab: sender data, signature, design, default reminders, app lock with PIN, privacy switches, delete all data (spec P1–P6, F1). */
+/** @file ProfileScreen.tsx — "Profil" tab: sender data, signature, design, default reminders, app lock with PIN, privacy switches, backup, delete all data (spec P1–P6, F1). */
 import React, { useEffect, useState } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -10,6 +10,7 @@ import { SwitchRow } from '../components/Switch';
 import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
 import { SIGNATURE_BOX } from '../components/SignaturePad';
+import { BackupSection } from './BackupSection';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 
@@ -115,9 +116,11 @@ export const ProfileScreen = () => {
       <SwitchRow label="Datenschutz-Modus" detail="Sensible Nummern vor der Analyse auf dem Handy schwärzen" value={settings.privacyMode} onChange={(v) => void updateSettings({ privacyMode: v })} />
       <SwitchRow label="Beträge auf Sperrbildschirm ausblenden" detail="Mitteilungen zeigen dann keinen Euro-Betrag" value={settings.hideAmountsOnLockScreen} onChange={(v) => void updateSettings({ hideAmountsOnLockScreen: v })} />
 
+      <BackupSection />
+
       <SectionTitle>Daten</SectionTitle>
       <Card>
-        <BodyText muted>Löscht alle Briefe, Bilder, Erinnerungen, dein Profil und alle Einstellungen auf diesem Handy.</BodyText>
+        <BodyText muted>Löscht alle Briefe, Bilder, Erinnerungen, dein Profil und alle Einstellungen auf diesem Handy. Eine Sicherung in Google Drive bleibt erhalten.</BodyText>
         {!confirmWipe ? (
           <Button label="Alle Daten löschen" variant="danger" icon="trash" onPress={() => setConfirmWipe(true)} />
         ) : (

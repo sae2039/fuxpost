@@ -30,8 +30,39 @@ export type DocumentOutputPort = {
   email(to: string | null, subject: string, attachmentPath: string): Promise<void>;
 };
 
-/** Local file deletion (page images, PDFs). */
-export type FilePort = { delete(path: string): Promise<void> };
+/** Local files: page images, PDFs and restored backup images. */
+export type FilePort = {
+  delete(path: string): Promise<void>;
+  /** Copies a scanned or imported image from the cache into permanent app storage and returns the new path. */
+  persist(path: string): Promise<string>;
+  read(path: string): Promise<Uint8Array>;
+  /** Writes bytes as a new file in permanent app storage and returns its path. */
+  write(name: string, data: Uint8Array): Promise<string>;
+};
+
+/** Thrown when the user closes the Google sign-in. */
+export class SignInCancelled extends Error {
+  /** Creates the error with a user-facing message. */
+  constructor() {
+    super('Anmeldung bei Google abgebrochen.');
+    this.name = 'SignInCancelled';
+  }
+}
+
+/** Private cloud folder for encrypted backup files (Google Drive app folder, invisible in Drive). */
+export type BackupCloudPort = {
+  /** Signs in (with UI if needed) and returns the account e-mail; throws SignInCancelled. */
+  signIn(): Promise<string>;
+  signOut(): Promise<void>;
+  list(): Promise<string[]>;
+  /** Creates or replaces a file. */
+  upload(name: string, data: Uint8Array): Promise<void>;
+  download(name: string): Promise<Uint8Array | null>;
+  remove(name: string): Promise<void>;
+};
+
+/** Backup key in the Keychain / Keystore; the recovery code itself is never stored. */
+export type BackupKeyPort = { get(): Promise<Uint8Array | null>; set(key: Uint8Array): Promise<void>; clear(): Promise<void> };
 
 /** Connectivity state. */
 export type NetworkPort = { isOnline(): Promise<boolean>; onOnline(cb: () => void): () => void };
@@ -43,7 +74,7 @@ export type AiClient = { analyze(redactedText: string): Promise<unknown> };
 export type KeyStorePort = { getOrCreateDbKey(): Promise<string> };
 
 /** Hashing and random values. */
-export type CryptoPort = { sha256(s: string): Promise<string>; randomSalt(): string };
+export type CryptoPort = { sha256(s: string): Promise<string>; randomSalt(): string; randomBytes(length: number): Uint8Array };
 
 /** Current time, injectable for tests. */
 export type Clock = { now(): Date };

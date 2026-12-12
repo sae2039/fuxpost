@@ -13,6 +13,7 @@ import { SenderSheet } from './SenderSheet';
 import { SendSheet } from './SendSheet';
 import { SignatureSheet } from './SignatureSheet';
 import { SenderProfileSheet } from './SenderProfileSheet';
+import { BackupCodeSheet } from './BackupCodeSheet';
 
 /**
  * Shows the sheet named in the store, or nothing.
@@ -33,6 +34,7 @@ export const SheetHost = () => {
     case 'send': return <SendSheet outgoing={sheet.outgoing} />;
     case 'signature': return <SignatureSheet />;
     case 'senderProfile': return <SenderProfileSheet onDone={sheet.onDone} />;
+    case 'backupCode': return <BackupCodeSheet setup={sheet.setup} />;
     default: {
       const unreachable: never = sheet;
       return unreachable;

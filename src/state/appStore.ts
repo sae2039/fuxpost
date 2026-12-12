@@ -7,9 +7,27 @@ import { hashPin, isValidPinFormat } from '../domain/pin';
 import { createSampleLetter } from '../domain/sampleLetter';
 import type { AppDeps } from './appDeps';
 import type { OutgoingLetter } from '../services/sendService';
+import { runBackup, restoreBackup, type BackupSetup, type BackupResult } from '../services/backupService';
 
 /** Time in the background after which the app locks again (spec P6). */
 const RELOCK_AFTER_MS = 5 * 60_000;
+
+/** Quiet time after the last change before the automatic backup runs. */
+const BACKUP_DELAY_MS = 5_000;
+
+/** Store options (tests use a short backup delay). */
+type StoreOptions = { backupDelayMs?: number };
+
+/**
+ * Toast for a manual backup.
+ * @param result Outcome. @param error Stored error text.
+ */
+const backupToast = (result: BackupResult, error: string | null): string | null => {
+  if (result === 'done') return 'Gesichert';
+  if (result === 'offline') return 'Offline – die Sicherung folgt, sobald du online bist';
+  if (result === 'failed') return error ?? 'Sicherung fehlgeschlagen.';
+  return null;
+};
 
 /** The one bottom sheet that can be open at a time. */
 type SheetState =
@@ -24,7 +42,8 @@ type SheetState =
   | { kind: 'sender'; senderId: string }
   | { kind: 'send'; outgoing: OutgoingLetter }
   | { kind: 'signature' }
-  | { kind: 'senderProfile'; onDone: () => void };
+  | { kind: 'senderProfile'; onDone: () => void }
+  | { kind: 'backupCode'; setup: BackupSetup };
 
 /** State and actions of the app. */
 export type AppState = {
@@ -54,6 +73,10 @@ export type AppState = {
   unlockWithPin(pin: string): Promise<boolean>;
   unlockWithBiometrics(): Promise<boolean>;
   handleAppState(state: string): void;
+  /** Backs up now; without quiet, the result is shown as a toast. */
+  backupNow(quiet?: boolean): Promise<void>;
+  /** Restores a backup; returns an error text for the form, or null on success. */
+  restoreFromBackup(code: string): Promise<string | null>;
 };
 
 /** A store bound to one dependency set. */
@@ -67,10 +90,28 @@ const canLock = (s: Settings, biometrics: boolean): boolean => s.onboardingDone 
 
 /**
  * Creates the app store for the given dependencies.
- * @param deps Real or test dependencies.
+ * @param deps Real or test dependencies. @param options Backup delay.
  */
-export const createAppStore = (deps: AppDeps): AppStore =>
-  createStore<AppState>((set, get) => ({
+export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppStore =>
+  createStore<AppState>((set, get) => {
+    const delay = options.backupDelayMs ?? BACKUP_DELAY_MS;
+    let backupTimer: ReturnType<typeof setTimeout> | null = null;
+    let backupRunning: Promise<void> | null = null;
+
+    /** Stops a planned backup. */
+    const cancelPlannedBackup = (): void => {
+      if (backupTimer) clearTimeout(backupTimer);
+      backupTimer = null;
+    };
+
+    /** Plans one backup after a quiet time; further changes push it back. */
+    const scheduleBackup = (): void => {
+      if (!get().settings.backup.enabled) return;
+      cancelPlannedBackup();
+      backupTimer = setTimeout(() => { backupTimer = null; void get().backupNow(true); }, delay);
+    };
+
+    return {
     ready: false,
     letters: [],
     senders: [],
@@ -89,6 +130,7 @@ export const createAppStore = (deps: AppDeps): AppStore =>
       const biometricsAvailable = await deps.biometrics.isAvailable();
       await get().refresh();
       set({ ready: true, biometricsAvailable, locked: canLock(get().settings, biometricsAvailable) });
+      if (get().settings.backup.enabled) void get().backupNow(true);
     },
 
     /** Reloads letters, senders, settings, send log and timelines from the database. */
@@ -128,6 +170,7 @@ export const createAppStore = (deps: AppDeps): AppStore =>
         await get().refresh();
         const msg = typeof successToast === 'function' ? successToast(result) : successToast;
         if (msg) get().showToast(msg);
+        scheduleBackup();
         return result;
       } catch (e) {
         await get().refresh();
@@ -140,6 +183,7 @@ export const createAppStore = (deps: AppDeps): AppStore =>
     async updateSettings(patch) {
       await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), ...patch });
       await get().refresh();
+      scheduleBackup();
     },
 
     /** Marks the onboarding as done; the app then opens on the given letter (sample) or on the start screen. */
@@ -155,6 +199,7 @@ export const createAppStore = (deps: AppDeps): AppStore =>
       await deps.repo.saveLetter(letter);
       await deps.repo.addEvent({ id: deps.ids.next(), letterId: letter.id, date: letter.receivedOn, kind: 'received', text: 'Musterbrief geladen' });
       await get().refresh();
+      scheduleBackup();
       return letter.id;
     },
 
@@ -187,6 +232,8 @@ export const createAppStore = (deps: AppDeps): AppStore =>
       const now = deps.clock.now().getTime();
       if (state === 'background') {
         set({ backgroundSince: now });
+        // The app may be closed for good now: save the latest changes at once.
+        if (get().settings.backup.enabled) void get().backupNow(true);
         return;
       }
       if (state !== 'active') return;
@@ -194,4 +241,31 @@ export const createAppStore = (deps: AppDeps): AppStore =>
       set({ backgroundSince: null });
       if (since !== null && now - since > RELOCK_AFTER_MS && canLock(get().settings, get().biometricsAvailable)) set({ locked: true, sheet: null });
     },
-  }));
+
+    /** Backs up now (one run at a time); a planned backup is no longer needed. */
+    async backupNow(quiet = false) {
+      cancelPlannedBackup();
+      if (backupRunning) await backupRunning;
+      let result: BackupResult = 'off';
+      backupRunning = (async () => { result = await runBackup(deps); })();
+      try { await backupRunning; } finally { backupRunning = null; }
+      await get().refresh();
+      const msg = backupToast(result, get().settings.backup.lastError);
+      if (!quiet && msg) get().showToast(msg);
+    },
+
+    /** Restores the backup with the code and opens the app unlocked (the code proves it is the owner). */
+    async restoreFromBackup(code) {
+      try {
+        const { letters } = await restoreBackup(deps, code);
+        set({ startLetterId: null, locked: false });
+        await get().refresh();
+        get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
+        return null;
+      } catch (e) {
+        await get().refresh();
+        return e instanceof Error ? e.message : 'Wiederherstellen fehlgeschlagen.';
+      }
+    },
+  };
+  });

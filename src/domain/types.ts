@@ -94,6 +94,9 @@ export type Profile = {
 /** Default reminder offsets (spec H4, P4). */
 export type ReminderDefaults = { d7: boolean; d2: boolean; d0: boolean };
 
+/** State of the automatic encrypted backup to Google Drive. */
+export type BackupState = { enabled: boolean; account: string | null; lastBackupAt: string | null; lastError: string | null };
+
 /** App-wide settings, stored as a single row (spec P1–P6). */
 export type Settings = {
   onboardingDone: boolean;
@@ -108,6 +111,7 @@ export type Settings = {
   profile: Profile;
   signaturePath: string | null;
   customFolders: string[];
+  backup: BackupState;
 };
 
 /** Letter content for the editor, the DIN 5008 preview and sending. */

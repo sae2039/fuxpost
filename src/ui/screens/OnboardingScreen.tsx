@@ -1,9 +1,11 @@
-/** @file OnboardingScreen.tsx — First start in German: welcome, privacy consent, then first scan or the sample letter (spec O1–O3, S1). */
+/** @file OnboardingScreen.tsx — First start in German: welcome, privacy consent, then first scan or the sample letter (spec O1–O3, S1); or restore from the Google Drive backup. */
 import React, { useState } from 'react';
-import { Pressable, Text, View, StyleSheet } from 'react-native';
+import { Text, View, StyleSheet } from 'react-native';
 import { useApp } from '../../state/AppContext';
 import { Screen, Card, BodyText } from '../components/Screen';
 import { Button } from '../components/Button';
+import { CheckboxRow } from '../components/CheckboxRow';
+import { TextField } from '../components/TextField';
 import { Fuxi } from '../icons/Fuxi';
 import { Icon, type IconName } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
@@ -17,11 +19,41 @@ const PRIVACY_POINTS: { icon: IconName; text: string }[] = [
 ];
 
 /**
- * Three-step onboarding; ends with the sample letter or the import sheet.
+ * Restore step: the 12 words from the old phone bring back all letters from Google Drive.
+ * @param props onBack to the welcome step.
+ */
+const RestoreStep = ({ onBack }: { onBack: () => void }) => {
+  const c = useTheme();
+  const restore = useApp((s) => s.restoreFromBackup);
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  /** Restores; on success the app opens by itself (onboarding is then done). */
+  const submit = async () => {
+    setBusy(true);
+    setError(await restore(code));
+    setBusy(false);
+  };
+
+  return (
+    <Screen testID="screen-onboarding">
+      <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Aus Sicherung wiederherstellen</Text>
+      <BodyText muted>Melde dich mit dem Google-Konto an, in dem Fuxpost gesichert hat, und gib die 12 Wörter ein, die du beim Einrichten aufgeschrieben hast.</BodyText>
+      <TextField label="Wiederherstellungscode (12 Wörter)" value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} multiline />
+      {error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : null}
+      <Button label={busy ? 'Wird wiederhergestellt …' : 'Wiederherstellen'} icon="download" disabled={busy} onPress={() => void submit()} />
+      <Button label="Zurück" variant="ghost" onPress={onBack} />
+    </Screen>
+  );
+};
+
+/**
+ * Three-step onboarding; ends with the sample letter or the import sheet, or restores a backup.
  */
 export const OnboardingScreen = () => {
   const c = useTheme();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState<number | 'restore'>(0);
   const [consent, setConsent] = useState(false);
   const createSample = useApp((s) => s.createSample);
   const finish = useApp((s) => s.finishOnboarding);
@@ -39,6 +71,8 @@ export const OnboardingScreen = () => {
     openSheet({ kind: 'import' });
   };
 
+  if (step === 'restore') return <RestoreStep onBack={() => setStep(0)} />;
+
   if (step === 0) {
     return (
       <Screen testID="screen-onboarding">
@@ -46,6 +80,7 @@ export const OnboardingScreen = () => {
         <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Nie wieder eine Frist verpassen – und jeden Brief verstehen</Text>
         <BodyText muted>Fotografiere einen Brief. Fuxi sagt dir in einfachen Worten, was drinsteht, was du tun musst und bis wann.</BodyText>
         <Button label="Weiter" onPress={() => setStep(1)} />
+        <Button label="Aus Sicherung wiederherstellen" variant="ghost" icon="download" onPress={() => setStep('restore')} />
       </Screen>
     );
   }
@@ -62,18 +97,12 @@ export const OnboardingScreen = () => {
             </View>
           ))}
         </Card>
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: consent }}
-          accessibilityLabel="Einwilligung Datenschutz"
-          onPress={() => setConsent(!consent)}
-          style={styles.point}
-        >
-          <View style={[styles.box, { borderColor: c.accent, backgroundColor: consent ? c.accent : 'transparent' }]}>
-            {consent ? <Icon name="check" size={18} color={c.onAccent} strokeWidth={3} /> : null}
-          </View>
-          <View style={styles.pointText}><BodyText>Ich habe die Datenschutzhinweise gelesen und bin einverstanden, dass geschwärzter Brieftext zur Erklärung verarbeitet wird.</BodyText></View>
-        </Pressable>
+        <CheckboxRow
+          checked={consent}
+          onChange={setConsent}
+          label="Einwilligung Datenschutz"
+          text="Ich habe die Datenschutzhinweise gelesen und bin einverstanden, dass geschwärzter Brieftext zur Erklärung verarbeitet wird."
+        />
         <Button label="Weiter" disabled={!consent} onPress={() => setStep(2)} />
       </Screen>
     );
@@ -95,5 +124,5 @@ const styles = StyleSheet.create({
   title: { fontSize: TYPE.title, fontWeight: '800', lineHeight: 34 },
   point: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: 44 },
   pointText: { flex: 1 },
-  box: { width: 28, height: 28, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  error: { fontSize: TYPE.small, fontWeight: '700' },
 });

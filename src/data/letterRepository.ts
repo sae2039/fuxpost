@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   profile: { name: '', street: '', city: '', email: '', phone: '' },
   signaturePath: null,
   customFolders: [],
+  backup: { enabled: false, account: null, lastBackupAt: null, lastError: null },
 };
 
 type DataRow = { data: string };
@@ -114,6 +115,12 @@ export class LetterRepository {
   /** Returns the timeline of a letter in insertion order. */
   async listEvents(letterId: string): Promise<TimelineEvent[]> {
     const rows = await this.db.query<EventRow>('SELECT id, letter_id, date, kind, text FROM events WHERE letter_id = ? ORDER BY seq', [letterId]);
+    return rows.map((r) => ({ id: r.id, letterId: r.letter_id, date: r.date, kind: r.kind, text: r.text }));
+  }
+
+  /** Returns the timelines of all letters in insertion order (for the backup). */
+  async listAllEvents(): Promise<TimelineEvent[]> {
+    const rows = await this.db.query<EventRow>('SELECT id, letter_id, date, kind, text FROM events ORDER BY seq');
     return rows.map((r) => ({ id: r.id, letterId: r.letter_id, date: r.date, kind: r.kind, text: r.text }));
   }
 

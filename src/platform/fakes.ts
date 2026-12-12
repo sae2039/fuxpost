@@ -1,8 +1,9 @@
 /** @file fakes.ts — In-memory stand-ins for every device port, used by tests and the test dependency set. */
 import type {
   ScannerPort, DocumentPickerPort, OcrPort, NotificationPort, BiometricsPort, DocumentOutputPort,
-  FilePort, NetworkPort, AiClient, CryptoPort, Clock, IdGenerator,
+  FilePort, NetworkPort, AiClient, CryptoPort, Clock, IdGenerator, BackupCloudPort, BackupKeyPort,
 } from './ports';
+import { SignInCancelled } from './ports';
 
 /** Scanner that returns preset page paths. */
 export class FakeScanner implements ScannerPort {
@@ -73,11 +74,66 @@ export class FakeDocumentOutput implements DocumentOutputPort {
   async email(_to: string | null, subject: string, attachmentPath: string): Promise<void> { this.calls.push({ kind: 'email', arg: `${subject}|${attachmentPath}` }); }
 }
 
-/** File port that records deleted paths. */
+/** File port in memory: unknown paths read as their own name, written files land under file://store/. */
 export class FakeFiles implements FilePort {
   deleted: string[] = [];
+  persisted: string[] = [];
+  contents = new Map<string, Uint8Array>();
+  missing = new Set<string>();
   /** Records the deletion. */
-  async delete(path: string): Promise<void> { this.deleted.push(path); }
+  async delete(path: string): Promise<void> { this.deleted.push(path); this.contents.delete(path); }
+  /** Records the copy and keeps the path, so tests see the original paths. */
+  async persist(path: string): Promise<string> { this.persisted.push(path); return path; }
+  /** Returns stored bytes, or the path as bytes; throws for paths marked missing. */
+  async read(path: string): Promise<Uint8Array> {
+    if (this.missing.has(path)) throw new Error(`Datei fehlt: ${path}`);
+    return this.contents.get(path) ?? new TextEncoder().encode(`bild:${path}`);
+  }
+  /** Stores the bytes and returns their path. */
+  async write(name: string, data: Uint8Array): Promise<string> {
+    const path = `file://store/${name}`;
+    this.contents.set(path, data);
+    return path;
+  }
+}
+
+/** Google Drive app folder in memory, with a switchable sign-in and failure. */
+export class FakeBackupCloud implements BackupCloudPort {
+  account = 'ali@example.com';
+  cancelSignIn = false;
+  error: Error | null = null;
+  signedIn = false;
+  files = new Map<string, Uint8Array>();
+  uploads: string[] = [];
+  /** Signs in unless cancelled. */
+  async signIn(): Promise<string> {
+    if (this.cancelSignIn) throw new SignInCancelled();
+    this.signedIn = true;
+    return this.account;
+  }
+  /** Signs out. */
+  async signOut(): Promise<void> { this.signedIn = false; }
+  /** Lists the file names. */
+  async list(): Promise<string[]> { this.fail(); return [...this.files.keys()]; }
+  /** Stores a file and records the upload. */
+  async upload(name: string, data: Uint8Array): Promise<void> { this.fail(); this.files.set(name, data); this.uploads.push(name); }
+  /** Returns a file or null. */
+  async download(name: string): Promise<Uint8Array | null> { this.fail(); return this.files.get(name) ?? null; }
+  /** Deletes a file. */
+  async remove(name: string): Promise<void> { this.files.delete(name); }
+  /** Throws the preset error. */
+  private fail(): void { if (this.error) throw this.error; }
+}
+
+/** Backup key store in memory. */
+export class FakeBackupKey implements BackupKeyPort {
+  key: Uint8Array | null = null;
+  /** Returns the key. */
+  async get(): Promise<Uint8Array | null> { return this.key; }
+  /** Stores the key. */
+  async set(key: Uint8Array): Promise<void> { this.key = key; }
+  /** Removes the key. */
+  async clear(): Promise<void> { this.key = null; }
 }
 
 /** Network with a switchable online state; going online notifies listeners. */
@@ -113,6 +169,8 @@ export class FakeCrypto implements CryptoPort {
   async sha256(s: string): Promise<string> { return `sha(${s})`; }
   /** Returns increasing salts. */
   randomSalt(): string { this.salts += 1; return `salt${this.salts}`; }
+  /** Returns bytes filled with an increasing counter (deterministic, different per call). */
+  randomBytes(length: number): Uint8Array { this.salts += 1; return new Uint8Array(length).fill(this.salts % 256); }
 }
 
 /** Clock fixed to a settable time. */

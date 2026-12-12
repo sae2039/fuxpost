@@ -4,13 +4,14 @@ import { migrate } from '../../data/migrations';
 import { LetterRepository } from '../../data/letterRepository';
 import {
   FakeOcr, FakeAiClient, FakeNetwork, FakeNotifications, FakeFiles, FakeDocumentOutput, FakeCrypto, FakeClock, SequentialIds,
+  FakeBackupCloud, FakeBackupKey,
 } from '../../platform/fakes';
 import type { ServiceDeps } from '../deps';
 
 /** Service dependencies with concrete fake types, so tests can inspect them. */
 export type TestServiceDeps = ServiceDeps & {
   ocr: FakeOcr; ai: FakeAiClient; network: FakeNetwork; notifications: FakeNotifications;
-  files: FakeFiles; output: FakeDocumentOutput; clock: FakeClock;
+  files: FakeFiles; output: FakeDocumentOutput; clock: FakeClock; cloud: FakeBackupCloud; backupKey: FakeBackupKey;
 };
 
 /**
@@ -28,6 +29,8 @@ export const createServiceTestDeps = async (): Promise<TestServiceDeps> => {
     files: new FakeFiles(),
     output: new FakeDocumentOutput(),
     crypto: new FakeCrypto(),
+    cloud: new FakeBackupCloud(),
+    backupKey: new FakeBackupKey(),
     clock: new FakeClock(),
     ids: new SequentialIds(),
   };
