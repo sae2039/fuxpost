@@ -6,6 +6,7 @@ import { useApp, useDeps } from '../../state/AppContext';
 import { AI_PROVIDERS, validateConnection, type AiConnection, type AiProvider } from '../../domain/aiConnection';
 import { ConnectionTestError, saveAiConnection, testAiConnection } from '../../services/aiConnectionService';
 import { listModels } from '../../platform/ai/listModels';
+import { AI_ERROR_MESSAGES, AiError } from '../../platform/ai/aiErrors';
 import type { RootStackParamList } from '../navigation/types';
 import { Screen, Card, BodyText } from '../components/Screen';
 import { Button, IconButton } from '../components/Button';
@@ -30,7 +31,7 @@ const BRAND: Record<Exclude<AiProvider, 'custom'>, { color: string; initial: str
 };
 
 /** Result of "Verbindung testen". */
-type Probe = { state: 'idle' } | { state: 'busy' } | { state: 'ok' } | { state: 'failed'; message: string; detail: string | null };
+type Probe = { state: 'idle' } | { state: 'busy' } | { state: 'ok' } | { state: 'failed'; message: string; detail: string | null; tech: string | null };
 
 /**
  * Round badge in the colour of the provider with its initial (own server: server icon).
@@ -140,7 +141,7 @@ const KeyCard = ({ provider, value, onChange, stored }: { provider: AiProvider; 
 const MAX_MODEL_CHIPS = 12;
 
 /** Model list of the provider's server. */
-type ModelList = { models: string[]; state: 'idle' | 'loading' | 'ok' | 'failed' };
+type ModelList = { models: string[]; state: 'idle' | 'loading' | 'ok' | 'failed'; reason?: string };
 
 /**
  * Model chips (from the server when loaded, else the suggestions) with the free model field.
@@ -154,7 +155,7 @@ const ModelCard = ({ provider, value, onChange, list }: { provider: AiProvider; 
     <Card>
       <Text style={[styles.step, { color: c.text }]}>Modell</Text>
       {list.state === 'loading' ? <Text style={[styles.help, { color: c.muted }]}>Modelle werden geladen …</Text> : null}
-      {list.state === 'failed' ? <Text style={[styles.help, { color: c.muted }]}>Die Modellliste konnte nicht geladen werden. Trage den Modellnamen selbst ein.</Text> : null}
+      {list.state === 'failed' ? <Text style={[styles.help, { color: c.muted }]}>{`Die Modellliste konnte nicht geladen werden. Trage den Modellnamen selbst ein.${list.reason ? ` ${list.reason}` : ''}`}</Text> : null}
       {shown.length > 0 ? (
         <View style={styles.chips}>
           {shown.map((m) => <Chip key={m} label={m} selected={value === m} onPress={() => onChange(m)} />)}
@@ -190,8 +191,8 @@ const useModelList = (conn: AiConnection, typedKey: string, stored: boolean, onF
           if (cancelled) return;
           setList({ models, state: 'ok' });
           if (models.length > 0) onFirst(models[0]);
-        } catch {
-          if (!cancelled) setList({ models: [], state: 'failed' });
+        } catch (e) {
+          if (!cancelled) setList({ models: [], state: 'failed', reason: e instanceof AiError ? `${AI_ERROR_MESSAGES[e.kind]}${e.tech ? ` (${e.tech})` : ''}` : undefined });
         }
       })();
     }, LIST_DELAY_MS);
@@ -219,6 +220,7 @@ const ProbeResult = ({ probe }: { probe: Probe }) => {
         </View>
         <Text style={[styles.help, { color: tone.fg }]}>{probe.state === 'failed' ? probe.message : 'Fuxi hat den Probebrief verstanden.'}</Text>
         {probe.state === 'failed' && probe.detail ? <Text style={[styles.help, { color: tone.fg }]}>{`Antwort des Anbieters: ${probe.detail}`}</Text> : null}
+        {probe.state === 'failed' && probe.tech ? <Text style={[styles.help, { color: tone.fg }]}>{`Technisch: ${probe.tech}`}</Text> : null}
       </View>
     </View>
   );
@@ -265,7 +267,7 @@ const useConnectionActions = (conn: AiConnection, typedKey: string, stored: bool
     setProbe({ state: 'busy' });
     const r = await testAiConnection(conn, k, deps.fetch, models);
     if (r.ok) onModel(r.model);
-    setProbe(r.ok ? { state: 'ok' } : { state: 'failed', message: t(r.key), detail: r.detail });
+    setProbe(r.ok ? { state: 'ok' } : { state: 'failed', message: t(r.key), detail: r.detail, tech: r.tech });
   };
 
   /** Tests with the sample letter, then stores the connection; the key goes to the Keychain / Keystore. */
@@ -279,7 +281,7 @@ const useConnectionActions = (conn: AiConnection, typedKey: string, stored: bool
       try {
         return await saveAiConnection(canPreview ? { ...d, confirmSend } : d, conn, k, models);
       } catch (e) {
-        setProbe({ state: 'failed', message: errorText(e), detail: e instanceof ConnectionTestError ? e.detail : null });
+        setProbe({ state: 'failed', message: errorText(e), detail: e instanceof ConnectionTestError ? e.detail : null, tech: e instanceof ConnectionTestError ? e.tech : null });
         throw e;
       }
     }, savedToast);
