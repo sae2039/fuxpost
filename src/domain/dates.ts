@@ -72,6 +72,24 @@ export const weekdayShort = (d: Date): string => WEEKDAYS_SHORT[d.getDay()];
 export const formatTime = (d: Date): string => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 
 /**
+ * Formats a date with weekday as on the letter card ("Mi., 18.11.2026").
+ * @param d Date.
+ */
+export const formatWeekdayDate = (d: Date): string => `${weekdayShort(d)}, ${formatGerman(d)}`;
+
+/**
+ * Parses a date typed as TT.MM.JJJJ into ISO; returns null for impossible dates.
+ * @param s User input.
+ */
+export const parseGermanDate = (s: string): string | null => {
+  const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(s.trim());
+  if (!m) return null;
+  const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+  if (d.getDate() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1) return null;
+  return toIsoDate(d);
+};
+
+/**
  * Describes the remaining days until a deadline in German.
  * @param days Days left (negative = overdue).
  */
