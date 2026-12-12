@@ -20,6 +20,20 @@ describe('redact', () => {
   it('replaces a social security number', () => {
     expect(redact('SV-Nr. 65 170839 J 003').redacted).toBe('SV-Nr. [SV_NUMMER]');
   });
+  it('keeps every original when a kind occurs several times', () => {
+    const r = redact('Steuer-ID 12 345 678 901, Ehepartner 98 765 432 109; geb. 03.04.1985 und geb. 07.08.1990');
+    expect(r.redacted).toBe('Steuer-ID [STEUER_ID], Ehepartner [STEUER_ID_2]; geb. [GEBURTSDATUM] und geb. [GEBURTSDATUM_2]');
+    expect(r.tokens['[STEUER_ID]']).toBe('12 345 678 901');
+    expect(r.tokens['[STEUER_ID_2]']).toBe('98 765 432 109');
+    expect(r.tokens['[GEBURTSDATUM_2]']).toBe('07.08.1990');
+  });
+  it('uses the same placeholder for the same number', () => {
+    expect(redact('SV-Nr. 65 170839 J 003, nochmals 65 170839 J 003').redacted).toBe('SV-Nr. [SV_NUMMER], nochmals [SV_NUMMER]');
+  });
+  it('does not take phone, customer or invoice numbers for a tax id', () => {
+    const text = 'Telefon +49 211 123 456, Fax 02111234567, Kundennummer 12345678901, Rechnungs-Nr. 31 234 567 890';
+    expect(redact(text).redacted).toBe(text);
+  });
   it('keeps amounts and deadlines', () => {
     const text = 'auf 187,00 EUR festgesetzt, bis zum 18.11.2026 zu entrichten';
     expect(redact(text).redacted).toBe(text);
