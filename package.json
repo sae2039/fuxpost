@@ -46,6 +46,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.12",

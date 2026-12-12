@@ -54,9 +54,9 @@ export const FooterBar = ({ children }: { children: React.ReactNode }) => {
  * White rounded card.
  * @param props Extra style and children.
  */
-export const Card = ({ style, children }: { style?: ViewStyle; children: React.ReactNode }) => {
+export const Card = ({ style, children, testID }: { style?: ViewStyle; children: React.ReactNode; testID?: string }) => {
   const c = useTheme();
-  return <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }, style]}>{children}</View>;
+  return <View testID={testID} style={[styles.card, { backgroundColor: c.card, borderColor: c.border }, style]}>{children}</View>;
 };
 
 /**

@@ -176,6 +176,14 @@ export const ar: Dictionary = {
   'letter.done': 'تم',
   'letter.reopen': 'إعادة الفتح',
   'letter.timeline': 'السجل',
+  'reply.custom': 'صياغتي الخاصة',
+  'reply.customHint': 'اكتب بكلماتك ما تريد الرد به، وبلغتك الأم أيضًا. يحوّله Fuxi إلى رسالة ألمانية.',
+  'reply.customWrite': 'اكتب الرسالة من نصي',
+  'reply.customBusy': 'Fuxi يكتب …',
+  'reply.customPlaceholder': 'مثلًا: أحتاج وقتًا أطول للدفع.',
+  'thread.title': 'المراسلات',
+  'thread.sent': 'مُرسَل',
+  'thread.received': 'مُستلَم',
   'letter.originalLetter': 'الرسالة الأصلية',
 
   'explain.simple': 'مبسّط',
@@ -188,6 +196,8 @@ export const ar: Dictionary = {
 
   'profile.language': 'اللغة',
   'profile.languageHint': 'يعرض Fuxpost كل شيء بهذه اللغة ويشرح رسائلك بها – إضافةً إلى لغة الرسالة.',
+  'profile.explainLanguage': 'لغة الشرح',
+  'profile.explainLanguageHint': 'يشرح Fuxpost كل رسالة بهذه اللغة أيضًا، حتى لو بقي التطبيق بلغة أخرى.',
   'profile.sender': 'عنوانك كمرسل',
   'profile.signature': 'التوقيع',
   'profile.appearance': 'المظهر',

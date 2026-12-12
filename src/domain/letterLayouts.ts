@@ -40,7 +40,7 @@ const placeAndDate = (p: Profile, date: Date): string => {
 };
 
 /** How the sender block at the top looks. */
-type HeaderForm = 'bar' | 'line' | 'plain' | 'side' | 'center';
+export type HeaderForm = 'bar' | 'line' | 'plain' | 'side' | 'center';
 
 /** Look of one styled layout: font, colours, sizes and the form of the header. */
 type LayoutStyle = { header: HeaderForm; font: string; accent: string; ink: string; size: string; margin: string; spacing: string };
@@ -59,6 +59,12 @@ const LAYOUT_STYLES: Record<Exclude<LetterLayout, 'din5008'>, LayoutStyle> = {
   dezent: { header: 'line', font: SANS, accent: '#8A93A3', ink: '#2D3340', size: '11pt', margin: '20mm 25mm 0 25mm', spacing: '1.5' },
   akzentlinie: { header: 'side', font: SANS, accent: '#2563EB', ink: '#1B2437', size: '11pt', margin: '18mm 22mm 0 30mm', spacing: '1.5' },
   formal: { header: 'bar', font: SERIF, accent: '#1F2937', ink: '#111827', size: '11pt', margin: '14mm 22mm 0 25mm', spacing: '1.55' },
+};
+
+/** How a layout looks in the app (preview and picker): header form, accent colour and whether the text is set in a serif font. */
+export const LAYOUT_LOOK: Record<LetterLayout, { header: HeaderForm; accent: string; serif: boolean }> = {
+  din5008: { header: 'plain', accent: '#5B6475', serif: false },
+  ...(Object.fromEntries(Object.entries(LAYOUT_STYLES).map(([id, st]) => [id, { header: st.header, accent: st.accent, serif: st.font === SERIF }])) as Record<Exclude<LetterLayout, 'din5008'>, { header: HeaderForm; accent: string; serif: boolean }>),
 };
 
 /**

@@ -176,6 +176,14 @@ export const ru: Dictionary = {
   'letter.done': 'Сделано',
   'letter.reopen': 'Открыть снова',
   'letter.timeline': 'История',
+  'reply.custom': 'Свой текст',
+  'reply.customHint': 'Напиши своими словами, что хочешь ответить, в том числе на родном языке. Fuxi сделает из этого немецкое письмо.',
+  'reply.customWrite': 'Написать письмо из моего текста',
+  'reply.customBusy': 'Fuxi пишет …',
+  'reply.customPlaceholder': 'напр. Мне нужно больше времени на оплату.',
+  'thread.title': 'Переписка',
+  'thread.sent': 'Отправлено',
+  'thread.received': 'Получено',
   'letter.originalLetter': 'Оригинал письма',
 
   'explain.simple': 'Просто',
@@ -188,6 +196,8 @@ export const ru: Dictionary = {
 
   'profile.language': 'Язык',
   'profile.languageHint': 'Fuxpost показывает всё на этом языке и объясняет на нём твои письма – в дополнение к языку самого письма.',
+  'profile.explainLanguage': 'Язык объяснения',
+  'profile.explainLanguageHint': 'Fuxpost объясняет каждое письмо ещё и на этом языке, даже если приложение остаётся на другом.',
   'profile.sender': 'Твой адрес отправителя',
   'profile.signature': 'Подпись',
   'profile.appearance': 'Оформление',

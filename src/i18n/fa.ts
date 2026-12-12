@@ -176,6 +176,14 @@ export const fa: Dictionary = {
   'letter.done': 'انجام شد',
   'letter.reopen': 'باز کردن دوباره',
   'letter.timeline': 'روند',
+  'reply.custom': 'متن خودم',
+  'reply.customHint': 'به کلمات خودت و حتی به زبان مادری‌ات بنویس چه جوابی می‌خواهی بدهی. فاکسی از آن یک نامهٔ آلمانی می‌سازد.',
+  'reply.customWrite': 'نوشتن نامه از متن من',
+  'reply.customBusy': 'فاکسی در حال نوشتن است …',
+  'reply.customPlaceholder': 'مثلاً برای پرداخت به زمان بیشتری نیاز دارم.',
+  'thread.title': 'مکاتبات',
+  'thread.sent': 'ارسال‌شده',
+  'thread.received': 'دریافتی',
   'letter.originalLetter': 'نامهٔ اصلی',
 
   'explain.simple': 'ساده',
@@ -188,6 +196,8 @@ export const fa: Dictionary = {
 
   'profile.language': 'زبان',
   'profile.languageHint': 'Fuxpost همه‌چیز را به این زبان نشان می‌دهد و نامه‌هایت را به آن توضیح می‌دهد – علاوه بر زبان خود نامه.',
+  'profile.explainLanguage': 'زبان توضیح',
+  'profile.explainLanguageHint': 'فاکس‌پست هر نامه را علاوه بر آن به این زبان هم توضیح می‌دهد، حتی اگر برنامه به زبان دیگری باشد.',
   'profile.sender': 'نشانی فرستندهٔ تو',
   'profile.signature': 'امضا',
   'profile.appearance': 'نمایش',

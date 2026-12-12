@@ -20,7 +20,7 @@ describe('S3 start screen', () => {
     await renderApp(await seededDeps({ letters, senders: [makeSender()] }));
     await fireEvent.press(await screen.findByText('Jetzt erledigen'));
     expect(await screen.findByText('Was muss ich tun?')).toBeTruthy();
-    expect(within(screen.getByTestId('screen-letter')).getByText('Kfz-Steuer 2027')).toBeTruthy();
+    expect(within(screen.getByTestId('screen-letter')).getByRole('header', { name: 'Kfz-Steuer 2027' })).toBeTruthy();
   });
   it('shows the empty state', async () => {
     await renderApp(await seededDeps({ letters: [makeLetter({ status: 'done' })], senders: [makeSender()] }));

@@ -10,6 +10,15 @@ import { de } from '../i18n/de';
 import type { MessageKey } from '../i18n/translate';
 import { UserError } from '../domain/userError';
 
+/** The connection test failed; carries the provider's short message (never the key) for the form. */
+export class ConnectionTestError extends UserError {
+  /** @param key Message key of the failure. @param detail Short provider message or null. */
+  constructor(key: MessageKey, public readonly detail: string | null) {
+    super(key);
+    this.name = 'ConnectionTestError';
+  }
+}
+
 /** Fixed sample letter without any real person's data, used by "Verbindung testen". */
 const PROBE_LETTER = [
   'Stadtwerke Musterstadt GmbH, Hauptstraße 1, 12345 Musterstadt',
@@ -81,7 +90,7 @@ export const saveAiConnection = async (deps: ServiceDeps, conn: AiConnection, ke
   const error = validateConnection(conn, key);
   if (error) throw new Error(error);
   const probe = await testAiConnection(conn, key, deps.fetch, candidates);
-  if (!probe.ok) throw new UserError(probe.key);
+  if (!probe.ok) throw new ConnectionTestError(probe.key, probe.detail);
   const trimmed = key.trim();
   if (trimmed) await deps.aiKey.set(trimmed);
   else await deps.aiKey.clear();

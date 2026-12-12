@@ -1,7 +1,7 @@
 /** @file i18n.ts — UI hooks for the active language: the language itself, the translate function and the writing direction. */
 import { useCallback } from 'react';
 import { useApp, useDeps } from '../state/AppContext';
-import { isRtl, resolveLanguage, type Language } from '../i18n/languages';
+import { isRtl, resolveExplanationLanguage, resolveLanguage, type Language } from '../i18n/languages';
 import { translate, type MessageKey, type MessageVars } from '../i18n/translate';
 import { UserError } from '../domain/userError';
 import { de } from '../i18n/de';
@@ -17,6 +17,16 @@ export const useLanguage = (): Language => {
   const setting = useApp((s) => s.settings.language);
   const { locale } = useDeps();
   return resolveLanguage(setting, locale);
+};
+
+/**
+ * The language letters are explained in (second explanation): own choice, else the active language.
+ */
+export const useExplanationLanguage = (): Language => {
+  const explanation = useApp((s) => s.settings.explanationLanguage);
+  const app = useApp((s) => s.settings.language);
+  const { locale } = useDeps();
+  return resolveExplanationLanguage(explanation, app, locale);
 };
 
 /**

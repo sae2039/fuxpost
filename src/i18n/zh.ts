@@ -176,6 +176,14 @@ export const zh: Dictionary = {
   'letter.done': '完成',
   'letter.reopen': '重新打开',
   'letter.timeline': '记录',
+  'reply.custom': '自己的表述',
+  'reply.customHint': '用你自己的话写下想回复的内容，母语也可以。Fuxi 会把它变成一封德语信。',
+  'reply.customWrite': '根据我的文字写信',
+  'reply.customBusy': 'Fuxi 正在写信 …',
+  'reply.customPlaceholder': '例如：我需要更多时间付款。',
+  'thread.title': '往来信件',
+  'thread.sent': '已发送',
+  'thread.received': '已收到',
   'letter.originalLetter': '原始信件',
 
   'explain.simple': '简单',
@@ -188,6 +196,8 @@ export const zh: Dictionary = {
 
   'profile.language': '语言',
   'profile.languageHint': 'Fuxpost 会用这种语言显示所有内容并解释你的信件——此外还有信件本身的语言。',
+  'profile.explainLanguage': '说明语言',
+  'profile.explainLanguageHint': '即使应用保持其他语言，Fuxpost 也会用这种语言额外解释每封信。',
   'profile.sender': '你的寄件人信息',
   'profile.signature': '签名',
   'profile.appearance': '外观',

@@ -14,6 +14,7 @@ import { SIGNATURE_BOX } from '../components/SignaturePad';
 import { BackupSection } from './BackupSection';
 import { AiConnectionSection } from './AiConnectionSection';
 import { LanguagePicker } from '../components/LanguagePicker';
+import { LayoutPicker } from '../components/LayoutPicker';
 import { useTheme } from '../theme/useTheme';
 import { useT } from '../i18n';
 import { TYPE } from '../theme/tokens';
@@ -88,6 +89,16 @@ export const ProfileScreen = () => {
       <Card>
         <BodyText muted>{t('profile.languageHint')}</BodyText>
         <LanguagePicker />
+      </Card>
+      <SectionTitle>{t('profile.explainLanguage')}</SectionTitle>
+      <Card>
+        <BodyText muted>{t('profile.explainLanguageHint')}</BodyText>
+        <LanguagePicker field="explanationLanguage" />
+      </Card>
+
+      <SectionTitle>{t('editor.layout')}</SectionTitle>
+      <Card>
+        <LayoutPicker layout={settings.letterLayout} onChange={(l) => void updateSettings({ letterLayout: l })} />
       </Card>
 
       <SectionTitle>{t('profile.sender')}</SectionTitle>

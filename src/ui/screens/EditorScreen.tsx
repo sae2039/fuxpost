@@ -1,11 +1,11 @@
-/** @file EditorScreen.tsx — Letter editor: AI-draft badge, recipient/subject/text fields, four rewrite styles, three layouts with preview, send button (spec W6–W8, K7–K9, F1). */
+/** @file EditorScreen.tsx — Letter editor: AI-draft badge, recipient/subject/text fields, four rewrite styles, ten layouts with preview, send button (spec W6–W8, K7–K9, F1). */
 import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useApp } from '../../state/AppContext';
 import type { DraftContent } from '../../domain/types';
 import type { DraftStyle } from '../../domain/draft';
-import { LETTER_LAYOUTS, type LetterLayout } from '../../domain/letterLayouts';
+import type { LetterLayout } from '../../domain/letterLayouts';
 import type { RootStackParamList } from '../navigation/types';
 import { buildDraft } from '../draftSource';
 import { Screen, FooterBar, SmallText } from '../components/Screen';
@@ -17,6 +17,7 @@ import { LetterPreview } from '../components/LetterPreview';
 import { useLetterData } from '../hooks';
 import { useT } from '../i18n';
 import type { MessageKey } from '../../i18n/translate';
+import { LayoutPicker } from '../components/LayoutPicker';
 
 const STYLES: { style: DraftStyle; label: MessageKey }[] = [
   { style: 'standard', label: 'style.standard' },
@@ -24,10 +25,6 @@ const STYLES: { style: DraftStyle; label: MessageKey }[] = [
   { style: 'politer', label: 'style.politer' },
   { style: 'simpler', label: 'style.simpler' },
 ];
-const LAYOUT_LABEL: Record<LetterLayout, MessageKey> = {
-  din5008: 'layout.din5008', modern: 'layout.modern', minimal: 'layout.minimal', klassisch: 'layout.klassisch', elegant: 'layout.elegant', nordisch: 'layout.nordisch',
-  kompakt: 'layout.kompakt', dezent: 'layout.dezent', akzentlinie: 'layout.akzentlinie', formal: 'layout.formal',
-};
 const EMPTY_DRAFT: DraftContent = { to: '', subject: '', body: '' };
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Editor'>;
@@ -41,9 +38,7 @@ const LayoutChips = ({ layout, onChange }: { layout: LetterLayout; onChange: (l:
   return (
     <>
       <SmallText>{t('editor.layout')}</SmallText>
-      <View style={styles.row}>
-        {LETTER_LAYOUTS.map((l) => <Chip key={l} label={t(LAYOUT_LABEL[l])} selected={layout === l} onPress={() => onChange(l)} />)}
-      </View>
+      <LayoutPicker layout={layout} onChange={onChange} />
     </>
   );
 };

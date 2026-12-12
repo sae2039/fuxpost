@@ -176,6 +176,14 @@ export const en: Dictionary = {
   'letter.done': 'Done',
   'letter.reopen': 'Reopen',
   'letter.timeline': 'History',
+  'reply.custom': 'Own wording',
+  'reply.customHint': 'Write in your own words what you want to reply – also in your mother tongue. Fuxi turns it into a German letter.',
+  'reply.customWrite': 'Write letter from my text',
+  'reply.customBusy': 'Fuxi is writing …',
+  'reply.customPlaceholder': 'e.g. I need more time to pay.',
+  'thread.title': 'Conversation',
+  'thread.sent': 'Sent',
+  'thread.received': 'Received',
   'letter.originalLetter': 'Original letter',
 
   'explain.simple': 'Simple',
@@ -188,6 +196,8 @@ export const en: Dictionary = {
 
   'profile.language': 'Language',
   'profile.languageHint': 'Fuxpost shows everything in this language and explains your letters in it – in addition to the language of the letter.',
+  'profile.explainLanguage': 'Explanation language',
+  'profile.explainLanguageHint': 'Fuxpost also explains every letter in this language, even when the app stays in another language.',
   'profile.sender': 'Your sender address',
   'profile.signature': 'Signature',
   'profile.appearance': 'Appearance',

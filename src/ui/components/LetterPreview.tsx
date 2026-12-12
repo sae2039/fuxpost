@@ -1,9 +1,9 @@
-/** @file LetterPreview.tsx — Always-light paper preview of a letter in one of the three layouts (DIN 5008, Modern, Schlicht); mirrors renderLetterHtml of the PDF. */
+/** @file LetterPreview.tsx — Always-light paper preview of a letter in one of the ten layouts; mirrors renderLetterHtml of the PDF. */
 import React from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { DraftContent, Profile } from '../../domain/types';
-import { MODERN_ACCENT, type LetterLayout } from '../../domain/letterLayouts';
+import { LAYOUT_LOOK, MODERN_ACCENT, type LetterLayout } from '../../domain/letterLayouts';
 import { formatGerman } from '../../domain/dates';
 import { SIGNATURE_BOX } from './SignaturePad';
 
@@ -110,12 +110,41 @@ const Minimal = ({ draft, profile, signaturePath, date, reference }: PreviewProp
 );
 
 /**
+ * The other styled layouts (Klassisch, Elegant, Nordisch, Kompakt, Dezent, Akzentlinie, Formell): header form, accent colour and font come from LAYOUT_LOOK.
+ * @param props Preview inputs.
+ */
+const Styled = ({ layout, draft, profile, signaturePath, date, reference }: PreviewProps) => {
+  const look = LAYOUT_LOOK[layout];
+  const font = look.serif ? { fontFamily: 'serif' } : null;
+  const contact = [profile.street, profile.city, profile.phone, profile.email].filter(Boolean).join(' · ');
+  const centered = look.header === 'center';
+  return (
+    <View testID={`preview-${layout}`} style={[styles.paper, look.header === 'side' ? { borderLeftWidth: 4, borderLeftColor: look.accent } : null]}>
+      {look.header === 'plain' ? (
+        <Text style={[styles.minimalSender, font]}>{[profile.name, profile.street, profile.city].filter(Boolean).join('\n')}</Text>
+      ) : (
+        <View style={[styles.styledHead, { borderBottomColor: look.accent }, look.header === 'bar' ? { backgroundColor: look.accent, marginHorizontal: -22, marginTop: -22, paddingHorizontal: 22, paddingTop: 16 } : null, centered ? { alignItems: 'center' } : null]}>
+          <Text style={[styles.styledName, font, look.header === 'bar' ? { color: '#FFFFFF' } : null]}>{profile.name}</Text>
+          <Text style={[styles.styledContact, { color: look.header === 'bar' ? '#FFFFFF' : look.accent }]}>{contact}</Text>
+        </View>
+      )}
+      <Text style={[styles.addressPlain, font]}>{draft.to}</Text>
+      <Text style={[styles.senderLine, font]}>{`${placeDate(profile, date)}${reference ? ` · Ihr Zeichen: ${reference}` : ''}`}</Text>
+      <Text style={[styles.subject, font, { borderLeftWidth: 3, borderColor: look.accent, paddingLeft: 8 }]}>{draft.subject}</Text>
+      <Text style={[styles.body, font]}>{draft.body}</Text>
+      <Signature path={signaturePath} />
+    </View>
+  );
+};
+
+/**
  * Paper preview of the chosen layout.
  * @param props Layout, draft, profile, signature path, date and the letter reference.
  */
 export const LetterPreview = (props: PreviewProps) => {
   if (props.layout === 'modern') return <Modern {...props} />;
   if (props.layout === 'minimal') return <Minimal {...props} />;
+  if (props.layout !== 'din5008') return <Styled {...props} />;
   return <Din5008 {...props} />;
 };
 
@@ -135,6 +164,9 @@ const styles = StyleSheet.create({
   bar: { backgroundColor: MODERN_ACCENT, paddingHorizontal: 22, paddingVertical: 14, gap: 2 },
   barName: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   barLine: { color: '#FFFFFF', fontSize: 10 },
+  styledHead: { borderBottomWidth: 1, paddingBottom: 8, gap: 2 },
+  styledName: { fontSize: 16, fontWeight: '800', color: INK },
+  styledContact: { fontSize: 10 },
   minimalSender: { fontSize: 11, lineHeight: 16, color: MUTED },
   subject: { fontSize: 13, fontWeight: '800', color: INK, marginTop: 6 },
   subjectAccent: { borderLeftWidth: 3, borderColor: MODERN_ACCENT, paddingLeft: 8 },

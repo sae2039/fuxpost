@@ -175,6 +175,14 @@ export const de = {
   'letter.done': 'Erledigt',
   'letter.reopen': 'Wieder öffnen',
   'letter.timeline': 'Verlauf',
+  'reply.custom': 'Eigene Formulierung',
+  'reply.customHint': 'Schreib in deinen Worten, was du antworten möchtest – auch in deiner Muttersprache. Fuxi macht daraus einen deutschen Brief.',
+  'reply.customWrite': 'Brief aus meinem Text schreiben',
+  'reply.customBusy': 'Fuxi schreibt …',
+  'reply.customPlaceholder': 'z. B. Ich brauche mehr Zeit zum Zahlen.',
+  'thread.title': 'Briefwechsel',
+  'thread.sent': 'Gesendet',
+  'thread.received': 'Erhalten',
   'letter.originalLetter': 'Original-Brief',
 
   'explain.simple': 'Einfach',
@@ -187,6 +195,8 @@ export const de = {
 
   'profile.language': 'Sprache',
   'profile.languageHint': 'In dieser Sprache zeigt Fuxpost alles an und erklärt deine Briefe – zusätzlich zur Sprache des Briefs.',
+  'profile.explainLanguage': 'Sprache der Erklärung',
+  'profile.explainLanguageHint': 'Fuxpost erklärt jeden Brief zusätzlich in dieser Sprache, auch wenn die App auf Deutsch bleibt.',
   'profile.sender': 'Dein Absender',
   'profile.signature': 'Unterschrift',
   'profile.appearance': 'Darstellung',

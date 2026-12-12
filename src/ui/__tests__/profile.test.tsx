@@ -1,4 +1,6 @@
 /** @file profile.test.tsx — Profile tab (F1): profile data, signature pad, switches, app lock PIN, delete all data. */
+import { translate } from '../../i18n/translate';
+import '../../i18n';
 import { screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { renderApp, seededDeps } from '../testing/renderApp';
 import { makeLetter, makeSender } from '../../domain/__tests__/fixtures';
@@ -100,5 +102,24 @@ describe('F1 profile', () => {
     await fireEvent.press(await p.findByText('Endgültig löschen'));
     expect(await screen.findByText('Nie wieder eine Frist verpassen – und jeden Brief verstehen')).toBeTruthy();
     expect(await deps.repo.listLetters()).toEqual([]);
+  });
+});
+
+describe('explanation language', () => {
+  it('erklaerungssprache_waehlen_app_bleibt_deutsch', async () => {
+    const deps = await seededDeps();
+    await renderApp(deps);
+    await fireEvent.press(await screen.findByLabelText('Profil'));
+    const picker = within(await screen.findByTestId('picker-explanationLanguage'));
+    await fireEvent.press(picker.getByLabelText('فارسی'));
+    await waitFor(async () => expect((await deps.repo.getSettings()).explanationLanguage).toBe('fa'));
+    expect((await deps.repo.getSettings()).language).toBeNull();
+  });
+  it('ohne_wahl_wie_app_sprache', async () => {
+    const deps = await seededDeps({ settings: { language: 'fa' } });
+    await renderApp(deps);
+    await fireEvent.press(await screen.findByLabelText(translate('fa', 'tab.profile')));
+    const picker = within(await screen.findByTestId('picker-explanationLanguage'));
+    expect(picker.getByLabelText('فارسی').props.accessibilityState?.selected).toBe(true);
   });
 });

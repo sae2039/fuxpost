@@ -101,6 +101,60 @@ describe('K8 new letter', () => {
   });
 });
 
+describe('reply in own words', () => {
+  /** Opens the reply screen of the tax letter. */
+  const openReply = async () => {
+    await fireEvent.press(await screen.findByText('Kfz-Steuer 2027'));
+    await fireEvent.press(within(await screen.findByTestId('screen-letter')).getByText('Antworten'));
+  };
+  const connection = { provider: 'openai' as const, model: 'gpt-4.1-mini', baseUrl: null };
+  it('eigener_text_wird_zum_brief', async () => {
+    const deps = await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile, aiConnection: connection, privacyMode: false } });
+    deps.ai.responses.letter_writing = { to: 'Hauptzollamt Düsseldorf', subject: 'Mehr Zeit', body: 'Sehr geehrte Damen und Herren,\n\nich brauche mehr Zeit.' };
+    await renderApp(deps);
+    await openReply();
+    expect(screen.getByLabelText('Brief aus meinem Text schreiben').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.changeText(await screen.findByLabelText('Eigene Formulierung'), 'من به زمان بیشتری نیاز دارم');
+    await fireEvent.press(screen.getByLabelText('Brief aus meinem Text schreiben'));
+    const editor = within(await screen.findByTestId('screen-editor'));
+    expect(editor.getByLabelText('Betreff').props.value).toBe('Mehr Zeit');
+    expect(deps.ai.received[0]).toContain('من به زمان بیشتری نیاز دارم');
+    expect(deps.ai.received[0]).toContain('Kfz-Steuer 2027');
+  });
+  it('eigener_text_ohne_ki_verbindung', async () => {
+    await renderApp(await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile } }));
+    await openReply();
+    await fireEvent.changeText(await screen.findByLabelText('Eigene Formulierung'), 'Ich brauche mehr Zeit');
+    await fireEvent.press(screen.getByLabelText('Brief aus meinem Text schreiben'));
+    expect(await screen.findByText('Dafür braucht Fuxpost eine KI-Verbindung.')).toBeTruthy();
+    expect(screen.queryByTestId('screen-editor')).toBeNull();
+  });
+  it('vordefinierte_reaktionen_bleiben', async () => {
+    await renderApp(await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile } }));
+    await openReply();
+    expect(await screen.findByText('Ratenzahlung anfragen')).toBeTruthy();
+  });
+});
+
+describe('layout picker', () => {
+  it('zehn_vorlagen_mit_vorschau', async () => {
+    await renderApp(await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile } }));
+    await replyWithInstallments();
+    const editor = within(screen.getByTestId('screen-editor'));
+    for (const id of ['din5008', 'modern', 'minimal', 'klassisch', 'elegant', 'nordisch', 'kompakt', 'dezent', 'akzentlinie', 'formal']) expect(editor.getByTestId(`layout-${id}`)).toBeTruthy();
+    await fireEvent.press(editor.getByTestId('layout-elegant'));
+    await fireEvent.press(editor.getByText('Vorschau'));
+    expect(editor.getByTestId('preview-elegant')).toBeTruthy();
+  });
+  it('vorlage_im_profil_als_standard', async () => {
+    const deps = await seededDeps({ settings: { profile: sampleProfile } });
+    await renderApp(deps);
+    await fireEvent.press(await screen.findByLabelText('Profil'));
+    await fireEvent.press(within(await screen.findByTestId('screen-profile')).getByTestId('layout-nordisch'));
+    await waitFor(async () => expect((await deps.repo.getSettings()).letterLayout).toBe('nordisch'));
+  });
+});
+
 describe('F1 letter layouts', () => {
   it('previews and sends the modern layout', async () => {
     const deps = await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile } });

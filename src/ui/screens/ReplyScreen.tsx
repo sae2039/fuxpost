@@ -1,10 +1,15 @@
-/** @file ReplyScreen.tsx — Reply to a letter: options that fit the letter type, then 1–2 chip questions, then "Brief schreiben lassen" (spec W1–W3, K7). */
+/** @file ReplyScreen.tsx — Reply to a letter: options that fit the letter type, then 1–2 chip questions, then "Brief schreiben lassen" (spec W1–W3, K7); or the user's own words, which the AI turns into the German letter. */
 import React, { useState } from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { replyOptionsFor, REPLY_OPTION_LABEL, REPLY_QUESTIONS, NEUTRALITY_NOTE, type ReplyOption } from '../../domain/templates';
 import type { RootStackParamList } from '../navigation/types';
-import { Screen, Card } from '../components/Screen';
+import { useApp } from '../../state/AppContext';
+import { writeLetterWithAi } from '../../services/letterWriter';
+import type { Letter } from '../../domain/types';
+import { Screen, Card, BodyText, SmallText } from '../components/Screen';
+import { TextField } from '../components/TextField';
+import { useRootNavigation } from '../navigation/rootNavigation';
 import { useT } from '../i18n';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
@@ -14,6 +19,44 @@ import { TYPE } from '../theme/tokens';
 import { useLetter, useOpenEditor, useSender } from '../hooks';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Reply'>;
+
+/**
+ * "Eigene Formulierung": the user writes in their own words (any language); the AI makes the German letter.
+ * @param props The letter that is answered.
+ */
+const CustomReply = ({ letter }: { letter: Letter }) => {
+  const t = useT();
+  const connected = useApp((s) => Boolean(s.settings.aiConnection));
+  const run = useApp((s) => s.run);
+  const openEditor = useOpenEditor();
+  const nav = useRootNavigation();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [needAi, setNeedAi] = useState(false);
+
+  /** Writes the letter from the user's text and opens it in the editor. */
+  const write = async () => {
+    if (!connected) { setNeedAi(true); return; }
+    setBusy(true);
+    const draft = await run((d) => writeLetterWithAi(d, text, { title: letter.title, text: letter.originalText }));
+    setBusy(false);
+    if (draft) openEditor({ kind: 'ai', draft });
+  };
+
+  return (
+    <Card>
+      <TextField label={t('reply.custom')} value={text} onChangeText={setText} multiline placeholder={t('reply.customPlaceholder')} />
+      <SmallText>{t('reply.customHint')}</SmallText>
+      <Button label={busy ? t('reply.customBusy') : t('reply.customWrite')} icon="sparkle" disabled={busy || !text.trim()} onPress={() => void write()} />
+      {needAi ? (
+        <>
+          <BodyText>{t('newLetter.needAi')}</BodyText>
+          <Button label={t('newLetter.connectAi')} variant="secondary" icon="sparkle" onPress={() => nav.openAiConnect()} />
+        </>
+      ) : null}
+    </Card>
+  );
+};
 
 /**
  * Reply screen; keeps option and answers while the editor is open.
@@ -50,6 +93,7 @@ export const ReplyScreen = ({ route, navigation }: Props) => {
               <Icon name="chevronRight" color={c.muted} />
             </Pressable>
           ))}
+          <CustomReply letter={letter} />
           <Text style={[styles.small, { color: c.muted }]}>{NEUTRALITY_NOTE}</Text>
         </>
       ) : (

@@ -4,6 +4,8 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useApp } from '../../state/AppContext';
 import { SEND_WAY_LABEL } from '../../services/sendService';
 import { formatGerman, formatTime } from '../../domain/dates';
+import { buildFreeThread, buildThread } from '../../domain/thread';
+import { ChatThread } from '../components/ChatThread';
 import type { RootStackParamList } from '../navigation/types';
 import { Screen, SmallText } from '../components/Screen';
 import { Button } from '../components/Button';
@@ -24,8 +26,13 @@ export const SentLetterScreen = ({ route, navigation }: Props) => {
   const profile = useApp((s) => s.settings.profile);
   const signaturePath = useApp((s) => s.settings.signaturePath);
   const letter = useApp((s) => (record?.letterId ? s.letters.find((l) => l.id === record.letterId) : undefined));
+  const letters = useApp((s) => s.letters);
+  const sent = useApp((s) => s.sent);
+  const senders = useApp((s) => s.senders);
   if (!record) return <Screen testID="screen-sent-letter" title={t('sentLetter.title')} onBack={() => navigation.goBack()}>{null}</Screen>;
   const at = new Date(record.sentAt);
+  const senderNames = Object.fromEntries(senders.map((s) => [s.id, s.name]));
+  const thread = letter ? buildThread({ letter, letters, drafts: sent }) : buildFreeThread({ draft: record, letters, drafts: sent, senderNames });
 
   return (
     <Screen testID="screen-sent-letter" title={record.subject || t('sentLetter.title')} onBack={() => navigation.goBack()}>
@@ -38,6 +45,7 @@ export const SentLetterScreen = ({ route, navigation }: Props) => {
         date={at}
         reference={letter?.reference ?? null}
       />
+      <ChatThread entries={thread} currentId={record.id} onOpen={(e) => (e.kind === 'sent' ? nav.openSentLetter(e.id) : nav.openLetter(e.id))} />
       {letter ? <Button label={t('sent.toLetter')} variant="secondary" onPress={() => nav.openLetter(letter.id)} /> : null}
     </Screen>
   );

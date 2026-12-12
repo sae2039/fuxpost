@@ -176,6 +176,14 @@ export const tr: Dictionary = {
   'letter.done': 'Tamamlandı',
   'letter.reopen': 'Yeniden aç',
   'letter.timeline': 'Geçmiş',
+  'reply.custom': 'Kendi ifadem',
+  'reply.customHint': 'Ne yanıtlamak istediğini kendi sözlerinle, ana dilinde de yazabilirsin. Fuxi bunu Almanca bir mektuba çevirir.',
+  'reply.customWrite': 'Mektubu metnimden yaz',
+  'reply.customBusy': 'Fuxi yazıyor …',
+  'reply.customPlaceholder': 'örn. Ödemek için daha fazla zamana ihtiyacım var.',
+  'thread.title': 'Yazışma',
+  'thread.sent': 'Gönderildi',
+  'thread.received': 'Alındı',
   'letter.originalLetter': 'Orijinal mektup',
 
   'explain.simple': 'Basit',
@@ -188,6 +196,8 @@ export const tr: Dictionary = {
 
   'profile.language': 'Dil',
   'profile.languageHint': 'Fuxpost her şeyi bu dilde gösterir ve mektuplarını bu dilde açıklar – mektubun kendi diline ek olarak.',
+  'profile.explainLanguage': 'Açıklama dili',
+  'profile.explainLanguageHint': 'Fuxpost uygulama başka bir dilde kalsa bile her mektubu ayrıca bu dilde açıklar.',
   'profile.sender': 'Gönderen bilgilerin',
   'profile.signature': 'İmza',
   'profile.appearance': 'Görünüm',

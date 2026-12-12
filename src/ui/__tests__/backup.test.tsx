@@ -65,6 +65,15 @@ describe('backup in the profile', () => {
     expect(await screen.findByText(/app\.fuxpost mit dem SHA-1/)).toBeTruthy();
     expect(screen.queryByTestId('sheet-backupCode')).toBeNull();
   });
+  it('explains access_denied (Google project in test mode) with the way out', async () => {
+    const deps = await seededDeps();
+    deps.cloud.signIn = async () => { throw new UserError('backup.accessDenied'); };
+    const p = await openProfile(deps);
+    await fireEvent.press(p.getByText('Automatische Sicherung einrichten'));
+    expect(await screen.findByText(/Testnutzer/)).toBeTruthy();
+    expect(screen.getByText(/docs\/google-backup-setup\.md/)).toBeTruthy();
+    expect(screen.queryByTestId('sheet-backupCode')).toBeNull();
+  });
   it('backs up on request and shows the last error', async () => {
     const { deps } = await depsWithBackup();
     const p = await openProfile(deps);

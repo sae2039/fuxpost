@@ -11,7 +11,7 @@ describe('language', () => {
     const deps = await seededDeps();
     await renderApp(deps);
     await fireEvent.press(await screen.findByLabelText('Profil'));
-    await fireEvent.press(within(await screen.findByTestId('screen-profile')).getByLabelText('فارسی'));
+    await fireEvent.press(within(await screen.findByTestId('picker-language')).getByLabelText('فارسی'));
     expect(await screen.findByLabelText(translate('fa', 'tab.archive'))).toBeTruthy();
     expect(screen.getByTestId('screen-profile').props.style).toEqual(expect.objectContaining({ direction: 'rtl' }));
     expect((await deps.repo.getSettings()).language).toBe('fa');
@@ -19,7 +19,7 @@ describe('language', () => {
   it('switches the app to English', async () => {
     await renderApp(await seededDeps());
     await fireEvent.press(await screen.findByLabelText('Profil'));
-    await fireEvent.press(within(await screen.findByTestId('screen-profile')).getByLabelText('English'));
+    await fireEvent.press(within(await screen.findByTestId('picker-language')).getByLabelText('English'));
     expect(await screen.findByLabelText('Archive')).toBeTruthy();
     expect(screen.getByTestId('screen-profile').props.style).toEqual(expect.objectContaining({ direction: 'ltr' }));
   });

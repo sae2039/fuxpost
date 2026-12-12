@@ -8,7 +8,7 @@ import { toIsoDate } from '../domain/dates';
 import { logEvent, type ServiceDeps } from './deps';
 import { AiError, type AiErrorKind } from '../platform/ai/aiErrors';
 import { analysisTask } from '../domain/aiTasks';
-import { resolveLanguage, type Language } from '../i18n/languages';
+import { resolveExplanationLanguage, resolveLanguage, type Language } from '../i18n/languages';
 
 /** Minimum OCR confidence before text may go to the AI in privacy mode. */
 const MIN_OCR_CONFIDENCE = 0.55;
@@ -67,10 +67,11 @@ const analyzeSafely = async (deps: ServiceDeps, text: string, settings: Settings
   const { redacted, tokens } = textForAi(text, settings);
   if (!(await previewAccepted(deps, redacted, settings))) return null;
   try {
-    const task = analysisTask(redacted, resolveLanguage(settings.language, deps.locale));
+    const native = resolveExplanationLanguage(settings.explanationLanguage, settings.language, deps.locale);
+    const task = analysisTask(redacted, native);
     const restored = restoreAnalysis(parseAnalysis(await deps.ai.generateJson(task)), tokens);
     await rememberAiError(deps, null);
-    return { result: restored.analysis, unknownGroups: new Set(restored.unknown.map((u) => u.group)), native: resolveLanguage(settings.language, deps.locale) };
+    return { result: restored.analysis, unknownGroups: new Set(restored.unknown.map((u) => u.group)), native };
   } catch (e) {
     if (e instanceof AiError && !PASSING_ERRORS.includes(e.kind)) await rememberAiError(deps, e.key);
     return null;

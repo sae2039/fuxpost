@@ -202,3 +202,85 @@ describe('preview before the first send', () => {
     expect(screen.queryByTestId('sheet-aiPreview')).toBeNull();
   });
 });
+
+/**
+ * Fetch fake of an OpenAI-compatible server: GET /models lists the models, POST answers the sample letter
+ * unless the model is in `unknown` (then 404) or `chatStatus` is not 200.
+ * @param o models listed, unknown models, status of the model list, status and body of failing chat requests.
+ */
+const serverFetch = (o: { models: string[]; unknown?: string[]; listStatus?: number; chatStatus?: number; chatBody?: string }): typeof fetch =>
+  (async (url: string, init: RequestInit) => {
+    if ((init.method ?? 'GET') === 'GET') return { ok: (o.listStatus ?? 200) === 200, status: o.listStatus ?? 200, text: async () => JSON.stringify({ data: o.models.map((id) => ({ id })) }) } as Response;
+    const model = (JSON.parse(String(init.body)) as { model: string }).model;
+    if (o.unknown?.includes(model)) return { ok: false, status: 404, text: async () => '{"error":{"message":"model not found"}}' } as Response;
+    if ((o.chatStatus ?? 200) !== 200) return { ok: false, status: o.chatStatus, text: async () => o.chatBody ?? '{}' } as Response;
+    return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: JSON.stringify(probeAnswer()) } }] }) } as Response;
+  }) as unknown as typeof fetch;
+
+/**
+ * Opens the OpenAI form and types a key.
+ * @param deps Test dependencies.
+ */
+const openOpenAiForm = async (deps: TestAppDeps) => {
+  const a = await openAssistant(deps);
+  await fireEvent.press(a.getByText('OpenAI'));
+  await fireEvent.changeText(await a.findByLabelText('API-Schlüssel'), 'sk-test');
+  return a;
+};
+
+describe('models from the provider server', () => {
+  it('modelle_vom_server', async () => {
+    const deps = await seededDeps();
+    deps.fetch = serverFetch({ models: ['gpt-server-1', 'gpt-server-2', 'text-embedding-x'] });
+    const a = await openOpenAiForm(deps);
+    const first = await a.findByLabelText('gpt-server-1', {}, { timeout: 3000 });
+    expect(first.props.accessibilityState?.selected).toBe(true);
+    expect(a.getByLabelText('gpt-server-2').props.accessibilityState?.selected).toBe(false);
+    expect(a.queryByLabelText('text-embedding-x')).toBeNull();
+    expect(a.queryByLabelText('gpt-5.4-nano')).toBeNull();
+    expect(a.getByLabelText('Modellname').props.value).toBe('gpt-server-1');
+  });
+  it('liste_fehlt_manuell', async () => {
+    const deps = await seededDeps();
+    deps.fetch = serverFetch({ models: [], listStatus: 401 });
+    const a = await openOpenAiForm(deps);
+    expect(await a.findByText(/Die Modellliste konnte nicht geladen werden/, {}, { timeout: 3000 })).toBeTruthy();
+    expect(a.getByLabelText('Modellname')).toBeTruthy();
+  });
+  it('speichern_nimmt_funktionierendes_modell', async () => {
+    const deps = await seededDeps();
+    deps.fetch = serverFetch({ models: ['gpt-old', 'gpt-new'], unknown: ['gpt-old'] });
+    const a = await openOpenAiForm(deps);
+    await a.findByLabelText('gpt-old', {}, { timeout: 3000 });
+    await fireEvent.press(a.getByText('Speichern'));
+    await waitFor(async () => expect((await deps.repo.getSettings()).aiConnection?.model).toBe('gpt-new'));
+  });
+});
+
+describe('result of the connection test', () => {
+  it('test_fehler_zeigt_fehlericon', async () => {
+    const deps = await seededDeps();
+    deps.fetch = serverFetch({ models: [], chatStatus: 401 });
+    const a = await openOpenAiForm(deps);
+    await fireEvent.press(a.getByText('Verbindung testen'));
+    expect(await a.findByTestId('probe-failed')).toBeTruthy();
+    expect(a.queryByTestId('probe-ok')).toBeNull();
+    expect(a.getByLabelText('Fuxi ist traurig')).toBeTruthy();
+  });
+  it('test_ok_zeigt_haken', async () => {
+    const deps = await seededDeps();
+    deps.fetch = serverFetch({ models: [] });
+    const a = await openOpenAiForm(deps);
+    await fireEvent.press(a.getByText('Verbindung testen'));
+    expect(await a.findByTestId('probe-ok')).toBeTruthy();
+    expect(a.queryByTestId('probe-failed')).toBeNull();
+    expect(a.queryByLabelText('Fuxi ist traurig')).toBeNull();
+  });
+  it('detail_sichtbar', async () => {
+    const deps = await seededDeps();
+    deps.fetch = serverFetch({ models: [], chatStatus: 400, chatBody: '{"error":{"message":"Unsupported parameter: foo"}}' });
+    const a = await openOpenAiForm(deps);
+    await fireEvent.press(a.getByText('Verbindung testen'));
+    expect(await a.findByText(/Unsupported parameter: foo/)).toBeTruthy();
+  });
+});

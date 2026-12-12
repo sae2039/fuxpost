@@ -29,6 +29,20 @@ describe('processLetter', () => {
     expect(letter?.dueDate).toBe('2026-11-18');
     expect(letter?.aiAnalyzedAt).not.toBeNull();
   });
+  it('asks for the explanation in the explanation language, not the app language', async () => {
+    const deps = await setup();
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), language: 'de', explanationLanguage: 'fa' });
+    const r = await processLetter(deps, input);
+    expect(deps.ai.tasks[0].system).toContain('Persisch');
+    const letter = r.kind === 'letter' ? await deps.repo.getLetter(r.letterId) : null;
+    expect(letter?.nativeLanguage).toBe('fa');
+  });
+  it('uses the app language when no explanation language is set', async () => {
+    const deps = await setup();
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), language: 'fr' });
+    await processLetter(deps, input);
+    expect(deps.ai.tasks[0].system).toContain('Französisch');
+  });
   it('sends the original text when privacy mode is off', async () => {
     const deps = await setup();
     await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), privacyMode: false });
