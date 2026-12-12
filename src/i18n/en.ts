@@ -7,6 +7,7 @@ export const en: Dictionary = {
   'backup.playServices': 'Google Play services are missing or out of date on this phone. Please update them in the Play Store.',
   'scanner.unreachable': 'The scanner {host} does not answer. Is it switched on and in the same Wi-Fi?',
   'scanner.failed': 'The scanner did not deliver the page. Is there a sheet on the glass?',
+  'scanner.badHost': 'Please enter only the IP address of the scanner in your own Wi-Fi, e.g. 192.168.1.50.',
   'ai.auth': 'The API key was rejected. Check it with the provider.',
   'ai.model': 'The provider does not know this model. Choose another one.',
   'ai.network': 'No connection to the provider. Check the internet and the address.',

@@ -7,6 +7,7 @@ export const tr: Dictionary = {
   'backup.playServices': 'Bu telefonda Google Play hizmetleri yok veya eski. Lütfen Play Store’dan güncelle.',
   'scanner.unreachable': '{host} tarayıcısı yanıt vermiyor. Açık mı ve aynı Wi-Fi ağında mı?',
   'scanner.failed': 'Tarayıcı sayfayı göndermedi. Camın üzerinde kâğıt var mı?',
+  'scanner.badHost': 'Lütfen yalnızca kendi Wi-Fi ağındaki tarayıcının IP adresini gir, ör. 192.168.1.50.',
   'ai.auth': 'API anahtarı reddedildi. Sağlayıcıda kontrol et.',
   'ai.model': 'Sağlayıcı bu modeli tanımıyor. Başka bir model seç.',
   'ai.network': 'Sağlayıcıya bağlantı yok. İnterneti ve adresi kontrol et.',

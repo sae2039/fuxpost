@@ -6,6 +6,7 @@ export const de = {
   'backup.playServices': 'Auf diesem Handy fehlen die Google-Play-Dienste oder sie sind veraltet. Bitte im Play Store aktualisieren.',
   'scanner.unreachable': 'Der Scanner {host} antwortet nicht. Ist er eingeschaltet und im selben WLAN?',
   'scanner.failed': 'Der Scanner hat die Seite nicht geliefert. Liegt ein Blatt auf dem Glas?',
+  'scanner.badHost': 'Bitte nur die IP-Adresse des Scanners im eigenen WLAN eingeben, z. B. 192.168.1.50.',
   'ai.auth': 'Der API-Schlüssel wurde abgelehnt. Prüfe ihn beim Anbieter.',
   'ai.model': 'Dieses Modell kennt der Anbieter nicht. Wähle ein anderes.',
   'ai.network': 'Keine Verbindung zum Anbieter. Prüfe Internet und Adresse.',

@@ -7,6 +7,7 @@ export const zh: Dictionary = {
   'backup.playServices': '此手机缺少 Google Play 服务或版本过旧。请在 Play 商店中更新。',
   'scanner.unreachable': '扫描仪 {host} 没有响应。它是否已开机并在同一个 Wi-Fi 中？',
   'scanner.failed': '扫描仪没有传回页面。玻璃板上有纸吗？',
+  'scanner.badHost': '请只输入你自己 Wi-Fi 中扫描仪的 IP 地址，例如 192.168.1.50。',
   'ai.auth': 'API 密钥被拒绝。请在服务商处检查。',
   'ai.model': '服务商不认识这个模型。请选择其他模型。',
   'ai.network': '无法连接服务商。请检查网络和地址。',
