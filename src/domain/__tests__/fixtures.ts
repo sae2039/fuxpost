@@ -78,6 +78,14 @@ export const validAnalysis = (): Record<string, unknown> => ({
   confidence: { due: 0.96, amount: 0.99 },
 });
 
+/** A correct answer to the probe letter of "Verbindung testen" (42,10 € until 15.01.2027). */
+export const probeAnswer = (): Record<string, unknown> => ({
+  ...validAnalysis(),
+  sender: { name: 'Stadtwerke Musterstadt GmbH', address: 'Hauptstraße 1, 12345 Musterstadt' },
+  due: { date: '2027-01-15', relativeDays: null, source: 'bis zum 15.01.2027' },
+  amount: { value: 42.1, currency: 'EUR', kind: 'to_pay', paymentMethod: 'transfer', paymentReference: '2026-0815', source: '42,10 €' },
+});
+
 /**
  * Creates a local date at midnight (month is 1-based).
  * @param y Year. @param m Month 1–12. @param d Day of month.

@@ -3,8 +3,9 @@ import { Linking } from 'react-native';
 import { screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { renderApp, seededDeps } from '../testing/renderApp';
 import { createTestDependencies, type TestAppDeps } from '../../state/testing/testAppDeps';
-import { makeLetter, makeSender, validAnalysis } from '../../domain/__tests__/fixtures';
+import { makeLetter, makeSender, probeAnswer, validAnalysis } from '../../domain/__tests__/fixtures';
 import { AI_ERROR_MESSAGES } from '../../platform/ai/aiErrors';
+import { answeringFetch } from '../../platform/fakes';
 
 /**
  * Fetch fake in the OpenAI format.
@@ -31,7 +32,7 @@ describe('AI connection assistant', () => {
     for (const name of ['Mistral', 'OpenAI', 'Google Gemini', 'Anthropic Claude', 'Eigener Server']) expect(a.getByText(name)).toBeTruthy();
     await fireEvent.press(a.getByText('OpenAI'));
     expect(await a.findByLabelText('API-Schlüssel')).toBeTruthy();
-    expect(a.getByLabelText('gpt-4.1-mini').props.accessibilityState?.selected).toBe(true);
+    expect(a.getByLabelText('gpt-5.4-mini').props.accessibilityState?.selected).toBe(true);
     await fireEvent.press(a.getByText('Schlüssel holen'));
     expect(open).toHaveBeenCalledWith('https://platform.openai.com/api-keys');
     open.mockRestore();
@@ -45,12 +46,24 @@ describe('AI connection assistant', () => {
   });
   it('testen_ok', async () => {
     const deps = await seededDeps();
-    deps.fetch = answerFetch(200, validAnalysis());
+    deps.fetch = answerFetch(200, probeAnswer());
     const a = await openAssistant(deps);
     await fireEvent.press(a.getByText('OpenAI'));
     await fireEvent.changeText(await a.findByLabelText('API-Schlüssel'), 'sk-test');
     await fireEvent.press(a.getByText('Verbindung testen'));
     expect(await a.findByText('Verbindung klappt')).toBeTruthy();
+  });
+  it('speichern_mit_gestoertem_modell', async () => {
+    const deps = await seededDeps();
+    deps.fetch = answerFetch(404, {});
+    const a = await openAssistant(deps);
+    await fireEvent.press(a.getByText('Google Gemini'));
+    await fireEvent.changeText(await a.findByLabelText('API-Schlüssel'), 'g-key');
+    await fireEvent.press(a.getByText('Speichern'));
+    expect(await a.findByText('Das hat nicht geklappt')).toBeTruthy();
+    expect(a.getByText(AI_ERROR_MESSAGES.model)).toBeTruthy();
+    expect((await deps.repo.getSettings()).aiConnection).toBeNull();
+    expect(deps.aiKey.value).toBeNull();
   });
   it('testen_fehler', async () => {
     const deps = await seededDeps();
@@ -71,12 +84,13 @@ describe('AI connection assistant', () => {
   });
   it('speichern_und_profil', async () => {
     const deps = await seededDeps();
+    deps.fetch = answeringFetch(probeAnswer());
     const a = await openAssistant(deps);
     await fireEvent.press(a.getByText('OpenAI'));
     await fireEvent.changeText(await a.findByLabelText('API-Schlüssel'), 'sk-test');
     await fireEvent.press(a.getByText('Speichern'));
     const p = within(await screen.findByTestId('screen-profile'));
-    expect(await p.findByText('OpenAI · gpt-4.1-mini')).toBeTruthy();
+    expect(await p.findByText('OpenAI · gpt-5.4-mini')).toBeTruthy();
     expect(deps.aiKey.value).toBe('sk-test');
     expect(p.getByText('Ändern')).toBeTruthy();
     await fireEvent.press(p.getByText('Verbindung löschen'));
@@ -89,7 +103,7 @@ describe('AI connection assistant', () => {
 
 describe('AI error in the profile', () => {
   it('fehler_im_profil', async () => {
-    const deps = await seededDeps({ settings: { aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null }, aiLastError: AI_ERROR_MESSAGES.auth } });
+    const deps = await seededDeps({ settings: { aiConnection: { provider: 'openai', model: 'gpt-5.4-mini', baseUrl: null }, aiLastError: AI_ERROR_MESSAGES.auth } });
     await renderApp(deps);
     await fireEvent.press(await screen.findByLabelText('Profil'));
     const p = within(await screen.findByTestId('screen-profile'));
@@ -102,6 +116,7 @@ describe('waiting letters after connecting', () => {
   it('vorschau_vor_dem_nachholen', async () => {
     const deps = await seededDeps({ letters: [makeLetter({ status: 'waiting_for_connection', originalText: 'Zahlung auf DE89 3704 0044 0532 0130 00.' })], senders: [makeSender()] });
     deps.ai.response = validAnalysis();
+    deps.fetch = answeringFetch(probeAnswer());
     const a = await openAssistant(deps);
     await fireEvent.press(a.getByText('OpenAI'));
     await fireEvent.changeText(await a.findByLabelText('API-Schlüssel'), 'sk-test');
@@ -117,6 +132,7 @@ describe('waiting letters after connecting', () => {
 describe('onboarding', () => {
   it('onboarding_ki_schritt', async () => {
     const deps = await createTestDependencies();
+    deps.fetch = answeringFetch(probeAnswer());
     await renderApp(deps);
     await fireEvent.press(await screen.findByText('Weiter'));
     expect(screen.queryByText(/Server in der EU/)).toBeNull();
@@ -139,7 +155,7 @@ describe('preview before the first send', () => {
     await fireEvent.press(await screen.findByLabelText('Scannen'));
     await fireEvent.press(await screen.findByText('Kamera'));
   };
-  const connected = () => seededDeps({ settings: { aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null } } });
+  const connected = () => seededDeps({ settings: { aiConnection: { provider: 'openai', model: 'gpt-5.4-mini', baseUrl: null } } });
 
   it('vorschau_erstes_senden', async () => {
     const deps = await connected();
@@ -167,7 +183,7 @@ describe('preview before the first send', () => {
     expect(deps.ai.received).toEqual([]);
   });
   it('vorschau_nur_einmal', async () => {
-    const deps = await seededDeps({ settings: { aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null }, aiPreviewSeen: true } });
+    const deps = await seededDeps({ settings: { aiConnection: { provider: 'openai', model: 'gpt-5.4-mini', baseUrl: null }, aiPreviewSeen: true } });
     deps.ai.response = validAnalysis();
     await renderApp(deps);
     await scan();

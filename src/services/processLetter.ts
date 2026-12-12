@@ -176,7 +176,7 @@ const emptyLetter = (deps: ServiceDeps, id: string, senderId: string, text: stri
   confidenceDue: 0,
   confidenceAmount: 0,
   originalText: text,
-  todo: 'Fuxi erklärt diesen Brief, sobald wieder Internet da ist.',
+  todo: 'Fuxi erklärt diesen Brief, sobald die KI-Verbindung klappt.',
   explanation: '',
   isSample: false,
   aiAnalyzedAt: null,
