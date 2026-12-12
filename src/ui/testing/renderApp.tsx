@@ -26,6 +26,7 @@ export const seededDeps = async (seed: Seed = {}): Promise<TestAppDeps> => {
  * @param deps Test dependencies.
  */
 export const renderApp = async (deps: TestAppDeps) => {
-  const utils = await render(<AppRoot deps={deps} />);
+  // Short backup delay, so no timer outlives a test.
+  const utils = await render(<AppRoot deps={deps} backupDelayMs={5} />);
   return { ...utils, deps };
 };

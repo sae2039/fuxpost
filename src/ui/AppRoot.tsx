@@ -64,10 +64,10 @@ const Gate = ({ navRef }: { navRef: RootNavigationRef }) => {
 
 /**
  * Root component; gets real dependencies in App.tsx and fakes in tests.
- * @param props deps.
+ * @param props deps; backupDelayMs only for tests.
  */
-export const AppRoot = ({ deps }: { deps: AppDeps }) => {
-  const [store] = useState(() => createAppStore(deps));
+export const AppRoot = ({ deps, backupDelayMs }: { deps: AppDeps; backupDelayMs?: number }) => {
+  const [store] = useState(() => createAppStore(deps, { backupDelayMs }));
   const [navRef] = useState(() => createNavigationContainerRef<RootStackParamList>());
 
   useEffect(() => { void store.getState().load(); }, [store]);
@@ -77,6 +77,7 @@ export const AppRoot = ({ deps }: { deps: AppDeps }) => {
   }, [store]);
   useEffect(() => deps.network.onOnline(() => {
     void store.getState().run(retryWaiting, (n) => (n > 0 ? `Fuxi hat ${n} wartende${n === 1 ? 'n Brief' : ' Briefe'} erklärt` : null));
+    if (store.getState().settings.backup.enabled) void store.getState().backupNow(true);
   }), [deps, store]);
 
   return (

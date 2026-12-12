@@ -1,4 +1,4 @@
-/** @file device.ts — Real notifications, biometrics, printing/sharing/mail, files, network, crypto and key storage. */
+/** @file device.ts — Real notifications, biometrics, printing/sharing/mail, files, network, crypto, database key and backup key storage. */
 import * as Notifications from 'expo-notifications';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Print from 'expo-print';
@@ -7,8 +7,10 @@ import * as MailComposer from 'expo-mail-composer';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import NetInfo from '@react-native-community/netinfo';
-import { File } from 'expo-file-system';
-import type { NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, KeyStorePort, Clock, IdGenerator } from '../ports';
+import { Directory, File, Paths } from 'expo-file-system';
+import type {
+  NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, KeyStorePort, Clock, IdGenerator, BackupKeyPort,
+} from '../ports';
 
 const DB_KEY_NAME = 'fuxpost-db-key';
 
@@ -71,12 +73,38 @@ export const expoDocumentOutput: DocumentOutputPort = {
   },
 };
 
-/** Local file deletion. */
+/** Folder for page images in permanent app storage (the cache may be cleared by the system). */
+const pagesDirectory = (): Directory => {
+  const dir = new Directory(Paths.document, 'pages');
+  dir.create({ intermediates: true, idempotent: true });
+  return dir;
+};
+
+/** Local files. */
 export const expoFiles: FilePort = {
   /** Deletes a file if it exists. */
   async delete(path) {
     const f = new File(path);
     if (f.exists) f.delete();
+  },
+  /** Copies a scanned/imported image from the cache into app storage. */
+  async persist(path) {
+    const source = new File(path);
+    const target = new File(pagesDirectory(), `${Crypto.randomUUID()}.${source.extension.replace('.', '') || 'jpg'}`);
+    await source.copy(target);
+    return target.uri;
+  },
+  /** Reads a file as bytes. */
+  async read(path) {
+    return new File(path).bytes();
+  },
+  /** Writes bytes as a new page image. */
+  async write(name, data) {
+    const target = new File(pagesDirectory(), name);
+    if (target.exists) target.delete();
+    target.create();
+    await target.write(data);
+    return target.uri;
   },
 };
 
@@ -107,6 +135,35 @@ export const expoCrypto: CryptoPort = {
   /** 16 random bytes as hex. */
   randomSalt() {
     return toHex(Crypto.getRandomBytes(16));
+  },
+  /** Cryptographically secure random bytes. */
+  randomBytes(length) {
+    return Crypto.getRandomBytes(length);
+  },
+};
+
+const BACKUP_KEY_NAME = 'fuxpost-backup-key';
+
+/**
+ * Converts lowercase hex back to bytes.
+ * @param hex Hex string.
+ */
+const fromHex = (hex: string): Uint8Array => new Uint8Array((hex.match(/../g) ?? []).map((b) => parseInt(b, 16)));
+
+/** Backup key in the Keychain / Keystore (never synced to other devices). */
+export const expoBackupKey: BackupKeyPort = {
+  /** Returns the stored key or null. */
+  async get() {
+    const hex = await SecureStore.getItemAsync(BACKUP_KEY_NAME);
+    return hex ? fromHex(hex) : null;
+  },
+  /** Stores the key. */
+  async set(key) {
+    await SecureStore.setItemAsync(BACKUP_KEY_NAME, toHex(key), { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY });
+  },
+  /** Removes the key. */
+  async clear() {
+    await SecureStore.deleteItemAsync(BACKUP_KEY_NAME);
   },
 };
 

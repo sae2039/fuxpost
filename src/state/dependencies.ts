@@ -4,9 +4,11 @@ import { migrate } from '../data/migrations';
 import { LetterRepository } from '../data/letterRepository';
 import { expoScanner, expoDocumentPicker, expoOcr } from '../platform/expo/capture';
 import {
-  expoNotifications, expoBiometrics, expoDocumentOutput, expoFiles, expoNetwork, expoCrypto, expoKeyStore, systemClock, uuidIds,
+  expoNotifications, expoBiometrics, expoDocumentOutput, expoFiles, expoNetwork, expoCrypto, expoKeyStore, expoBackupKey, systemClock, uuidIds,
 } from '../platform/expo/device';
 import { createProxyAiClient } from '../platform/expo/aiClient';
+import { createGoogleDriveCloud } from '../platform/googleDriveCloud';
+import { googleAuth } from '../platform/expo/googleAuth';
 import type { AppDeps } from './appDeps';
 
 /**
@@ -24,6 +26,8 @@ export const createDependencies = async (): Promise<AppDeps> => {
     files: expoFiles,
     output: expoDocumentOutput,
     crypto: expoCrypto,
+    cloud: createGoogleDriveCloud(googleAuth),
+    backupKey: expoBackupKey,
     clock: systemClock,
     ids: uuidIds,
     scanner: expoScanner,

@@ -159,7 +159,8 @@ export const processLetter = async (deps: ServiceDeps, input: CaptureInput): Pro
 
   await deps.repo.saveLetter(letter);
   for (const [i, path] of input.imagePaths.entries()) {
-    await deps.repo.savePage({ id: deps.ids.next(), letterId, number: i + 1, imagePath: path, ocrConfidence: ocr.perPage[i].confidence });
+    const imagePath = await deps.files.persist(path);
+    await deps.repo.savePage({ id: deps.ids.next(), letterId, number: i + 1, imagePath, ocrConfidence: ocr.perPage[i].confidence });
   }
   await logEvent(deps, letterId, 'received', `Gescannt (${input.source})${settings.privacyMode ? ' · lokal geschwärzt' : ''}`);
 

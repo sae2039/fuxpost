@@ -1,0 +1,54 @@
+/** @file googleAuth.ts — Google sign-in (native, @react-native-google-signin) with only the drive.appdata scope; works silently in the background after the first sign-in. */
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import { SignInCancelled } from '../ports';
+import type { GoogleAuth } from '../googleDriveCloud';
+
+const DRIVE_APPDATA_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+
+let configured = false;
+let cachedToken: string | null = null;
+
+/** Configures the SDK once; the web client id comes from EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID. */
+const ensureConfigured = (): void => {
+  if (configured) return;
+  GoogleSignin.configure({ scopes: [DRIVE_APPDATA_SCOPE], webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID });
+  configured = true;
+};
+
+/** Real Google sign-in. */
+export const googleAuth: GoogleAuth = {
+  /** Shows the Google account picker and returns the chosen e-mail; throws SignInCancelled. */
+  async signIn() {
+    ensureConfigured();
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    const res = await GoogleSignin.signIn();
+    if (res.type !== 'success') throw new SignInCancelled();
+    cachedToken = null;
+    return res.data.user.email;
+  },
+
+  /** Signs out of Google in Fuxpost. */
+  async signOut() {
+    ensureConfigured();
+    cachedToken = null;
+    await GoogleSignin.signOut();
+  },
+
+  /** Returns a valid access token; signs in silently first (also in the background task). */
+  async accessToken() {
+    ensureConfigured();
+    if (cachedToken) return cachedToken;
+    if (!GoogleSignin.getCurrentUser()) {
+      const silent = await GoogleSignin.signInSilently();
+      if (silent.type !== 'success') throw new Error('Bitte in Fuxpost erneut bei Google anmelden.');
+    }
+    cachedToken = (await GoogleSignin.getTokens()).accessToken;
+    return cachedToken;
+  },
+
+  /** Drops the expired token so the next call fetches a new one. */
+  async renewToken() {
+    if (cachedToken) await GoogleSignin.clearCachedAccessToken(cachedToken);
+    cachedToken = null;
+  },
+};

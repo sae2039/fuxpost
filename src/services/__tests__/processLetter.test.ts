@@ -39,6 +39,8 @@ describe('processLetter', () => {
     const r = await processLetter(deps, input);
     const id = r.kind === 'letter' ? r.letterId : '';
     expect((await deps.repo.listPages(id)).map((p) => p.imagePath)).toEqual(input.imagePaths);
+    // Copied out of the cache, so the images survive and can be backed up.
+    expect(deps.files.persisted).toEqual(input.imagePaths);
     expect((await deps.repo.listEvents(id))[0]).toMatchObject({ kind: 'received', text: 'Gescannt (Kamera) · lokal geschwärzt' });
   });
   it('refuses unreadable photos in privacy mode without calling the AI', async () => {

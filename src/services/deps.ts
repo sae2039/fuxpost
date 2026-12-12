@@ -1,7 +1,7 @@
 /** @file deps.ts — The dependency set every service function receives (repository, device ports, clock, ids). */
 import type { LetterRepository } from '../data/letterRepository';
 import type {
-  OcrPort, AiClient, NetworkPort, NotificationPort, FilePort, DocumentOutputPort, CryptoPort, Clock, IdGenerator,
+  OcrPort, AiClient, NetworkPort, NotificationPort, FilePort, DocumentOutputPort, CryptoPort, Clock, IdGenerator, BackupCloudPort, BackupKeyPort,
 } from '../platform/ports';
 import type { TimelineEvent } from '../domain/types';
 import { toIsoDate } from '../domain/dates';
@@ -16,6 +16,8 @@ export type ServiceDeps = {
   files: FilePort;
   output: DocumentOutputPort;
   crypto: CryptoPort;
+  cloud: BackupCloudPort;
+  backupKey: BackupKeyPort;
   clock: Clock;
   ids: IdGenerator;
   onProgress?: (step: 1 | 2 | 3 | 4) => void;
