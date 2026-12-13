@@ -100,6 +100,8 @@ export type AppState = {
   unlockWithPin(pin: string): Promise<boolean>;
   unlockWithBiometrics(): Promise<boolean>;
   handleAppState(state: string): void;
+  /** Opens the app on the scan page after a sign-in when the setup is done. */
+  openScanAfterSignIn(on: boolean): void;
   /** Runs a form action and returns its error text, or null. */
   form(action: () => Promise<void>): Promise<string | null>;
   /** Backs up now; without quiet, the result is shown as a toast. */
@@ -329,15 +331,26 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     },
 
     async signInWithEmail(email, password) {
-      return get().form(() => signInEmail(deps, email, password));
+      get().openScanAfterSignIn(true);
+      const error = await get().form(() => signInEmail(deps, email, password));
+      if (error) get().openScanAfterSignIn(false);
+      return error;
+    },
+
+    /** Decides before the sign-in finishes (the navigation reads it when the app appears) whether the app opens on the scan page: only on a phone that is already set up. */
+    openScanAfterSignIn(on) {
+      set({ startOnScan: on && get().settings.onboardingDone, ...(on ? { startLetterId: null } : {}) });
     },
 
     async signInWithGoogle() {
       try {
+        get().openScanAfterSignIn(true);
         const result = await signInGoogle(deps);
+        if (result !== 'signedIn') get().openScanAfterSignIn(false);
         await get().refresh();
         return { result };
       } catch (e) {
+        get().openScanAfterSignIn(false);
         await get().refresh();
         if (e instanceof SignInCancelled) return { result: 'cancelled' };
         return { result: 'error', error: errorText(e, get().language()) };

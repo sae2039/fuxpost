@@ -59,7 +59,7 @@ describe('signing in', () => {
     expect(await screen.findByText('E-Mail oder Passwort stimmen nicht.')).toBeTruthy();
     await fill('a@b.de', PASSWORD);
     await fireEvent.press(screen.getByText('Anmelden'));
-    expect(await screen.findByText('Heute zu tun')).toBeTruthy();
+    expect(await screen.findByTestId('screen-scan')).toBeTruthy();
   });
 });
 

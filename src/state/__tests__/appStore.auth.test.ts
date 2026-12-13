@@ -54,6 +54,26 @@ describe('account actions', () => {
     expect(await store.getState().signInWithEmail('a@b.de', PASSWORD)).toBeNull();
     expect(store.getState().settings.signedIn).toBe(true);
   });
+  it('K2: signing in on a set-up phone opens the scan page; a normal start does not', async () => {
+    const deps = await createTestDependencies();
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, lockEnabled: false });
+    const store = createAppStore(deps);
+    await store.getState().load();
+    expect(store.getState().startOnScan).toBe(false);
+    await store.getState().registerAccount('a@b.de', PASSWORD);
+    await store.getState().signOutAccount();
+    expect(await store.getState().signInWithEmail('a@b.de', PASSWORD)).toBeNull();
+    expect(store.getState().startOnScan).toBe(true);
+  });
+  it('K2: Google sign-in of the known account on a set-up phone opens the scan page', async () => {
+    const deps = await createTestDependencies();
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, lockEnabled: false });
+    await deps.account.set({ email: 'ali@example.com', provider: 'google', hash: null, salt: null });
+    const store = createAppStore(deps);
+    await store.getState().load();
+    expect(await store.getState().signInWithGoogle()).toEqual({ result: 'signedIn' });
+    expect(store.getState().startOnScan).toBe(true);
+  });
   it('Google: cancelled sign-in is not an error; a new account needs a backup password', async () => {
     const deps = await createTestDependencies();
     const store = createAppStore(deps);
