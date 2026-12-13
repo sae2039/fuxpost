@@ -142,21 +142,20 @@ describe('setup', () => {
   it('setup_ki_schritt', async () => {
     const deps = await createTestDependencies();
     deps.fetch = answeringFetch(probeAnswer());
-    await deps.account.set({ email: 'a@b.de', provider: 'email', hash: 'h', salt: 's' });
-    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), signedIn: true, profile: { firstName: 'Ali', lastName: 'E.', street: 'Musterstraße 1', zip: '40822', place: 'Mettmann', name: 'Ali E.', city: '40822 Mettmann', email: '', phone: '' } });
+    await deps.account.set({ email: 'a@b.de', provider: 'google', hash: null, salt: null });
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), signedIn: true, setupStep: 'privacy', profile: { firstName: 'Ali', lastName: 'E.', street: 'Musterstraße 1', zip: '40822', place: 'Mettmann', name: 'Ali E.', city: '40822 Mettmann', email: '', phone: '' } });
     await renderApp(deps);
     expect(screen.getByText('Name, Anschrift, IBAN und Kennnummern werden vor dem Senden auf dem Handy durch Platzhalter ersetzt.')).toBeTruthy();
     expect(screen.getByText('Der Text geht nur an die KI, die du selbst verbindest.')).toBeTruthy();
     expect(screen.queryByText(/Server in der EU/)).toBeNull();
     await fireEvent.press(screen.getByRole('checkbox'));
     await fireEvent.press(screen.getByLabelText('Weiter'));
-    await fireEvent.press(await screen.findByText('Später'));
     await fireEvent.press(await screen.findByText('KI verbinden'));
     const form = within(await screen.findByTestId('screen-aiConnect'));
     await fireEvent.press(form.getByText('Mistral'));
     await fireEvent.changeText(await form.findByLabelText('API-Schlüssel'), 'mk');
     await fireEvent.press(form.getByText('Speichern'));
-    expect(await screen.findByText('Fertig – zum Scannen')).toBeTruthy();
+    expect(await screen.findByText('Schritt 5 von 6')).toBeTruthy();
     expect((await deps.repo.getSettings()).aiConnection?.provider).toBe('mistral');
   });
 });

@@ -1,4 +1,4 @@
-/** @file auth.test.tsx — Sign-in page: e-mail registration and sign-in, errors, Google, restore on a new phone, sign-out. */
+/** @file auth.test.tsx — Sign-in page: only Google, language button, restore link, new account with name prefill, restore on a new phone. */
 import { screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { renderApp, seededDeps } from '../testing/renderApp';
 import { createTestDependencies } from '../../state/testing/testAppDeps';
@@ -6,6 +6,33 @@ import { setupBackup, exportBackup } from '../../services/backupService';
 import { makeLetter, makeSender } from '../../domain/__tests__/fixtures';
 
 const PASSWORD = 'geheim123';
+
+describe('sign-in page', () => {
+  it('shows_only_google_and_the_restore_link', async () => {
+    await renderApp(await createTestDependencies());
+    expect(await screen.findByText('Willkommen bei Fuxpost')).toBeTruthy();
+    expect(screen.getByLabelText('Mit Google anmelden')).toBeTruthy();
+    expect(screen.getByText('Backup wiederherstellen')).toBeTruthy();
+    expect(screen.queryByLabelText('E-Mail')).toBeNull();
+    expect(screen.queryByText('Registrieren')).toBeNull();
+    expect(screen.queryByText('Microsoft', { exact: false })).toBeNull();
+  });
+  it('switches_the_whole_page_with_the_language_button', async () => {
+    await renderApp(await createTestDependencies());
+    await fireEvent.press(await screen.findByLabelText('Sprache wählen'));
+    await fireEvent.press(await screen.findByText('English'));
+    await fireEvent.press(screen.getByLabelText('Close'));
+    expect(await screen.findByText('Welcome to Fuxpost')).toBeTruthy();
+    expect(screen.getByLabelText('Sign in with Google')).toBeTruthy();
+  });
+  it('opens_the_restore_page_with_the_link_and_goes_back', async () => {
+    await renderApp(await createTestDependencies());
+    await fireEvent.press(await screen.findByText('Backup wiederherstellen'));
+    expect(await screen.findByTestId('screen-restore')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Zurück'));
+    expect(await screen.findByTestId('screen-auth')).toBeTruthy();
+  });
+});
 
 describe('Google', () => {
   it('asks a new account for a backup password, then starts the setup with the backup on', async () => {
@@ -16,7 +43,9 @@ describe('Google', () => {
     await fireEvent.changeText(screen.getByLabelText('Sicherungspasswort'), PASSWORD);
     await fireEvent.changeText(screen.getByLabelText('Passwort wiederholen'), PASSWORD);
     await fireEvent.press(screen.getByText('Weiter'));
-    expect(await screen.findByTestId('screen-setup')).toBeTruthy();
+    expect(await screen.findByText('Wie heißt du?')).toBeTruthy();
+    expect(screen.getByLabelText('Vorname').props.value).toBe('Ali');
+    expect(screen.getByLabelText('Nachname').props.value).toBe('Eskandary');
     expect((await deps.repo.getSettings()).backup).toMatchObject({ enabled: true, provider: 'google' });
   });
   it('a cancelled Google sign-in shows nothing wrong', async () => {
@@ -54,7 +83,7 @@ describe('restore from a file', () => {
     const phone = await createTestDependencies();
     phone.picker.backupFile = bytes;
     await renderApp(phone);
-    await fireEvent.press(await screen.findByText('Aus Sicherung wiederherstellen'));
+    await fireEvent.press(await screen.findByText('Backup wiederherstellen'));
     const page = within(await screen.findByTestId('screen-restore'));
     await fireEvent.press(page.getByText('Datei'));
     await fireEvent.changeText(page.getByLabelText('Sicherungspasswort'), PASSWORD);
