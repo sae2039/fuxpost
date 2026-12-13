@@ -36,6 +36,18 @@ describe('normalizeProfile', () => {
   });
 });
 
+describe('validateProfile with parts', () => {
+  it('checks_only_the_given_fields', () => {
+    const r = validateProfile({ ...FULL, firstName: '', zip: '12' }, ['firstName']);
+    expect(r.firstName).toBe('profile.required');
+    expect(r.zip).toBeNull();
+  });
+  it('checks_the_postal_code_alone', () => {
+    expect(validateProfile({ ...FULL, zip: '1234' }, ['zip']).zip).toBe('profile.zipInvalid');
+    expect(validateProfile({ ...FULL, zip: '10115' }, ['zip']).zip).toBeNull();
+  });
+});
+
 describe('validateProfile', () => {
   it('reports empty required fields', () => {
     const r = validateProfile({ ...FULL, firstName: ' ', street: '' });

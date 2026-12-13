@@ -47,7 +47,7 @@ export const DataStep = ({ onDone }: { onDone: () => void }) => {
 
   return (
     <Screen testID="screen-setup">
-      <SmallText>{t('setup.step', { n: 1 })}</SmallText>
+      <SmallText>{t('setup.step', { n: 1, total: 3 })}</SmallText>
       <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('setup.dataTitle')}</Text>
       <BodyText muted>{t('setup.dataText')}</BodyText>
       <Card><ProfileFields form={form} onChange={setForm} errors={tried ? errors : undefined} /></Card>
@@ -75,7 +75,7 @@ export const SignatureStep = ({ onDone }: { onDone: () => void }) => {
   const updateSettings = useApp((s) => s.updateSettings);
   return (
     <Screen testID="screen-setup">
-      <SmallText>{t('setup.step', { n: 2 })}</SmallText>
+      <SmallText>{t('setup.step', { n: 2, total: 3 })}</SmallText>
       <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('setup.signatureTitle')}</Text>
       <BodyText muted>{t('setup.signatureText')}</BodyText>
       <SignaturePad onSave={(path) => void updateSettings({ signaturePath: path }).then(onDone)} />
@@ -97,7 +97,7 @@ export const AiStep = ({ onConnect }: { onConnect: () => void }) => {
   return (
     <Screen testID="screen-setup">
       <View style={styles.hero}><Fuxi mood="reading" size={140} /></View>
-      <SmallText>{t('setup.step', { n: 3 })}</SmallText>
+      <SmallText>{t('setup.step', { n: 3, total: 3 })}</SmallText>
       <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('setup.aiTitle')}</Text>
       <Card>
         {ai ? (
