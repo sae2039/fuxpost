@@ -1,6 +1,7 @@
 /** @file aiErrors.ts — Error kinds of the AI connection with user-facing messages (keys ai.<kind>), plus the shared HTTP call with timeout. */
 import { de } from '../../i18n/de';
 import { UserError } from '../../domain/userError';
+import { isLocalHost, urlHost } from '../../domain/localHost';
 
 /** What went wrong talking to the user's AI model. */
 export type AiErrorKind = 'auth' | 'model' | 'network' | 'timeout' | 'rate' | 'quota' | 'server' | 'invalid' | 'noConnection';
@@ -27,8 +28,17 @@ export class AiError extends UserError {
   }
 }
 
-/** Longest wait for one answer. */
+/** Longest wait for one answer from a cloud provider. */
 const TIMEOUT_MS = 30_000;
+
+/** Longest wait on a server in the own network: a model on a PC without graphics card needs minutes for a long letter. */
+const LOCAL_TIMEOUT_MS = 300_000;
+
+/**
+ * Longest wait for one answer from this address.
+ * @param url Endpoint.
+ */
+const timeoutFor = (url: string): number => (isLocalHost(urlHost(url) ?? '') ? LOCAL_TIMEOUT_MS : TIMEOUT_MS);
 
 /** Longest provider message that is kept. */
 const DETAIL_MAX = 160;
@@ -96,12 +106,13 @@ const techLine = (what: string, url: string, key: string): string => {
  */
 const request = async (fetchFn: typeof fetch, url: string, init: RequestInit, key: string): Promise<unknown> => {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutFor(url));
   let res: Response;
   try {
     res = await fetchFn(url, { ...init, signal: controller.signal });
   } catch (e) {
-    const aborted = e instanceof Error && e.name === 'AbortError';
+    const aborted = timedOut || (e instanceof Error && e.name === 'AbortError');
     throw new AiError(aborted ? 'timeout' : 'network', null, techLine(aborted ? 'Zeitüberschreitung' : e instanceof Error ? `${e.name}: ${e.message}` : String(e), url, key));
   } finally {
     clearTimeout(timer);

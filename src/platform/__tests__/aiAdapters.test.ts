@@ -140,6 +140,25 @@ describe.each(Object.entries(CONNECTIONS))('errors of %s', (_name, { conn, ok })
       jest.useRealTimers();
     }
   });
+  it('timeout_eigener_server_erst_nach_fuenf_minuten', async () => {
+    jest.useFakeTimers();
+    try {
+      const hanging = ((_url: string, init: RequestInit) => new Promise((_res, reject) => {
+        init.signal?.addEventListener('abort', () => reject(new Error('Fetch request has been canceled')));
+      })) as unknown as typeof fetch;
+      const local = { provider: 'custom', model: 'm', baseUrl: 'http://192.168.178.45:11434/v1' } as const;
+      const p = createAiClient(local, '', hanging).generateJson(t('x'));
+      const settled = jest.fn();
+      p.catch(settled);
+      jest.advanceTimersByTime(60_000);
+      await Promise.resolve();
+      expect(settled).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(240_000);
+      await expectKind(p, 'timeout');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
 
 describe('Fehlerdetails', () => {
