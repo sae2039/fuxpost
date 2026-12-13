@@ -15,7 +15,7 @@ export const createCloudRouter = (select: () => BackupCloudPort): BackupCloudPor
 });
 
 /** Providers the app can back up to: Google Drive, a SAF folder, a WebDAV server. */
-export type CloudProviders = {
+type CloudProviders = {
   google: BackupCloudPort;
   folder: (uri: string) => BackupCloudPort;
   webdav: (cfg: { url: string; user: string; password: string }) => BackupCloudPort;

@@ -7,12 +7,29 @@ import { Screen, Card, BodyText, ErrorText } from '../components/Screen';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { TextField } from '../components/TextField';
+import { WebDavFields, type WebDavForm } from '../components/WebDavFields';
 import { useErrorText, useT } from '../i18n';
 
 /** Where the backup is. */
 export type RestoreKind = 'google' | 'folder' | 'webdav' | 'file';
 
 const KINDS: RestoreKind[] = ['google', 'folder', 'webdav', 'file'];
+
+const PROVIDER_OF: Record<RestoreKind, ProviderConfig['provider']> = { google: 'google', folder: 'folder', webdav: 'webdav', file: 'google' };
+
+/**
+ * Tells whether the chosen place has what it needs (folder, file or WebDAV address).
+ * @param kind Chosen place. @param have What the user picked or typed.
+ */
+const hasTarget = (kind: RestoreKind, have: { folderUri: string | null; file: Uint8Array | null; url: string }): boolean =>
+  ({ google: true, folder: Boolean(have.folderUri), file: Boolean(have.file), webdav: Boolean(have.url.trim()) })[kind];
+
+/**
+ * Builds the provider settings of the chosen place.
+ * @param kind Chosen place. @param folderUri Picked folder. @param dav WebDAV fields.
+ */
+const toConfig = (kind: RestoreKind, folderUri: string | null, dav: WebDavForm): ProviderConfig =>
+  ({ provider: PROVIDER_OF[kind], folderUri, webdavUrl: dav.url.trim(), webdavUser: dav.user.trim(), webdavPassword: dav.password });
 
 /**
  * Restore page.
@@ -47,10 +64,9 @@ export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial
   /** Restores from the chosen place; on success the app opens by itself. */
   const submit = async () => {
     setError(null);
-    const missing = (kind === 'folder' && !folderUri) || (kind === 'file' && !file) || (kind === 'webdav' && !dav.url.trim());
-    if (missing) { setError(t('restore.needTarget')); return; }
+    if (!hasTarget(kind, { folderUri, file, url: dav.url })) { setError(t('restore.needTarget')); return; }
     setBusy(true);
-    const config: ProviderConfig = { provider: kind === 'folder' ? 'folder' : kind === 'webdav' ? 'webdav' : 'google', folderUri, webdavUrl: dav.url.trim(), webdavUser: dav.user.trim(), webdavPassword: dav.password };
+    const config = toConfig(kind, folderUri, dav);
     const failed = kind === 'file' && file ? await restoreFromFile(file, password) : await restoreFromCloud(config, password);
     setBusy(false);
     setError(failed);
@@ -72,11 +88,7 @@ export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial
         <Card><Button label={file ? t('restore.fileChosen') : t('restore.pickFile')} variant="secondary" icon="download" onPress={() => void pickFile()} /></Card>
       ) : null}
       {kind === 'webdav' ? (
-        <Card>
-          <TextField label={t('backup.webdavUrl')} value={dav.url} onChangeText={(v) => setDav({ ...dav, url: v })} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-          <TextField label={t('backup.webdavUser')} value={dav.user} onChangeText={(v) => setDav({ ...dav, user: v })} autoCapitalize="none" autoCorrect={false} />
-          <TextField label={t('backup.webdavPassword')} value={dav.password} onChangeText={(v) => setDav({ ...dav, password: v })} secureTextEntry autoCapitalize="none" autoCorrect={false} />
-        </Card>
+        <Card><WebDavFields value={dav} onChange={setDav} /></Card>
       ) : null}
       <TextField label={t('backup.password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} />
       {error ? <ErrorText>{error}</ErrorText> : null}

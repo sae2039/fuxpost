@@ -63,7 +63,7 @@ type SheetState =
   | { kind: 'aiPreview'; text: string; resolve: (ok: boolean) => void };
 
 /** Result of the Google button: where to go next, or the error text (cancelled = nothing to show). */
-export type GoogleOutcome = { result: GoogleResult | 'cancelled' | 'error'; error?: string };
+type GoogleOutcome = { result: GoogleResult | 'cancelled' | 'error'; error?: string };
 
 /** State and actions of the app. */
 export type AppState = {

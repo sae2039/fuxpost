@@ -2,7 +2,7 @@
 import type { BackupCloudPort } from './ports';
 import { UserError } from '../domain/userError';
 
-export type WebDavConfig = { url: string; user: string; password: string };
+type WebDavConfig = { url: string; user: string; password: string };
 
 const HREF = /<(?:\w+:)?href>([^<]*)<\/(?:\w+:)?href>/gi;
 

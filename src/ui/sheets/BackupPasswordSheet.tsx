@@ -4,7 +4,7 @@ import { useApp, useDeps } from '../../state/AppContext';
 import type { ProviderConfig } from '../../platform/ports';
 import { BottomSheet } from '../components/BottomSheet';
 import { Button } from '../components/Button';
-import { TextField } from '../components/TextField';
+import { PasswordFields } from '../components/PasswordFields';
 import { BodyText, ErrorText } from '../components/Screen';
 import { useT } from '../i18n';
 
@@ -47,8 +47,7 @@ export const BackupPasswordSheet = ({ config }: { config: ProviderConfig | null 
   return (
     <BottomSheet title={t(config ? 'backup.passwordTitle' : 'backup.fileTitle')} onClose={close} testID="sheet-backupPassword">
       <BodyText muted>{t('backup.passwordHint')}</BodyText>
-      <TextField label={t('backup.password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} />
-      <TextField label={t('backup.passwordRepeat')} value={repeat} onChangeText={setRepeat} secureTextEntry autoCapitalize="none" autoCorrect={false} />
+      <PasswordFields password={password} repeat={repeat} onPassword={setPassword} onRepeat={setRepeat} label={t('backup.password')} repeatLabel={t('backup.passwordRepeat')} />
       {error ? <ErrorText>{error}</ErrorText> : null}
       <Button label={t(config ? 'backup.enable' : 'backup.export')} icon="cloud" disabled={busy || !password} onPress={() => void submit()} />
     </BottomSheet>

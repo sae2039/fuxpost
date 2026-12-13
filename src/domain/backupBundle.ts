@@ -2,7 +2,7 @@
 import { utf8ToBytes, bytesToUtf8 } from '@noble/ciphers/utils.js';
 import { UserError } from './userError';
 
-export type BundleFile = { name: string; data: Uint8Array };
+type BundleFile = { name: string; data: Uint8Array };
 
 const MAGIC = utf8ToBytes('FXBUNDLE1');
 

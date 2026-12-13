@@ -5,7 +5,7 @@ import { useApp } from '../../state/AppContext';
 import { Screen, Card, BodyText, SmallText } from '../components/Screen';
 import { Button } from '../components/Button';
 import { CheckboxRow } from '../components/CheckboxRow';
-import { TextField } from '../components/TextField';
+import { ProfileFields } from '../components/ProfileFields';
 import { SignaturePad } from '../components/SignaturePad';
 import { Fuxi } from '../icons/Fuxi';
 import { Icon, type IconName } from '../icons/Icon';
@@ -59,17 +59,6 @@ export const SetupAssistant = () => {
     setStep('ai');
   };
 
-  /**
-   * Field helper: label, value, error text only after the first try.
-   * @param key Profile part. @param label Text key.
-   */
-  const field = (key: 'firstName' | 'lastName' | 'street' | 'zip' | 'place', label: MessageKey, extra: object = {}) => (
-    <View>
-      <TextField label={t(label)} value={form[key]} onChangeText={(v) => setForm({ ...form, [key]: v })} {...extra} />
-      {tried && errors[key] ? <SmallText color={c.traffic.red.fg}>{t(errors[key] as MessageKey)}</SmallText> : null}
-    </View>
-  );
-
   if (step === 'aiConnect') return <AiConnectAssistant onDone={() => setStep('ai')} onExit={() => setStep('ai')} canPreview={false} />;
 
   if (step === 'data') {
@@ -78,13 +67,7 @@ export const SetupAssistant = () => {
         <SmallText>{t('setup.step', { n: 1 })}</SmallText>
         <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('setup.dataTitle')}</Text>
         <BodyText muted>{t('setup.dataText')}</BodyText>
-        <Card>
-          {field('firstName', 'profile.firstName', { autoComplete: 'given-name' })}
-          {field('lastName', 'profile.lastName', { autoComplete: 'family-name' })}
-          {field('street', 'profile.street', { autoComplete: 'street-address' })}
-          {field('zip', 'profile.zip', { keyboardType: 'number-pad', maxLength: 5, autoComplete: 'postal-code' })}
-          {field('place', 'profile.place')}
-        </Card>
+        <Card><ProfileFields form={form} onChange={setForm} errors={tried ? errors : undefined} /></Card>
         <Card>
           {PRIVACY_POINTS.map((p) => (
             <View key={p.key} style={styles.point}>

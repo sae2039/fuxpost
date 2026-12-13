@@ -131,6 +131,7 @@ export class FakeBackupCloud implements SwitchableCloud {
   /** Stores a file and records the upload. */
   async upload(name: string, data: Uint8Array): Promise<void> { this.fail(); this.files.set(name, data); this.uploads.push(name); }
   /** Returns a file or null. */
+  // fallow-ignore-next-line unused-class-member
   async download(name: string): Promise<Uint8Array | null> { this.fail(); return this.files.get(name) ?? null; }
   /** Deletes a file. */
   async remove(name: string): Promise<void> { this.files.delete(name); }

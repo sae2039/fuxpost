@@ -1,19 +1,19 @@
 /** @file ProfileScreen.tsx — "Profil" tab: language, sender data, signature, design, default reminders, app lock with PIN, privacy switches, backup, delete all data (spec P1–P6, F1). */
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useApp } from '../../state/AppContext';
 import type { ReminderDefaults } from '../../domain/types';
 import { wipeEverything } from '../../services/dataReset';
 import type { MessageKey } from '../../i18n/translate';
-import { Screen, Card, SectionTitle, BodyText, ErrorText } from '../components/Screen';
+import { Screen, Card, SectionTitle, BodyText } from '../components/Screen';
 import { SwitchRow } from '../components/Switch';
 import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
 import { SIGNATURE_BOX } from '../components/SignaturePad';
 import { BackupSection } from './BackupSection';
 import { AccountSection } from './AccountSection';
-import { composeProfile, normalizeProfile, validateProfile } from '../../domain/profile';
+import { SenderForm } from './SenderForm';
 import { AiConnectionSection } from './AiConnectionSection';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { LayoutPicker } from '../components/LayoutPicker';
@@ -63,22 +63,8 @@ export const ProfileScreen = () => {
   const openSheet = useApp((s) => s.openSheet);
   const showToast = useApp((s) => s.showToast);
   const run = useApp((s) => s.run);
-  const [profile, setProfile] = useState(() => normalizeProfile(settings.profile));
-  const [profileError, setProfileError] = useState<string | null>(null);
   const [pinSetup, setPinSetup] = useState(false);
   const [confirmWipe, setConfirmWipe] = useState(false);
-
-  useEffect(() => { setProfile(normalizeProfile(settings.profile)); }, [settings.profile]);
-
-  /** Stores the sender data. */
-  const saveProfile = async () => {
-    const errors = validateProfile(profile);
-    const first = Object.values(errors).find(Boolean);
-    if (first) { setProfileError(t(first)); return; }
-    setProfileError(null);
-    await updateSettings({ profile: composeProfile({ ...profile, firstName: profile.firstName.trim(), lastName: profile.lastName.trim(), street: profile.street.trim(), zip: profile.zip.trim(), place: profile.place.trim() }) });
-    showToast(t('profile.saved'));
-  };
 
   /**
    * Switches the lock; without a PIN the PIN setup opens first.
@@ -109,18 +95,7 @@ export const ProfileScreen = () => {
         <LayoutPicker layout={settings.letterLayout} onChange={(l) => void updateSettings({ letterLayout: l })} />
       </Card>
 
-      <SectionTitle>{t('profile.sender')}</SectionTitle>
-      <Card>
-        <TextField label={t('profile.firstName')} value={profile.firstName} onChangeText={(v) => setProfile({ ...profile, firstName: v })} autoComplete="given-name" />
-        <TextField label={t('profile.lastName')} value={profile.lastName} onChangeText={(v) => setProfile({ ...profile, lastName: v })} autoComplete="family-name" />
-        <TextField label={t('profile.street')} value={profile.street} onChangeText={(v) => setProfile({ ...profile, street: v })} />
-        <TextField label={t('profile.zip')} value={profile.zip} onChangeText={(v) => setProfile({ ...profile, zip: v })} keyboardType="number-pad" maxLength={5} autoComplete="postal-code" />
-        <TextField label={t('profile.place')} value={profile.place} onChangeText={(v) => setProfile({ ...profile, place: v })} />
-        <TextField label={t('profile.email')} value={profile.email} onChangeText={(v) => setProfile({ ...profile, email: v })} keyboardType="email-address" autoCapitalize="none" />
-        <TextField label={t('profile.phone')} value={profile.phone} onChangeText={(v) => setProfile({ ...profile, phone: v })} keyboardType="phone-pad" />
-        {profileError ? <ErrorText>{profileError}</ErrorText> : null}
-        <Button label={t('profile.save')} onPress={() => void saveProfile()} />
-      </Card>
+      <SenderForm />
 
       <AiConnectionSection />
 

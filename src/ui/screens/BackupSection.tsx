@@ -10,7 +10,7 @@ import { Card, SectionTitle, BodyText, ErrorText } from '../components/Screen';
 import { SwitchRow } from '../components/Switch';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
-import { TextField } from '../components/TextField';
+import { WebDavFields, type WebDavForm } from '../components/WebDavFields';
 import { useErrorText, useT } from '../i18n';
 
 const PROVIDERS: { id: BackupProvider; label: 'backup.providerGoogle' | 'backup.providerFolder' | 'backup.providerWebdav' }[] = [
@@ -29,20 +29,27 @@ const lastBackupText = (iso: string | null): string => {
   return `Letzte Sicherung: ${formatGerman(d)}, ${formatTime(d)}`;
 };
 
-/**
- * Backup section of the profile.
- */
-export const BackupSection = () => {
+/** Card with the export button (works with or without the automatic backup). */
+const ExportCard = () => {
+  const t = useT();
+  const openSheet = useApp((s) => s.openSheet);
+  return (
+    <Card>
+      <BodyText muted>{t('backup.exportHint')}</BodyText>
+      <Button label={t('backup.export')} variant="secondary" icon="download" onPress={() => openSheet({ kind: 'backupPassword', config: null })} />
+    </Card>
+  );
+};
+
+/** Choice of the target and the start of the setup (backup is off). */
+const BackupSetup = () => {
   const t = useT();
   const deps = useDeps();
   const errorText = useErrorText();
-  const backup = useApp((s) => s.settings.backup);
-  const run = useApp((s) => s.run);
   const openSheet = useApp((s) => s.openSheet);
-  const backupNow = useApp((s) => s.backupNow);
   const [provider, setProvider] = useState<BackupProvider>('google');
   const [folderUri, setFolderUri] = useState<string | null>(null);
-  const [dav, setDav] = useState({ url: '', user: '', password: '' });
+  const [dav, setDav] = useState<WebDavForm>({ url: '', user: '', password: '' });
   const [setupError, setSetupError] = useState<string | null>(null);
 
   /** Lets the user pick the sync folder. */
@@ -64,44 +71,35 @@ export const BackupSection = () => {
     }
   };
 
-  const exportCard = (
-    <Card>
-      <BodyText muted>{t('backup.exportHint')}</BodyText>
-      <Button label={t('backup.export')} variant="secondary" icon="download" onPress={() => openSheet({ kind: 'backupPassword', config: null })} />
-    </Card>
+  return (
+    <>
+      <SectionTitle>{t('backup.title')}</SectionTitle>
+      <Card>
+        <BodyText muted>Ohne Sicherung sind deine Briefe weg, wenn dein Handy verloren geht oder kaputtgeht. Fuxpost kann alles verschlüsselt sichern – automatisch nach jeder Änderung. Nur du kannst es mit deinem Sicherungspasswort lesen.</BodyText>
+        <BodyText>{t('backup.provider')}</BodyText>
+        <View style={styles.chips}>
+          {PROVIDERS.map((p) => <Chip key={p.id} label={t(p.label)} selected={provider === p.id} onPress={() => { setProvider(p.id); setSetupError(null); }} />)}
+        </View>
+        {provider === 'folder' ? (
+          <>
+            <BodyText muted>{t('backup.folderHint')}</BodyText>
+            <Button label={folderUri ? t('restore.folderChosen') : t('restore.pickFolder')} variant="secondary" icon="archive" onPress={() => void pickFolder()} />
+          </>
+        ) : null}
+        {provider === 'webdav' ? <WebDavFields value={dav} onChange={setDav} /> : null}
+        {setupError ? <ErrorText>{setupError}</ErrorText> : null}
+        <Button label={t('backup.setUp')} icon="cloud" onPress={() => void setUp()} />
+      </Card>
+    </>
   );
+};
 
-  if (!backup.enabled) {
-    return (
-      <>
-        <SectionTitle>{t('backup.title')}</SectionTitle>
-        <Card>
-          <BodyText muted>Ohne Sicherung sind deine Briefe weg, wenn dein Handy verloren geht oder kaputtgeht. Fuxpost kann alles verschlüsselt sichern – automatisch nach jeder Änderung. Nur du kannst es mit deinem Sicherungspasswort lesen.</BodyText>
-          <BodyText>{t('backup.provider')}</BodyText>
-          <View style={styles.chips}>
-            {PROVIDERS.map((p) => <Chip key={p.id} label={t(p.label)} selected={provider === p.id} onPress={() => { setProvider(p.id); setSetupError(null); }} />)}
-          </View>
-          {provider === 'folder' ? (
-            <>
-              <BodyText muted>{t('backup.folderHint')}</BodyText>
-              <Button label={folderUri ? t('restore.folderChosen') : t('restore.pickFolder')} variant="secondary" icon="archive" onPress={() => void pickFolder()} />
-            </>
-          ) : null}
-          {provider === 'webdav' ? (
-            <>
-              <TextField label={t('backup.webdavUrl')} value={dav.url} onChangeText={(v) => setDav({ ...dav, url: v })} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-              <TextField label={t('backup.webdavUser')} value={dav.user} onChangeText={(v) => setDav({ ...dav, user: v })} autoCapitalize="none" autoCorrect={false} />
-              <TextField label={t('backup.webdavPassword')} value={dav.password} onChangeText={(v) => setDav({ ...dav, password: v })} secureTextEntry autoCapitalize="none" autoCorrect={false} />
-            </>
-          ) : null}
-          {setupError ? <ErrorText>{setupError}</ErrorText> : null}
-          <Button label={t('backup.setUp')} icon="cloud" onPress={() => void setUp()} />
-        </Card>
-        {exportCard}
-      </>
-    );
-  }
-
+/** Status of the running backup (backup is on). */
+const BackupStatus = () => {
+  const t = useT();
+  const backup = useApp((s) => s.settings.backup);
+  const run = useApp((s) => s.run);
+  const backupNow = useApp((s) => s.backupNow);
   const target = backup.provider === 'folder' ? t('backup.providerFolder') : backup.provider === 'webdav' ? (backup.webdavUrl ?? '') : null;
   return (
     <>
@@ -117,7 +115,19 @@ export const BackupSection = () => {
         {backup.lastError ? <ErrorText>{`Fehler: ${backup.lastError}`}</ErrorText> : null}
         <Button label={t('backup.now')} variant="secondary" icon="cloud" onPress={() => void backupNow()} />
       </Card>
-      {exportCard}
+    </>
+  );
+};
+
+/**
+ * Backup section of the profile.
+ */
+export const BackupSection = () => {
+  const enabled = useApp((s) => s.settings.backup.enabled);
+  return (
+    <>
+      {enabled ? <BackupStatus /> : <BackupSetup />}
+      <ExportCard />
     </>
   );
 };

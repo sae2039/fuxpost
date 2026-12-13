@@ -19,21 +19,34 @@ export const composeProfile = (p: Profile): Profile => ({
 });
 
 /**
+ * Splits "Anna Maria Schmidt" into first name ("Anna Maria") and last name ("Schmidt"); one word is a first name.
+ * @param name Full name.
+ */
+const splitName = (name: string): { firstName: string; lastName: string } => {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) return { firstName: words[0] ?? '', lastName: '' };
+  return { firstName: words.slice(0, -1).join(' '), lastName: words[words.length - 1] ?? '' };
+};
+
+/**
+ * Splits "10115 Berlin" into postal code and place; without a leading postal code everything is the place.
+ * @param city Composed line.
+ */
+const splitCity = (city: string): { zip: string; place: string } => {
+  const m = OLD_CITY.exec(city.trim());
+  return m ? { zip: m[1] ?? '', place: m[2] ?? '' } : { zip: '', place: city.trim() };
+};
+
+/**
  * Makes any stored profile (old: name + city) a full one; parts that exist are kept.
  * @param raw Stored profile data.
  */
 export const normalizeProfile = (raw: Partial<Profile>): Profile => {
   const hasParts = Boolean(raw.firstName || raw.lastName || raw.zip || raw.place);
-  let { firstName = '', lastName = '', zip = '', place = '' } = raw;
-  if (!hasParts) {
-    const words = (raw.name ?? '').trim().split(/\s+/).filter(Boolean);
-    lastName = words.length > 1 ? (words[words.length - 1] ?? '') : '';
-    firstName = words.length > 1 ? words.slice(0, -1).join(' ') : (words[0] ?? '');
-    const m = OLD_CITY.exec((raw.city ?? '').trim());
-    zip = m?.[1] ?? '';
-    place = m ? (m[2] ?? '') : (raw.city ?? '').trim();
-  }
-  return composeProfile({ firstName, lastName, street: raw.street ?? '', zip, place, name: '', city: '', email: raw.email ?? '', phone: raw.phone ?? '' });
+  const parts = hasParts
+    ? { firstName: raw.firstName ?? '', lastName: raw.lastName ?? '', zip: raw.zip ?? '', place: raw.place ?? '' }
+    : { ...splitName(raw.name ?? ''), ...splitCity(raw.city ?? '') };
+  return composeProfile({ ...parts, street: raw.street ?? '', name: '', city: '', email: raw.email ?? '', phone: raw.phone ?? '' });
 };
 
 /**
