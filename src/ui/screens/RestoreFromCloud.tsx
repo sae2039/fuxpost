@@ -1,0 +1,88 @@
+/** @file RestoreFromCloud.tsx — Restore a backup on a new phone: pick where it is (Google Drive, sync folder, WebDAV, exported file), enter the backup password, replace the local data. */
+import React, { useState } from 'react';
+import { View, StyleSheet } from 'react-native';
+import { useApp, useDeps } from '../../state/AppContext';
+import type { ProviderConfig } from '../../platform/ports';
+import { Screen, Card, BodyText, ErrorText } from '../components/Screen';
+import { Button } from '../components/Button';
+import { Chip } from '../components/Chip';
+import { TextField } from '../components/TextField';
+import { useErrorText, useT } from '../i18n';
+
+/** Where the backup is. */
+export type RestoreKind = 'google' | 'folder' | 'webdav' | 'file';
+
+const KINDS: RestoreKind[] = ['google', 'folder', 'webdav', 'file'];
+
+/**
+ * Restore page.
+ * @param props initial = preselected place, hint = text under the title, onBack = back to the sign-in.
+ */
+export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial?: RestoreKind; hint?: string; onBack: () => void }) => {
+  const t = useT();
+  const errorText = useErrorText();
+  const { picker } = useDeps();
+  const restoreFromCloud = useApp((s) => s.restoreFromCloud);
+  const restoreFromFile = useApp((s) => s.restoreFromFile);
+  const [kind, setKind] = useState<RestoreKind>(initial);
+  const [folderUri, setFolderUri] = useState<string | null>(null);
+  const [file, setFile] = useState<Uint8Array | null>(null);
+  const [dav, setDav] = useState({ url: '', user: '', password: '' });
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  /** Lets the user pick the sync folder. */
+  const pickFolder = async () => {
+    setError(null);
+    try { setFolderUri(await picker.pickBackupFolder()); } catch (e) { setError(errorText(e)); }
+  };
+
+  /** Lets the user pick an exported backup file. */
+  const pickFile = async () => {
+    setError(null);
+    try { setFile(await picker.pickBackupFile()); } catch (e) { setError(errorText(e)); }
+  };
+
+  /** Restores from the chosen place; on success the app opens by itself. */
+  const submit = async () => {
+    setError(null);
+    const missing = (kind === 'folder' && !folderUri) || (kind === 'file' && !file) || (kind === 'webdav' && !dav.url.trim());
+    if (missing) { setError(t('restore.needTarget')); return; }
+    setBusy(true);
+    const config: ProviderConfig = { provider: kind === 'folder' ? 'folder' : kind === 'webdav' ? 'webdav' : 'google', folderUri, webdavUrl: dav.url.trim(), webdavUser: dav.user.trim(), webdavPassword: dav.password };
+    const failed = kind === 'file' && file ? await restoreFromFile(file, password) : await restoreFromCloud(config, password);
+    setBusy(false);
+    setError(failed);
+  };
+
+  return (
+    <Screen testID="screen-restore" title={t('restore.title')} onBack={onBack}>
+      <BodyText muted>{hint ?? t('restore.hintCloud')}</BodyText>
+      <View style={styles.chips}>
+        {KINDS.map((k) => <Chip key={k} label={t(`restore.${k}`)} selected={kind === k} onPress={() => { setKind(k); setError(null); }} />)}
+      </View>
+      {kind === 'folder' ? (
+        <Card>
+          <BodyText muted>{t('backup.folderHint')}</BodyText>
+          <Button label={folderUri ? t('restore.folderChosen') : t('restore.pickFolder')} variant="secondary" icon="archive" onPress={() => void pickFolder()} />
+        </Card>
+      ) : null}
+      {kind === 'file' ? (
+        <Card><Button label={file ? t('restore.fileChosen') : t('restore.pickFile')} variant="secondary" icon="download" onPress={() => void pickFile()} /></Card>
+      ) : null}
+      {kind === 'webdav' ? (
+        <Card>
+          <TextField label={t('backup.webdavUrl')} value={dav.url} onChangeText={(v) => setDav({ ...dav, url: v })} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
+          <TextField label={t('backup.webdavUser')} value={dav.user} onChangeText={(v) => setDav({ ...dav, user: v })} autoCapitalize="none" autoCorrect={false} />
+          <TextField label={t('backup.webdavPassword')} value={dav.password} onChangeText={(v) => setDav({ ...dav, password: v })} secureTextEntry autoCapitalize="none" autoCorrect={false} />
+        </Card>
+      ) : null}
+      <TextField label={t('backup.password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} />
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      <Button label={busy ? t('restore.busy') : t('restore.button')} icon="download" disabled={busy || !password} onPress={() => void submit()} />
+    </Screen>
+  );
+};
+
+const styles = StyleSheet.create({ chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } });

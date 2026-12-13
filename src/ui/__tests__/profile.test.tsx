@@ -28,15 +28,51 @@ describe('F1 profile', () => {
   it('saves the profile and keeps it after a restart', async () => {
     const deps = await seededDeps();
     const p = await openProfile(deps);
-    await fireEvent.changeText(p.getByLabelText('Name'), 'Ali E.');
+    await fireEvent.changeText(p.getByLabelText('Vorname'), 'Ali');
+    await fireEvent.changeText(p.getByLabelText('Nachname'), 'E.');
     await fireEvent.changeText(p.getByLabelText('Straße und Hausnummer'), 'Musterstraße 1');
-    await fireEvent.changeText(p.getByLabelText('PLZ und Ort'), '40822 Mettmann');
+    await fireEvent.changeText(p.getByLabelText('Postleitzahl'), '40822');
+    await fireEvent.changeText(p.getByLabelText('Ort'), 'Mettmann');
     await fireEvent.changeText(p.getByLabelText('E-Mail'), 'ali@example.de');
     await fireEvent.press(p.getByText('Profil speichern'));
     await waitFor(async () => expect((await deps.repo.getSettings()).profile.city).toBe('40822 Mettmann'));
+    expect((await deps.repo.getSettings()).profile.name).toBe('Ali E.');
     await screen.unmount();
     const again = await openProfile(deps);
-    expect(again.getByLabelText('Name').props.value).toBe('Ali E.');
+    expect(again.getByLabelText('Vorname').props.value).toBe('Ali');
+    expect(again.getByLabelText('Ort').props.value).toBe('Mettmann');
+  });
+
+  it('shows an old one-line profile as separate fields', async () => {
+    const deps = await seededDeps({ settings: { profile: { firstName: '', lastName: '', zip: '', place: '', name: 'Max Mustermann', street: 'A 1', city: '10115 Berlin', email: '', phone: '' } } });
+    const p = await openProfile(deps);
+    expect(p.getByLabelText('Vorname').props.value).toBe('Max');
+    expect(p.getByLabelText('Nachname').props.value).toBe('Mustermann');
+    expect(p.getByLabelText('Postleitzahl').props.value).toBe('10115');
+    expect(p.getByLabelText('Ort').props.value).toBe('Berlin');
+  });
+
+  it('does not save a profile with a wrong postal code', async () => {
+    const deps = await seededDeps();
+    const p = await openProfile(deps);
+    await fireEvent.changeText(p.getByLabelText('Vorname'), 'Ali');
+    await fireEvent.changeText(p.getByLabelText('Nachname'), 'E.');
+    await fireEvent.changeText(p.getByLabelText('Straße und Hausnummer'), 'Musterstraße 1');
+    await fireEvent.changeText(p.getByLabelText('Postleitzahl'), '1234');
+    await fireEvent.changeText(p.getByLabelText('Ort'), 'Mettmann');
+    await fireEvent.press(p.getByText('Profil speichern'));
+    expect(await p.findByText('Die Postleitzahl hat 5 Ziffern.')).toBeTruthy();
+    expect((await deps.repo.getSettings()).profile.zip).toBe('');
+  });
+
+  it('shows the account and signs out to the sign-in page, data stay', async () => {
+    const deps = await seededDeps();
+    await deps.account.set({ email: 'ali@example.com', provider: 'email', hash: 'h', salt: 's' });
+    const p = await openProfile(deps);
+    expect(p.getByText('Angemeldet als ali@example.com')).toBeTruthy();
+    await fireEvent.press(p.getByText('Abmelden'));
+    expect(await screen.findByTestId('screen-auth')).toBeTruthy();
+    expect((await deps.repo.getSettings()).onboardingDone).toBe(true);
   });
 
   it('draws, clears and stores the signature', async () => {

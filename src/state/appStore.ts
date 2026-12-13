@@ -59,7 +59,7 @@ type SheetState =
   | { kind: 'send'; outgoing: OutgoingLetter; layout: LetterLayout }
   | { kind: 'signature' }
   | { kind: 'senderProfile'; onDone: () => void }
-  | { kind: 'backupPassword'; config: ProviderConfig }
+  | { kind: 'backupPassword'; config: ProviderConfig | null }
   | { kind: 'aiPreview'; text: string; resolve: (ok: boolean) => void };
 
 /** Result of the Google button: where to go next, or the error text (cancelled = nothing to show). */
@@ -80,6 +80,8 @@ export type AppState = {
   toast: string | null;
   sheet: SheetState | null;
   startLetterId: string | null;
+  /** True after the setup: the app opens on the scan page. */
+  startOnScan: boolean;
   backgroundSince: number | null;
   load(): Promise<void>;
   refresh(): Promise<void>;
@@ -92,7 +94,7 @@ export type AppState = {
   /** The active app and native language. */
   language(): Language;
   updateSettings(patch: Partial<Settings>): Promise<void>;
-  finishOnboarding(startLetterId?: string | null): Promise<void>;
+  finishOnboarding(startLetterId?: string | null, scan?: boolean): Promise<void>;
   createSample(): Promise<string>;
   setPin(pin: string): Promise<boolean>;
   unlockWithPin(pin: string): Promise<boolean>;
@@ -164,6 +166,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     toast: null,
     sheet: null,
     startLetterId: null,
+    startOnScan: false,
     backgroundSince: null,
 
     /** Loads everything at start and decides whether to lock. */
@@ -242,8 +245,8 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     },
 
     /** Marks the onboarding as done; the app then opens on the given letter (sample) or on the start screen. */
-    async finishOnboarding(startLetterId = null) {
-      set({ startLetterId, locked: false });
+    async finishOnboarding(startLetterId = null, scan = false) {
+      set({ startLetterId, startOnScan: scan, locked: false });
       await get().updateSettings({ onboardingDone: true });
     },
 
@@ -355,7 +358,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     async restoreFromCloud(config, password) {
       const error = await get().form(async () => {
         const { letters } = await restoreBackup(deps, config, password);
-        set({ startLetterId: null, locked: false });
+        set({ startLetterId: null, startOnScan: false, locked: false });
         get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
       });
       return error;
@@ -364,7 +367,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     async restoreFromFile(bytes, password) {
       return get().form(async () => {
         const { letters } = await importBackup(deps, bytes, password);
-        set({ startLetterId: null, locked: false });
+        set({ startLetterId: null, startOnScan: false, locked: false });
         get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
       });
     },

@@ -4,45 +4,28 @@ import { renderApp, seededDeps } from '../testing/renderApp';
 import { createTestDependencies } from '../../state/testing/testAppDeps';
 import { createAppStore } from '../../state/appStore';
 
-describe('S1 onboarding', () => {
-  it('starts with a German welcome without language choice', async () => {
+describe('S1 start', () => {
+  it('starts with the sign-in page and a language choice', async () => {
     await renderApp(await createTestDependencies());
     expect(await screen.findByText('Nie wieder eine Frist verpassen – und jeden Brief verstehen')).toBeTruthy();
-    expect(screen.queryByText('Meine Sprache')).toBeNull();
+    expect(screen.getByText('Wähle deine Sprache')).toBeTruthy();
+    expect(screen.getByTestId('screen-auth')).toBeTruthy();
   });
-  it('needs the consent before going on', async () => {
-    await renderApp(await createTestDependencies());
-    await fireEvent.press(await screen.findByText('Weiter'));
-    const next = screen.getByLabelText('Weiter');
-    expect(next.props.accessibilityState?.disabled).toBe(true);
-    await fireEvent.press(screen.getByRole('checkbox'));
-    expect(screen.getByLabelText('Weiter').props.accessibilityState?.disabled).toBe(false);
-    await fireEvent.press(screen.getByLabelText('Weiter'));
-    expect(await screen.findByText('Mit Musterbrief ausprobieren')).toBeTruthy();
-  });
-  it('opens the sample letter and does not show onboarding again', async () => {
+  it('stays signed in on the next start and does not show the sign-in again', async () => {
     const deps = await createTestDependencies();
-    await renderApp(deps);
-    await fireEvent.press(await screen.findByText('Weiter'));
-    await fireEvent.press(screen.getByRole('checkbox'));
-    await fireEvent.press(screen.getByLabelText('Weiter'));
-    await fireEvent.press(await screen.findByText('Mit Musterbrief ausprobieren'));
-    expect(within(await screen.findByTestId('screen-letter')).getByText('Muster: Kfz-Steuer 2027')).toBeTruthy();
-    expect((await deps.repo.getSettings()).onboardingDone).toBe(true);
-    await screen.unmount();
     deps.biometrics.available = false;
     await renderApp(deps);
-    expect(await screen.findByText('Heute zu tun')).toBeTruthy();
-  });
-  it('removes the sample letter with one tap', async () => {
-    const deps = await createTestDependencies();
+    await fireEvent.press(await screen.findByText('Noch kein Konto? Registrieren'));
+    await fireEvent.changeText(screen.getByLabelText('E-Mail'), 'a@b.de');
+    await fireEvent.changeText(screen.getByLabelText('Passwort'), 'geheim123');
+    await fireEvent.changeText(screen.getByLabelText('Passwort wiederholen'), 'geheim123');
+    await fireEvent.press(screen.getByText('Registrieren'));
+    expect(await screen.findByTestId('screen-setup')).toBeTruthy();
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, lockEnabled: false });
+    await screen.unmount();
     await renderApp(deps);
-    await fireEvent.press(await screen.findByText('Weiter'));
-    await fireEvent.press(screen.getByRole('checkbox'));
-    await fireEvent.press(screen.getByLabelText('Weiter'));
-    await fireEvent.press(await screen.findByText('Mit Musterbrief ausprobieren'));
-    await fireEvent.press(await screen.findByText('Musterbrief entfernen'));
-    await waitFor(async () => expect(await deps.repo.listLetters()).toEqual([]));
+    expect(await screen.findByText('Heute zu tun')).toBeTruthy();
+    expect(screen.queryByTestId('screen-auth')).toBeNull();
   });
 });
 

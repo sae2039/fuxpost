@@ -44,6 +44,46 @@ describe('backup in the profile', () => {
     expect(await screen.findByText('Letzte Sicherung: 15.11.2026, 09:00')).toBeTruthy();
     expect(screen.getByText('Google-Konto: ali@example.com')).toBeTruthy();
   });
+  it('sets up the backup in a WebDAV folder with its own password kept out of the settings', async () => {
+    const deps = await seededDeps();
+    const p = await openProfile(deps);
+    await fireEvent.press(p.getByText('WebDAV'));
+    await fireEvent.changeText(p.getByLabelText('Adresse des Ordners (https://…)'), 'https://x.de/dav/fux');
+    await fireEvent.changeText(p.getByLabelText('Benutzer'), 'ali');
+    await fireEvent.changeText(p.getByLabelText('WebDAV-Passwort'), 'dav-pw-1');
+    await fireEvent.press(p.getByText('Automatische Sicherung einrichten'));
+    const sheet = within(await screen.findByTestId('sheet-backupPassword'));
+    await fireEvent.changeText(sheet.getByLabelText('Sicherungspasswort'), PASSWORD);
+    await fireEvent.changeText(sheet.getByLabelText('Passwort wiederholen'), PASSWORD);
+    await fireEvent.press(sheet.getByText('Sicherung einschalten'));
+    await waitFor(async () => expect((await deps.repo.getSettings()).backup.enabled).toBe(true));
+    const settings = await deps.repo.getSettings();
+    expect(settings.backup).toMatchObject({ provider: 'webdav', webdavUrl: 'https://x.de/dav/fux', webdavUser: 'ali' });
+    expect(JSON.stringify(settings)).not.toContain('dav-pw-1');
+    expect(deps.backupCredentials.webdavPassword).toBe('dav-pw-1');
+    expect(await screen.findByText('Ziel: https://x.de/dav/fux')).toBeTruthy();
+  });
+  it('asks for a folder before the sync folder backup can start', async () => {
+    const deps = await seededDeps();
+    const p = await openProfile(deps);
+    await fireEvent.press(p.getByText('Sync-Ordner'));
+    await fireEvent.press(p.getByText('Automatische Sicherung einrichten'));
+    expect(await p.findByText('Bitte erst Ordner, Datei oder WebDAV-Angaben wählen.')).toBeTruthy();
+    await fireEvent.press(p.getByText('Ordner wählen'));
+    await fireEvent.press(p.getByText('Automatische Sicherung einrichten'));
+    expect(await screen.findByTestId('sheet-backupPassword')).toBeTruthy();
+  });
+  it('exports an encrypted file and hands it to the share sheet', async () => {
+    const deps = await seededDeps({ letters: [makeLetter()], senders: [makeSender()] });
+    const p = await openProfile(deps);
+    await fireEvent.press(p.getByText('Als Datei exportieren'));
+    const sheet = within(await screen.findByTestId('sheet-backupPassword'));
+    await fireEvent.changeText(sheet.getByLabelText('Sicherungspasswort'), PASSWORD);
+    await fireEvent.changeText(sheet.getByLabelText('Passwort wiederholen'), PASSWORD);
+    await fireEvent.press(sheet.getByLabelText('Als Datei exportieren'));
+    await waitFor(() => expect(deps.output.calls.some((c) => c.kind === 'share' && c.arg.endsWith('fuxpost-sicherung.fxb'))).toBe(true));
+    expect((await deps.repo.getSettings()).backup.enabled).toBe(false);
+  });
   it('shows a cancelled Google sign-in', async () => {
     const deps = await seededDeps();
     deps.cloud.cancelSignIn = true;

@@ -27,5 +27,5 @@ Dafür braucht Fuxpost ein Google-Cloud-Projekt mit Anmeldedaten. Der Fehler **�
 
 ## 3. Prüfen
 
-1. Profil → „Automatische Sicherung einrichten“.
-2. Die Google-Anmeldung zeigt dein Konto und danach den Wiederherstellungscode (12 Wörter). Ohne ihn ist die Sicherung nicht lesbar – gut aufbewahren.
+1. Anmeldeseite → „Mit Google anmelden“, oder Profil → Sicherung → Google Drive → „Automatische Sicherung einrichten“.
+2. Die Google-Anmeldung zeigt dein Konto, danach vergibst du ein Sicherungspasswort. Ohne es ist die Sicherung nicht lesbar – gut aufbewahren.

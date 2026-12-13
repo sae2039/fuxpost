@@ -8,7 +8,8 @@ Fuxpost ist eine React-Native-App (Expo). Sie fotografiert Briefe, erklärt sie 
 - **Texterkennung auf dem Gerät:** ML Kit. Im Datenschutz-Modus ersetzt die App vor dem Senden den eigenen Namen und die Anschrift aus dem Profil, E-Mail, Telefon, IBAN, BIC, Kartennummern, Kunden- und Vertragsnummern, Steuer-ID, Sozialversicherungsnummer und Geburtsdatum durch Platzhalter wie `[NAME_1]`. Die Antwort der KI setzt sie danach auf dem Handy wieder mit den echten Werten zusammen.
 - **Eigene KI, kein Fuxpost-Server:** Jeder Nutzer verbindet in der App sein eigenes Modell (Mistral, OpenAI, Google Gemini, Anthropic Claude oder einen eigenen OpenAI-kompatiblen Server wie Ollama). Der API-Schlüssel liegt nur in Keychain bzw. Keystore, nie in der Datenbank oder der Sicherung. Ohne Verbindung warten neue Briefe, bis eine eingerichtet ist.
 - **In der App gerechnet:** Ampel, Fristen, Erinnerungen, Ordner-Lernen und Doppelzahlungs-Schutz. Die KI liefert nur Fakten und Texte.
-- **Automatische Sicherung (freiwillig):** verschlüsselt mit AES-256-GCM in den versteckten App-Ordner des eigenen Google Drive (`drive.appdata`). Den Schlüssel bildet ein Wiederherstellungscode aus 12 Wörtern, den nur der Nutzer kennt. Google und Fuxpost können die Sicherung nicht lesen.
+- **Anmeldung ohne Server:** Beim ersten Start steht die Anmeldung (Sprachwahl inklusive): E-Mail und Passwort mit Registrierung oder Google. Das Konto lebt nur auf dem Handy (scrypt-Hash im Keychain/Keystore). Danach führt ein Assistent durch Angaben (Vorname, Nachname, Straße, PLZ, Ort), Unterschrift und KI-Verbindung; Unterschrift und KI haben „Später“. Bei normalen Starts bleibt man angemeldet (die PIN-/Biometrie-Sperre gilt weiter); „Abmelden“ im Profil bringt die Anmeldung zurück, die Daten bleiben verschlüsselt auf dem Handy.
+- **Automatische Sicherung (freiwillig):** verschlüsselt mit AES-256-GCM. Den Schlüssel leitet scrypt aus dem Sicherungspasswort ab (Zufalls-Salt im Kopf jeder Datei); Google, Cloud-Anbieter und Fuxpost können nichts lesen. Ziele: verstecktes App-Verzeichnis des eigenen Google Drive (`drive.appdata`, nach der Google-Anmeldung vorgewählt), ein Sync-Ordner (Android, z. B. OneDrive, Nextcloud, Dropbox) oder WebDAV. Dazu gibt es einen Datei-Export als Fallback. Auf einem neuen Handy: Anmeldeseite → „Aus Sicherung wiederherstellen“.
 - Firebase wird nicht verwendet.
 
 Schichten: `src/domain` (reine Regeln) → `src/data` (Repository) → `src/platform` (Geräte-Ports, Expo-Adapter, Fakes) → `src/services` → `src/state` (zustand) → `src/ui`.
@@ -31,9 +32,9 @@ Unter **Brief hinzufügen → Kamera → Netzwerk-Scanner** sucht Fuxpost im eig
 
 In der App unter **Profil → KI-Verbindung** (oder im letzten Schritt der Einrichtung) Anbieter wählen, eigenen API-Schlüssel eintragen, Modell wählen und „Verbindung testen“ tippen. Der Test schickt einen erfundenen Musterbrief ohne echte Daten.
 
-## Sicherung in Google Drive einrichten (einmalig, für Entwickler)
+## Google-Anmeldung und Sicherung in Google Drive einrichten (einmalig, für Entwickler)
 
-Die Sicherung braucht eine Google-Anmeldung. Ohne diese Schritte läuft die App trotzdem, nur „Automatische Sicherung einrichten“ schlägt fehl.
+Die Google-Anmeldung und die Sicherung in Google Drive brauchen ein Google-Cloud-Projekt. Ohne diese Schritte läuft die App trotzdem: E-Mail-Anmeldung, Sync-Ordner, WebDAV und Datei-Export gehen ohne Google; nur „Mit Google anmelden“ und die Google-Drive-Sicherung schlagen fehl.
 
 1. In der [Google Cloud Console](https://console.cloud.google.com/) ein Projekt anlegen und die **Google Drive API** aktivieren.
 2. **OAuth-Zustimmungsbildschirm:** Typ „Extern“, Bereich `https://www.googleapis.com/auth/drive.appdata` hinzufügen. Solange die App im Testmodus ist, die eigenen Google-Konten als Testnutzer eintragen.
@@ -62,7 +63,8 @@ So funktioniert die Sicherung:
 - Fuxpost sichert einige Sekunden nach jeder Änderung, beim Wechsel in den Hintergrund, beim Start und sobald das Handy wieder online ist.
 - Eine Datei `snapshot.fxb` enthält Briefe, Absender, Verlauf, Profil und Einstellungen. Dazu kommt je Seitenbild eine Datei `page-<id>.fxb`. Alle Dateien sind verschlüsselt.
 - Nach „Alle Daten löschen“ ist der Schlüssel auf dem Handy weg. Das leere Handy überschreibt die Sicherung also nicht.
-- Auf einem neuen Handy: beim ersten Start „Aus Sicherung wiederherstellen“ wählen und die 12 Wörter eingeben.
+- Auf einem neuen Handy: auf der Anmeldeseite „Aus Sicherung wiederherstellen“ wählen, Ort der Sicherung (Google Drive, Ordner, WebDAV oder Datei) angeben und das Sicherungspasswort eingeben. Wer sich mit Google anmeldet und dort schon eine Sicherung hat, kommt direkt zur Passwort-Abfrage.
+- Das Sicherungspasswort ist nirgends gespeichert. Wer es vergisst, kann die Sicherung nicht mehr lesen. Sicherungen im alten Format mit 12 Wörtern liest die App nicht mehr; die erste neue Sicherung ersetzt sie.
 
 ## Tests
 
