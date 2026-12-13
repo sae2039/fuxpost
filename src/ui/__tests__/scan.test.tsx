@@ -59,6 +59,17 @@ describe('scan screen', () => {
     expect(g.top).toBe('5%');
     expect(g.left).toBe('5%');
   });
+  it('keeps the page strip at its own height and wide enough for three buttons', async () => {
+    await openScan();
+    await fireEvent.press(scan().getByLabelText('Seite aufnehmen'));
+    await waitFor(() => expect(scan().getAllByTestId('scan-page')).toHaveLength(1));
+    const flat = (el: { props: Record<string, any> }) => ([el.props.style].flat(3) as unknown[]).reduce<Record<string, unknown>>((a, x) => ({ ...a, ...((x as object) ?? {}) }), {});
+    const strip = flat(scan().getByTestId('scan-strip'));
+    expect(strip.flexGrow).toBe(0);
+    expect(strip.flexShrink).toBe(0);
+    // three 28 dp buttons, two 4 dp gaps and 2 x 6 dp padding must fit into the page card
+    expect(flat(scan().getByTestId('scan-page')).width as number).toBeGreaterThanOrEqual(3 * 28 + 2 * 4 + 2 * 6 + 2);
+  });
   it('moves a page to the front', async () => {
     const deps = await openScan();
     await fireEvent.press(scan().getByLabelText('Seite aufnehmen'));

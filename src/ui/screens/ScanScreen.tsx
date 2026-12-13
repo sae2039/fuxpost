@@ -52,7 +52,7 @@ const PageStrip = ({ pages, onChange }: { pages: string[]; onChange: (p: string[
   const t = useT();
   if (pages.length === 0) return null;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+    <ScrollView testID="scan-strip" horizontal showsHorizontalScrollIndicator={false} style={styles.stripScroll} contentContainerStyle={styles.strip}>
       {pages.map((p, i) => (
         <View key={`${p}-${i}`} testID="scan-page" style={[styles.page, { backgroundColor: c.card, borderColor: c.border }]}>
           <Image source={{ uri: p }} style={styles.thumb} resizeMode="cover" />
@@ -171,10 +171,11 @@ const styles = StyleSheet.create({
   controls: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   shutterInner: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center' },
+  stripScroll: { flexGrow: 0, flexShrink: 0 },
   strip: { gap: 10, paddingVertical: 4 },
-  page: { width: 88, borderRadius: 14, borderWidth: 1, padding: 6, gap: 4 },
+  page: { width: 108, borderRadius: 14, borderWidth: 1, padding: 6, gap: 4 },
   thumb: { width: '100%', height: 72, borderRadius: 8, backgroundColor: '#FFFFFF' },
   pageLabel: { fontSize: TYPE.small, fontWeight: '700' },
-  pageButtons: { flexDirection: 'row', gap: 6 },
-  pageButton: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  pageButtons: { flexDirection: 'row', gap: 4 },
+  pageButton: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });
