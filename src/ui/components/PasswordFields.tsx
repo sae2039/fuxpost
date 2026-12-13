@@ -1,5 +1,5 @@
 /** @file PasswordFields.tsx — Password field plus repeat field with the shared settings (hidden text, no auto-correct). */
-import React from 'react';
+import React, { useState } from 'react';
 import { TextField } from './TextField';
 
 /**
@@ -14,3 +14,12 @@ export const PasswordFields = ({ password, repeat, onPassword, onRepeat, label, 
     <TextField label={repeatLabel} value={repeat} onChangeText={onRepeat} secureTextEntry autoCapitalize="none" autoCorrect={false} />
   </>
 );
+
+/** State of a password form: both fields, the error text and the busy flag. */
+export const usePasswordForm = () => {
+  const [password, setPassword] = useState('');
+  const [repeat, setRepeat] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return { password, setPassword, repeat, setRepeat, error, setError, busy, setBusy };
+};

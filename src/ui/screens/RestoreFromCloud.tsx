@@ -32,6 +32,27 @@ const toConfig = (kind: RestoreKind, folderUri: string | null, dav: WebDavForm):
   ({ provider: PROVIDER_OF[kind], folderUri, webdavUrl: dav.url.trim(), webdavUser: dav.user.trim(), webdavPassword: dav.password });
 
 /**
+ * The card for the chosen place: folder picker, file picker or WebDAV fields (Google needs nothing).
+ * @param props Chosen kind, what is already picked, the WebDAV form and the pick actions.
+ */
+const TargetCard = ({ kind, folderChosen, fileChosen, dav, onDav, onPickFolder, onPickFile }: {
+  kind: RestoreKind; folderChosen: boolean; fileChosen: boolean; dav: WebDavForm; onDav: (v: WebDavForm) => void; onPickFolder: () => void; onPickFile: () => void;
+}) => {
+  const t = useT();
+  if (kind === 'folder') {
+    return (
+      <Card>
+        <BodyText muted>{t('backup.folderHint')}</BodyText>
+        <Button label={folderChosen ? t('restore.folderChosen') : t('restore.pickFolder')} variant="secondary" icon="archive" onPress={onPickFolder} />
+      </Card>
+    );
+  }
+  if (kind === 'file') return <Card><Button label={fileChosen ? t('restore.fileChosen') : t('restore.pickFile')} variant="secondary" icon="download" onPress={onPickFile} /></Card>;
+  if (kind === 'webdav') return <Card><WebDavFields value={dav} onChange={onDav} /></Card>;
+  return null;
+};
+
+/**
  * Restore page.
  * @param props initial = preselected place, hint = text under the title, onBack = back to the sign-in.
  */
@@ -78,18 +99,7 @@ export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial
       <View style={styles.chips}>
         {KINDS.map((k) => <Chip key={k} label={t(`restore.${k}`)} selected={kind === k} onPress={() => { setKind(k); setError(null); }} />)}
       </View>
-      {kind === 'folder' ? (
-        <Card>
-          <BodyText muted>{t('backup.folderHint')}</BodyText>
-          <Button label={folderUri ? t('restore.folderChosen') : t('restore.pickFolder')} variant="secondary" icon="archive" onPress={() => void pickFolder()} />
-        </Card>
-      ) : null}
-      {kind === 'file' ? (
-        <Card><Button label={file ? t('restore.fileChosen') : t('restore.pickFile')} variant="secondary" icon="download" onPress={() => void pickFile()} /></Card>
-      ) : null}
-      {kind === 'webdav' ? (
-        <Card><WebDavFields value={dav} onChange={setDav} /></Card>
-      ) : null}
+      <TargetCard kind={kind} folderChosen={Boolean(folderUri)} fileChosen={Boolean(file)} dav={dav} onDav={setDav} onPickFolder={() => void pickFolder()} onPickFile={() => void pickFile()} />
       <TextField label={t('backup.password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} />
       {error ? <ErrorText>{error}</ErrorText> : null}
       <Button label={busy ? t('restore.busy') : t('restore.button')} icon="download" disabled={busy || !password} onPress={() => void submit()} />

@@ -1,10 +1,10 @@
 /** @file BackupPasswordSheet.tsx — Asks for a password (twice): switches the automatic backup on in the chosen cloud, or (no config) protects an exported backup file; the password is never stored. */
-import React, { useState } from 'react';
+import React from 'react';
 import { useApp, useDeps } from '../../state/AppContext';
 import type { ProviderConfig } from '../../platform/ports';
 import { BottomSheet } from '../components/BottomSheet';
 import { Button } from '../components/Button';
-import { PasswordFields } from '../components/PasswordFields';
+import { PasswordFields, usePasswordForm } from '../components/PasswordFields';
 import { BodyText, ErrorText } from '../components/Screen';
 import { useT } from '../i18n';
 
@@ -19,10 +19,7 @@ export const BackupPasswordSheet = ({ config }: { config: ProviderConfig | null 
   const exportBackupFile = useApp((s) => s.exportBackupFile);
   const close = useApp((s) => s.closeSheet);
   const showToast = useApp((s) => s.showToast);
-  const [password, setPassword] = useState('');
-  const [repeat, setRepeat] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { password, setPassword, repeat, setRepeat, error, setError, busy, setBusy } = usePasswordForm();
 
   /** Switches the backup on, or writes and shares the file; errors stay in the sheet. */
   const submit = async () => {
