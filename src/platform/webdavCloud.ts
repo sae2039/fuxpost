@@ -49,6 +49,7 @@ export const createWebDavCloud = (cfg: WebDavConfig, fetchFn: typeof fetch = fet
       return cfg.user;
     },
     signOut: async () => undefined,
+    signedInName: () => null,
 
     /** Names of all files in the folder (the folder itself is skipped). */
     async list() {

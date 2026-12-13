@@ -1,6 +1,6 @@
 /** @file letterRepository.ts — Reads and writes all local data through the SqlDatabase interface. */
 import type { SqlDatabase } from './sqlDatabase';
-import type { Letter, Sender, TimelineEvent, Settings } from '../domain/types';
+import { SETUP_STEPS, type Letter, type Sender, type TimelineEvent, type Settings } from '../domain/types';
 import { normalizeProfile } from '../domain/profile';
 import type { LetterLayout } from '../domain/letterLayouts';
 
@@ -33,6 +33,7 @@ const parseLetter = (data: string): Letter => ({ ...LETTER_DEFAULTS, ...(JSON.pa
 /** Settings used before anything is stored. */
 export const DEFAULT_SETTINGS: Settings = {
   signedIn: false,
+  setupStep: 'name',
   onboardingDone: false,
   theme: 'light',
   lockEnabled: true,
@@ -200,7 +201,8 @@ export class LetterRepository {
     if (!rows[0]) return structuredClone(DEFAULT_SETTINGS);
     const stored = JSON.parse(rows[0].data) as Partial<Settings>;
     const defaults = structuredClone(DEFAULT_SETTINGS);
-    return { ...defaults, ...stored, profile: normalizeProfile(stored.profile ?? {}), backup: { ...defaults.backup, ...stored.backup } };
+    const setupStep = SETUP_STEPS.find((s) => s === stored.setupStep) ?? defaults.setupStep;
+    return { ...defaults, ...stored, setupStep, profile: normalizeProfile(stored.profile ?? {}), backup: { ...defaults.backup, ...stored.backup } };
   }
 
   /** Stores the settings. */

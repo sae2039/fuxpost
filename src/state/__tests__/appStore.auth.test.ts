@@ -31,39 +31,26 @@ describe('signed-in state', () => {
 });
 
 describe('account actions', () => {
-  it('register signs in but leaves the setup open; errors come back as translated text', async () => {
+  it('sign-out closes the session and keeps the data; Google sign-in of the same account opens it again', async () => {
     const deps = await createTestDependencies();
     const store = createAppStore(deps);
     await store.getState().load();
-    expect(await store.getState().registerAccount('abc', PASSWORD)).toBe('Bitte eine gültige E-Mail-Adresse eingeben.');
-    expect(await store.getState().registerAccount('a@b.de', PASSWORD)).toBeNull();
-    expect(store.getState().settings.signedIn).toBe(true);
-    expect(store.getState().settings.onboardingDone).toBe(false);
-    expect(store.getState().account?.email).toBe('a@b.de');
-  });
-  it('sign-out closes the session, keeps the data; sign-in with a wrong password shows the error', async () => {
-    const deps = await createTestDependencies();
-    const store = createAppStore(deps);
-    await store.getState().load();
-    await store.getState().registerAccount('a@b.de', PASSWORD);
+    expect(await store.getState().signInWithGoogle()).toEqual({ result: 'needsPassword' });
+    expect(await store.getState().finishGoogleSignUp(PASSWORD)).toBeNull();
     await store.getState().createSample();
     await store.getState().signOutAccount();
     expect(store.getState().settings.signedIn).toBe(false);
     expect(store.getState().letters).toHaveLength(1);
-    expect(await store.getState().signInWithEmail('a@b.de', 'falsch12345')).toBe('E-Mail oder Passwort stimmen nicht.');
-    expect(await store.getState().signInWithEmail('a@b.de', PASSWORD)).toBeNull();
+    expect(await store.getState().signInWithGoogle()).toEqual({ result: 'signedIn' });
     expect(store.getState().settings.signedIn).toBe(true);
   });
-  it('K2: signing in on a set-up phone opens the scan page; a normal start does not', async () => {
+  it('setSetupStep stores the step; it starts at name', async () => {
     const deps = await createTestDependencies();
-    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, lockEnabled: false });
     const store = createAppStore(deps);
     await store.getState().load();
-    expect(store.getState().startOnScan).toBe(false);
-    await store.getState().registerAccount('a@b.de', PASSWORD);
-    await store.getState().signOutAccount();
-    expect(await store.getState().signInWithEmail('a@b.de', PASSWORD)).toBeNull();
-    expect(store.getState().startOnScan).toBe(true);
+    expect(store.getState().settings.setupStep).toBe('name');
+    await store.getState().setSetupStep('address');
+    expect(store.getState().settings.setupStep).toBe('address');
   });
   it('K2: Google sign-in of the known account on a set-up phone opens the scan page', async () => {
     const deps = await createTestDependencies();

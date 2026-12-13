@@ -6,7 +6,9 @@ const ZIP_PATTERN = /^\d{5}$/;
 const OLD_CITY = /^(\d{5})\s+(.*)$/;
 
 /** Fields the setup and the profile require. */
-type Required = 'firstName' | 'lastName' | 'street' | 'zip' | 'place';
+export type ProfilePart = 'firstName' | 'lastName' | 'street' | 'zip' | 'place';
+
+const ALL_PARTS: ProfilePart[] = ['firstName', 'lastName', 'street', 'zip', 'place'];
 
 /**
  * Builds the composed lines `name` and `city` from the parts.
@@ -51,17 +53,19 @@ export const normalizeProfile = (raw: Partial<Profile>): Profile => {
 
 /**
  * Checks the required fields.
- * @param p Profile. @returns Error key per field, null when fine.
+ * @param p Profile. @param parts Fields to check (default all); the others come back as null.
+ * @returns Error key per field, null when fine.
  */
-export const validateProfile = (p: Profile): Record<Required, MessageKey | null> => {
+export const validateProfile = (p: Profile, parts: ProfilePart[] = ALL_PARTS): Record<ProfilePart, MessageKey | null> => {
   const required = (v: string): MessageKey | null => (v.trim() ? null : 'profile.required');
-  return {
+  const all: Record<ProfilePart, MessageKey | null> = {
     firstName: required(p.firstName),
     lastName: required(p.lastName),
     street: required(p.street),
     zip: required(p.zip) ?? (ZIP_PATTERN.test(p.zip.trim()) ? null : 'profile.zipInvalid'),
     place: required(p.place),
   };
+  return { firstName: null, lastName: null, street: null, zip: null, place: null, ...Object.fromEntries(parts.map((k) => [k, all[k]])) };
 };
 
 /**

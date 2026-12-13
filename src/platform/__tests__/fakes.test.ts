@@ -10,6 +10,10 @@ describe('FakeBackupCloud', () => {
     await cloud.remove('a.fxb');
     expect(await cloud.list()).toEqual([]);
   });
+  it('hands out the preset Google name', () => {
+    const cloud = new FakeBackupCloud();
+    expect(cloud.signedInName()).toEqual({ firstName: 'Ali', lastName: 'Eskandary' });
+  });
   it('throws the preset error on download', async () => {
     const cloud = new FakeBackupCloud();
     cloud.error = new Error('offline');

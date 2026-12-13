@@ -1,6 +1,6 @@
 /** @file appStore.ts — App state (zustand): loaded data, lock state, open sheet, toast, and the bridge from UI actions to services. */
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { Letter, Sender, Settings, TimelineEvent } from '../domain/types';
+import type { Letter, Sender, Settings, SetupStep, TimelineEvent } from '../domain/types';
 import type { SentDraft } from '../data/letterRepository';
 import { DEFAULT_SETTINGS } from '../data/letterRepository';
 import { hashPin, isValidPinFormat } from '../domain/pin';
@@ -9,7 +9,7 @@ import type { AppDeps } from './appDeps';
 import type { OutgoingLetter } from '../services/sendService';
 import type { LetterLayout } from '../domain/letterLayouts';
 import { runBackup, restoreBackup, setupBackup, importBackup, exportBackup, type BackupResult } from '../services/backupService';
-import { register, signInEmail, signInGoogle, completeGoogleSignUp, signOut, type GoogleResult } from '../services/accountService';
+import { signInGoogle, completeGoogleSignUp, signOut, type GoogleResult } from '../services/accountService';
 import type { ProviderConfig, StoredAccount } from '../platform/ports';
 import { UserError } from '../domain/userError';
 import { translate } from '../i18n/translate';
@@ -106,9 +106,8 @@ export type AppState = {
   form(action: () => Promise<void>): Promise<string | null>;
   /** Backs up now; without quiet, the result is shown as a toast. */
   backupNow(quiet?: boolean): Promise<void>;
-  /** Creates the account; returns an error text for the form, or null on success. */
-  registerAccount(email: string, password: string): Promise<string | null>;
-  signInWithEmail(email: string, password: string): Promise<string | null>;
+  /** Remembers the setup page the user reached, so an interrupted setup continues there. */
+  setSetupStep(step: SetupStep): Promise<void>;
   signInWithGoogle(): Promise<GoogleOutcome>;
   /** Finishes the first Google sign-in with a new backup password. */
   finishGoogleSignUp(backupPassword: string): Promise<string | null>;
@@ -249,7 +248,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     /** Marks the onboarding as done; the app then opens on the given letter (sample) or on the start screen. */
     async finishOnboarding(startLetterId = null, scan = false) {
       set({ startLetterId, startOnScan: scan, locked: false });
-      await get().updateSettings({ onboardingDone: true });
+      await get().updateSettings({ onboardingDone: true, setupStep: 'name' });
     },
 
     /** Stores the sample letter and returns its id. */
@@ -326,15 +325,8 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       }
     },
 
-    async registerAccount(email, password) {
-      return get().form(() => register(deps, email, password));
-    },
-
-    async signInWithEmail(email, password) {
-      get().openScanAfterSignIn(true);
-      const error = await get().form(() => signInEmail(deps, email, password));
-      if (error) get().openScanAfterSignIn(false);
-      return error;
+    async setSetupStep(step) {
+      await get().updateSettings({ setupStep: step });
     },
 
     /** Decides before the sign-in finishes (the navigation reads it when the app appears) whether the app opens on the scan page: only on a phone that is already set up. */

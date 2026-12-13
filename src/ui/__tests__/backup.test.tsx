@@ -140,7 +140,7 @@ describe('restore during onboarding', () => {
     const phone = await createTestDependencies();
     phone.cloud.files = old.deps.cloud.files;
     await renderApp(phone);
-    await fireEvent.press(await screen.findByText('Aus Sicherung wiederherstellen'));
+    await fireEvent.press(await screen.findByText('Backup wiederherstellen'));
     const field = await screen.findByLabelText('Sicherungspasswort');
     await fireEvent.changeText(field, 'falsch12345');
     await fireEvent.press(screen.getByText('Wiederherstellen'));

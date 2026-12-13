@@ -33,8 +33,8 @@ describe('language', () => {
     const fresh = await createTestDependencies();
     fresh.locale = 'en-US';
     const first = await renderApp(fresh);
-    expect(await screen.findByText('Restore from backup')).toBeTruthy();
-    expect(screen.getByText('Never miss a deadline again – and understand every letter')).toBeTruthy();
+    expect(await screen.findByText('Restore backup')).toBeTruthy();
+    expect(screen.getByText('Welcome to Fuxpost')).toBeTruthy();
     first.unmount();
 
     const locked = await seededDeps({ settings: { lockEnabled: true, pinHash: 'x' } });
@@ -61,8 +61,8 @@ describe('language', () => {
   it('offers the language on the sign-in page', async () => {
     const deps = await createTestDependencies();
     await renderApp(deps);
-    const onboarding = within(await screen.findByTestId('screen-auth'));
-    await fireEvent.press(onboarding.getByLabelText('العربية'));
+    await fireEvent.press(await screen.findByLabelText('Sprache wählen'));
+    await fireEvent.press(await screen.findByLabelText('العربية'));
     expect((await deps.repo.getSettings()).language).toBe('ar');
   });
 });

@@ -67,7 +67,7 @@ describe('F1 profile', () => {
 
   it('shows the account and signs out to the sign-in page, data stay', async () => {
     const deps = await seededDeps();
-    await deps.account.set({ email: 'ali@example.com', provider: 'email', hash: 'h', salt: 's' });
+    await deps.account.set({ email: 'ali@example.com', provider: 'google', hash: null, salt: null });
     const p = await openProfile(deps);
     expect(p.getByText('Angemeldet als ali@example.com')).toBeTruthy();
     await fireEvent.press(p.getByText('Abmelden'));
@@ -136,7 +136,7 @@ describe('F1 profile', () => {
     await fireEvent.press(p.getByText('Alle Daten löschen'));
     expect(await deps.repo.listLetters()).toHaveLength(1);
     await fireEvent.press(await p.findByText('Endgültig löschen'));
-    expect(await screen.findByText('Nie wieder eine Frist verpassen – und jeden Brief verstehen')).toBeTruthy();
+    expect(await screen.findByText('Willkommen bei Fuxpost')).toBeTruthy();
     expect(await deps.repo.listLetters()).toEqual([]);
   });
 });

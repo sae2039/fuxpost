@@ -18,7 +18,7 @@ export const AccountSection = () => {
       <SectionTitle>{t('account.title')}</SectionTitle>
       <Card testID="account-card">
         <BodyText>{t('account.signedInAs', { email: account.email })}</BodyText>
-        <BodyText muted>{t(account.provider === 'google' ? 'account.providerGoogle' : 'account.providerEmail')}</BodyText>
+        <BodyText muted>{t('account.providerGoogle')}</BodyText>
         <BodyText muted>{t('account.signOutHint')}</BodyText>
         <Button label={t('account.signOut')} variant="secondary" icon="back" onPress={() => void signOutAccount()} />
       </Card>

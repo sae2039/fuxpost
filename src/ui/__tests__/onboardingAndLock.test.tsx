@@ -5,21 +5,20 @@ import { createTestDependencies } from '../../state/testing/testAppDeps';
 import { createAppStore } from '../../state/appStore';
 
 describe('S1 start', () => {
-  it('starts with the sign-in page and a language choice', async () => {
+  it('starts with the sign-in page and a language button', async () => {
     await renderApp(await createTestDependencies());
-    expect(await screen.findByText('Nie wieder eine Frist verpassen – und jeden Brief verstehen')).toBeTruthy();
-    expect(screen.getByText('Wähle deine Sprache')).toBeTruthy();
+    expect(await screen.findByText('Willkommen bei Fuxpost')).toBeTruthy();
+    expect(screen.getByLabelText('Sprache wählen')).toBeTruthy();
     expect(screen.getByTestId('screen-auth')).toBeTruthy();
   });
   it('stays signed in on the next start and does not show the sign-in again', async () => {
     const deps = await createTestDependencies();
     deps.biometrics.available = false;
     await renderApp(deps);
-    await fireEvent.press(await screen.findByText('Noch kein Konto? Registrieren'));
-    await fireEvent.changeText(screen.getByLabelText('E-Mail'), 'a@b.de');
-    await fireEvent.changeText(screen.getByLabelText('Passwort'), 'geheim123');
+    await fireEvent.press(await screen.findByText('Mit Google anmelden'));
+    await fireEvent.changeText(await screen.findByLabelText('Sicherungspasswort'), 'geheim123');
     await fireEvent.changeText(screen.getByLabelText('Passwort wiederholen'), 'geheim123');
-    await fireEvent.press(screen.getByText('Registrieren'));
+    await fireEvent.press(screen.getByText('Weiter'));
     expect(await screen.findByTestId('screen-setup')).toBeTruthy();
     await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, lockEnabled: false });
     await screen.unmount();

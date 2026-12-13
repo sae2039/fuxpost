@@ -8,6 +8,7 @@ import type { BackupCloudPort, ProviderConfig, SwitchableCloud } from './ports';
 export const createCloudRouter = (select: () => BackupCloudPort): BackupCloudPort => ({
   signIn: () => select().signIn(),
   signOut: () => select().signOut(),
+  signedInName: () => select().signedInName(),
   list: () => select().list(),
   upload: (name, data) => select().upload(name, data),
   download: (name) => select().download(name),

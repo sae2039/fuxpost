@@ -6,9 +6,9 @@ import { TYPE } from '../theme/tokens';
 
 /**
  * Input with a visible label above it.
- * @param props label, value, change handler and further TextInput props.
+ * @param props label, value, change handler, optional error text (red frame and text below) and further TextInput props.
  */
-export const TextField = ({ label, value, onChangeText, multiline = false, ...rest }: { label: string; value: string; onChangeText: (v: string) => void } & Omit<TextInputProps, 'value' | 'onChangeText'>) => {
+export const TextField = ({ label, value, onChangeText, multiline = false, error, ...rest }: { label: string; value: string; onChangeText: (v: string) => void; error?: string | null } & Omit<TextInputProps, 'value' | 'onChangeText'>) => {
   const c = useTheme();
   return (
     <View style={styles.wrap}>
@@ -17,17 +17,20 @@ export const TextField = ({ label, value, onChangeText, multiline = false, ...re
         value={value}
         onChangeText={onChangeText}
         accessibilityLabel={label}
+        accessibilityHint={error ?? undefined}
         multiline={multiline}
         placeholderTextColor={c.muted}
-        style={[styles.input, multiline ? styles.multi : null, { color: c.text, borderColor: c.border, backgroundColor: c.card }]}
+        style={[styles.input, multiline ? styles.multi : null, { color: c.text, borderColor: error ? c.traffic.red.fg : c.border, backgroundColor: c.card }]}
         {...rest}
       />
+      {error ? <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   wrap: { gap: 4 },
+  error: { fontSize: TYPE.small, fontWeight: '700' },
   label: { fontSize: TYPE.small, fontWeight: '700' },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, minHeight: 48, fontSize: TYPE.body },
   multi: { minHeight: 110, paddingTop: 10, textAlignVertical: 'top' },

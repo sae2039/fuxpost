@@ -6,6 +6,7 @@ import type { BackupCloudPort } from '../ports';
 const named = (name: string, log: string[]): BackupCloudPort => ({
   signIn: async () => { log.push(`${name}:signIn`); return name; },
   signOut: async () => { log.push(`${name}:signOut`); },
+  signedInName: () => null,
   list: async () => { log.push(`${name}:list`); return [name]; },
   upload: async () => { log.push(`${name}:upload`); },
   download: async () => { log.push(`${name}:download`); return null; },

@@ -126,10 +126,18 @@ export type BackupState = {
   webdavUser: string | null;
 };
 
+/** Pages of the setup assistant, in order; the stored one is where an interrupted setup continues. */
+export type SetupStep = 'name' | 'address' | 'signature' | 'privacy' | 'ai' | 'start';
+
+/** All setup pages in their order. */
+export const SETUP_STEPS: readonly SetupStep[] = ['name', 'address', 'signature', 'privacy', 'ai', 'start'];
+
 /** App-wide settings, stored as a single row (spec P1–P6). */
 export type Settings = {
   /** True while the user is signed in; false after a fresh install and after signing out. */
   signedIn: boolean;
+  /** Page of the setup assistant the user reached last. */
+  setupStep: SetupStep;
   onboardingDone: boolean;
   theme: 'light' | 'dark';
   lockEnabled: boolean;
