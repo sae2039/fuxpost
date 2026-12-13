@@ -1,7 +1,7 @@
 /** @file BackupSection.tsx — "Sicherung" in the profile: set up the automatic encrypted Google Drive backup, see its state, back up now, switch it off; setup errors stay visible in plain words (A1). */
 import React, { useState } from 'react';
 import { useApp, useDeps } from '../../state/AppContext';
-import { startBackupSetup, disableBackup } from '../../services/backupService';
+import { cloudHasBackup, disableBackup } from '../../services/backupService';
 import { formatGerman, formatTime } from '../../domain/dates';
 import { Card, SectionTitle, BodyText, ErrorText } from '../components/Screen';
 import { SwitchRow } from '../components/Switch';
@@ -35,8 +35,9 @@ export const BackupSection = () => {
   const setUp = async () => {
     setSetupError(null);
     try {
-      const setup = await startBackupSetup(deps);
-      openSheet({ kind: 'backupCode', setup });
+      const config = { provider: 'google' as const };
+      await cloudHasBackup(deps, config);
+      openSheet({ kind: 'backupPassword', config });
     } catch (e) {
       setSetupError(errorText(e));
     }
@@ -47,7 +48,7 @@ export const BackupSection = () => {
       <>
         <SectionTitle>{t('backup.title')}</SectionTitle>
         <Card>
-          <BodyText muted>Ohne Sicherung sind deine Briefe weg, wenn dein Handy verloren geht oder kaputtgeht. Fuxpost kann alles verschlüsselt in deinem Google Drive sichern – automatisch nach jeder Änderung. Nur du kannst es mit deinem Wiederherstellungscode lesen.</BodyText>
+          <BodyText muted>Ohne Sicherung sind deine Briefe weg, wenn dein Handy verloren geht oder kaputtgeht. Fuxpost kann alles verschlüsselt in deinem Google Drive sichern – automatisch nach jeder Änderung. Nur du kannst es mit deinem Sicherungspasswort lesen.</BodyText>
           {setupError ? <ErrorText>{setupError}</ErrorText> : null}
           <Button label={t('backup.setUp')} icon="cloud" onPress={() => void setUp()} />
         </Card>

@@ -30,7 +30,7 @@ const PRIVACY_POINTS: { icon: IconName; key: MessageKey }[] = [
 const RestoreStep = ({ onBack }: { onBack: () => void }) => {
   const c = useTheme();
   const t = useT();
-  const restore = useApp((s) => s.restoreFromBackup);
+  const restoreFromCloud = useApp((s) => s.restoreFromCloud);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,7 +38,7 @@ const RestoreStep = ({ onBack }: { onBack: () => void }) => {
   /** Restores; on success the app opens by itself (onboarding is then done). */
   const submit = async () => {
     setBusy(true);
-    setError(await restore(code));
+    setError(await restoreFromCloud({ provider: 'google' }, code));
     setBusy(false);
   };
 
@@ -46,7 +46,7 @@ const RestoreStep = ({ onBack }: { onBack: () => void }) => {
     <Screen testID="screen-onboarding">
       <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('onboarding.restore')}</Text>
       <BodyText muted>{t('restore.hint')}</BodyText>
-      <TextField label={t('restore.code')} value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} multiline />
+      <TextField label={t('backup.password')} value={code} onChangeText={setCode} autoCapitalize="none" autoCorrect={false} secureTextEntry />
       {error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : null}
       <Button label={busy ? t('restore.busy') : t('restore.button')} icon="download" disabled={busy} onPress={() => void submit()} />
       <Button label={t('common.back')} variant="ghost" onPress={onBack} />

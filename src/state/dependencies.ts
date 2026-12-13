@@ -4,12 +4,16 @@ import { migrate } from '../data/migrations';
 import { LetterRepository } from '../data/letterRepository';
 import { expoScanner, expoDocumentPicker, expoOcr } from '../platform/expo/capture';
 import {
-  expoNotifications, expoBiometrics, expoDocumentOutput, expoFiles, expoNetwork, expoCrypto, expoKeyStore, expoBackupKey, expoAiKey, systemClock, uuidIds, wifiIpAddress,
+  expoNotifications, expoBiometrics, expoDocumentOutput, expoFiles, expoNetwork, expoCrypto, expoKeyStore, expoBackupKey, expoAiKey, expoAccountStore, expoBackupCredentials, systemClock, uuidIds, wifiIpAddress,
 } from '../platform/expo/device';
 import { createNetworkScanner } from '../platform/expo/networkScanner';
 import { expoCamera } from '../platform/expo/camera';
 import { createConfiguredAiClient } from '../platform/ai';
 import { createGoogleDriveCloud } from '../platform/googleDriveCloud';
+import { createSwitchableCloud } from '../platform/cloudRouter';
+import { createFolderCloud } from '../platform/folderCloud';
+import { createWebDavCloud } from '../platform/webdavCloud';
+import { expoSaf } from '../platform/expo/safAccess';
 import { googleAuth } from '../platform/expo/googleAuth';
 import type { AppDeps } from './appDeps';
 
@@ -31,8 +35,14 @@ export const createDependencies = async (): Promise<AppDeps> => {
     files: expoFiles,
     output: expoDocumentOutput,
     crypto: expoCrypto,
-    cloud: createGoogleDriveCloud(googleAuth),
+    cloud: createSwitchableCloud({
+      google: createGoogleDriveCloud(googleAuth),
+      folder: (uri) => createFolderCloud(expoSaf, uri),
+      webdav: (cfg) => createWebDavCloud(cfg, (input, init) => fetch(input, init)),
+    }),
     backupKey: expoBackupKey,
+    account: expoAccountStore,
+    backupCredentials: expoBackupCredentials,
     clock: systemClock,
     ids: uuidIds,
     locale: Intl.DateTimeFormat().resolvedOptions().locale,

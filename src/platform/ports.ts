@@ -1,6 +1,7 @@
 /** @file ports.ts — Interfaces to device features (scanner, OCR, notifications, …) so services stay testable without native modules. */
 import type { ComponentType } from 'react';
 import type { AiTask } from '../domain/aiTasks';
+import type { BackupProvider } from '../domain/types';
 
 /** Document camera with edge detection; returns the image paths of the captured pages. */
 export type ScannerPort = { scan(): Promise<string[]> };
@@ -9,6 +10,10 @@ export type ScannerPort = { scan(): Promise<string[]> };
 export type DocumentPickerPort = {
   pickPdf(): Promise<string[] | null>;
   pickImage(): Promise<string[] | null>;
+  /** Picks an exported backup file (.fxb) and returns its bytes, or null when cancelled. */
+  pickBackupFile(): Promise<Uint8Array | null>;
+  /** Lets the user pick a sync folder once (Android); returns its persistent URI, or null when cancelled. */
+  pickBackupFolder(): Promise<string | null>;
 };
 
 /** On-device text recognition of one page image. */
@@ -51,7 +56,16 @@ export class SignInCancelled extends Error {
   }
 }
 
-/** Private cloud folder for encrypted backup files (Google Drive app folder, invisible in Drive). */
+/** Where the backup goes; folder and WebDAV carry their target, the WebDAV password is only used in memory. */
+export type ProviderConfig = {
+  provider: BackupProvider;
+  folderUri?: string | null;
+  webdavUrl?: string | null;
+  webdavUser?: string | null;
+  webdavPassword?: string | null;
+};
+
+/** Private cloud folder for encrypted backup files (Google Drive app folder, a sync folder or a WebDAV folder). */
 export type BackupCloudPort = {
   /** Signs in (with UI if needed) and returns the account e-mail; throws SignInCancelled. */
   signIn(): Promise<string>;
@@ -63,7 +77,19 @@ export type BackupCloudPort = {
   remove(name: string): Promise<void>;
 };
 
-/** Backup key in the Keychain / Keystore; the recovery code itself is never stored. */
+/** The cloud port of the app: forwards to the provider chosen with use(). */
+export type SwitchableCloud = BackupCloudPort & { use(config: ProviderConfig): void };
+
+/** The local account (no server): e-mail, how the user signs in and the scrypt hash of the password (null for Google). */
+export type StoredAccount = { email: string; provider: 'email' | 'google'; hash: string | null; salt: string | null };
+
+/** The local account in the Keychain / Keystore. */
+export type AccountStorePort = { get(): Promise<StoredAccount | null>; set(account: StoredAccount): Promise<void>; clear(): Promise<void> };
+
+/** WebDAV password of the backup in the Keychain / Keystore; never in the database or the backup. */
+export type BackupCredentialPort = { getWebDavPassword(): Promise<string | null>; setWebDavPassword(password: string): Promise<void>; clear(): Promise<void> };
+
+/** Backup key in the Keychain / Keystore; the backup password itself is never stored. */
 export type BackupKeyPort = { get(): Promise<Uint8Array | null>; set(key: Uint8Array): Promise<void>; clear(): Promise<void> };
 
 /** Connectivity state. */

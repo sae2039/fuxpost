@@ -13,7 +13,7 @@ import { SenderSheet } from './SenderSheet';
 import { SendSheet } from './SendSheet';
 import { SignatureSheet } from './SignatureSheet';
 import { SenderProfileSheet } from './SenderProfileSheet';
-import { BackupCodeSheet } from './BackupCodeSheet';
+import { BackupPasswordSheet } from './BackupPasswordSheet';
 import { AiPreviewSheet } from './AiPreviewSheet';
 
 /**
@@ -35,7 +35,7 @@ export const SheetHost = () => {
     case 'send': return <SendSheet outgoing={sheet.outgoing} layout={sheet.layout} />;
     case 'signature': return <SignatureSheet />;
     case 'senderProfile': return <SenderProfileSheet onDone={sheet.onDone} />;
-    case 'backupCode': return <BackupCodeSheet setup={sheet.setup} />;
+    case 'backupPassword': return <BackupPasswordSheet config={sheet.config} />;
     case 'aiPreview': return <AiPreviewSheet text={sheet.text} resolve={sheet.resolve} />;
     default: {
       const unreachable: never = sheet;

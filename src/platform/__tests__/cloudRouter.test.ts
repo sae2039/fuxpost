@@ -1,5 +1,5 @@
 /** @file cloudRouter.test.ts — Tests the router that forwards backup calls to the chosen provider, and the folder provider. */
-import { createCloudRouter } from '../cloudRouter';
+import { createCloudRouter, createSwitchableCloud } from '../cloudRouter';
 import { createFolderCloud, type SafAccess } from '../folderCloud';
 import type { BackupCloudPort } from '../ports';
 
@@ -59,5 +59,23 @@ describe('folder cloud', () => {
     await cloud.upload('a.fxb', new Uint8Array(1));
     await cloud.remove('a.fxb');
     expect(await cloud.list()).toEqual([]);
+  });
+});
+
+describe('switchable cloud', () => {
+  it('starts on Google and switches with use(); incomplete targets fall back to Google', async () => {
+    const log: string[] = [];
+    const cloud = createSwitchableCloud({
+      google: named('google', log),
+      folder: (uri) => named(`folder:${uri}`, log),
+      webdav: (cfg) => named(`webdav:${cfg.url}|${cfg.user}|${cfg.password}`, log),
+    });
+    expect(await cloud.signIn()).toBe('google');
+    cloud.use({ provider: 'folder', folderUri: 'content://f' });
+    expect(await cloud.signIn()).toBe('folder:content://f');
+    cloud.use({ provider: 'webdav', webdavUrl: 'https://x.de/d', webdavUser: 'u', webdavPassword: 'p' });
+    expect(await cloud.signIn()).toBe('webdav:https://x.de/d|u|p');
+    cloud.use({ provider: 'folder', folderUri: null });
+    expect(await cloud.signIn()).toBe('google');
   });
 });

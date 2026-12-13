@@ -9,7 +9,7 @@ import * as Crypto from 'expo-crypto';
 import NetInfo from '@react-native-community/netinfo';
 import { Directory, File, Paths } from 'expo-file-system';
 import type {
-  NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, KeyStorePort, Clock, IdGenerator, BackupKeyPort, AiKeyPort,
+  NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, KeyStorePort, Clock, IdGenerator, BackupKeyPort, AiKeyPort, AccountStorePort, StoredAccount, BackupCredentialPort,
 } from '../ports';
 
 const DB_KEY_NAME = 'fuxpost-db-key';
@@ -170,6 +170,43 @@ export const expoBackupKey: BackupKeyPort = {
   /** Removes the key. */
   async clear() {
     await SecureStore.deleteItemAsync(BACKUP_KEY_NAME);
+  },
+};
+
+const ACCOUNT_NAME = 'fuxpost-account';
+const WEBDAV_PASSWORD_NAME = 'fuxpost-webdav-password';
+const SECURE_OPTIONS = { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY };
+
+/** Local account (e-mail, password hash) in the Keychain / Keystore (never synced). */
+export const expoAccountStore: AccountStorePort = {
+  /** Returns the stored account or null. */
+  async get() {
+    const raw = await SecureStore.getItemAsync(ACCOUNT_NAME);
+    return raw ? (JSON.parse(raw) as StoredAccount) : null;
+  },
+  /** Stores the account. */
+  async set(account) {
+    await SecureStore.setItemAsync(ACCOUNT_NAME, JSON.stringify(account), SECURE_OPTIONS);
+  },
+  /** Removes the account. */
+  async clear() {
+    await SecureStore.deleteItemAsync(ACCOUNT_NAME);
+  },
+};
+
+/** WebDAV password of the backup in the Keychain / Keystore. */
+export const expoBackupCredentials: BackupCredentialPort = {
+  /** Returns the password or null. */
+  async getWebDavPassword() {
+    return SecureStore.getItemAsync(WEBDAV_PASSWORD_NAME);
+  },
+  /** Stores the password. */
+  async setWebDavPassword(password) {
+    await SecureStore.setItemAsync(WEBDAV_PASSWORD_NAME, password, SECURE_OPTIONS);
+  },
+  /** Removes the password. */
+  async clear() {
+    await SecureStore.deleteItemAsync(WEBDAV_PASSWORD_NAME);
   },
 };
 
