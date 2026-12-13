@@ -32,6 +32,24 @@ describe('scan screen', () => {
     await screen.findByTestId('screen-letter');
     expect(deps.files.persisted).toEqual(['file://cam-2.jpg']);
   });
+  it('sizes the viewfinder to A4 portrait', async () => {
+    await openScan();
+    const layout = (width: number, height: number) =>
+      fireEvent(scan().getByTestId('scan-finder-area'), 'layout', { nativeEvent: { layout: { width, height } } });
+    const size = () => {
+      const s = (scan().getByTestId('scan-finder').props.style as unknown[]).flat(2).reduce<Record<string, number>>((a, x) => ({ ...a, ...(x as object) }), {});
+      return { width: s.width, height: s.height };
+    };
+    await layout(360, 700);
+    expect(size().width).toBeCloseTo(360, 0);
+    expect(size().height).toBeCloseTo(360 * 297 / 210, 0);
+    await layout(200, 300);
+    expect(size().width).toBeCloseTo(200, 0);
+    expect(size().height).toBeCloseTo(200 * 297 / 210, 0);
+    await layout(300, 200);
+    expect(size().height).toBeCloseTo(200, 0);
+    expect(size().width).toBeCloseTo(200 * 210 / 297, 0);
+  });
   it('moves a page to the front', async () => {
     const deps = await openScan();
     await fireEvent.press(scan().getByLabelText('Seite aufnehmen'));
