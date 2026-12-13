@@ -5,7 +5,7 @@ const API = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
 
 /** The Google account that signed in: e-mail and the name from the Google profile ('' when Google sends none). */
-export type GoogleUser = { email: string; givenName: string; familyName: string };
+type GoogleUser = { email: string; givenName: string; familyName: string };
 
 /** Google sign-in as needed by the Drive client (real: google-signin, tests: fake). */
 export type GoogleAuth = {
