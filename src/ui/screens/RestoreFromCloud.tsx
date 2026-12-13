@@ -70,16 +70,13 @@ export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  /** Lets the user pick the sync folder. */
-  const pickFolder = async () => {
+  /**
+   * Runs an action; a failure shows its text and solution.
+   * @param action What to do.
+   */
+  const attempt = async (action: () => Promise<void>) => {
     setError(null);
-    try { setFolderUri(await picker.pickBackupFolder()); } catch (e) { setError(errorText(e)); }
-  };
-
-  /** Lets the user pick an exported backup file. */
-  const pickFile = async () => {
-    setError(null);
-    try { setFile(await picker.pickBackupFile()); } catch (e) { setError(errorText(e)); }
+    try { await action(); } catch (e) { setError(errorText(e)); }
   };
 
   /** Restores from the chosen place; on success the app opens by itself. */
@@ -87,19 +84,24 @@ export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial
     setError(null);
     if (!hasTarget(kind, { folderUri, file, url: dav.url })) { setError(t('restore.needTarget')); return; }
     setBusy(true);
-    const config = toConfig(kind, folderUri, dav);
-    const failed = kind === 'file' && file ? await restoreFromFile(file, password) : await restoreFromCloud(config, password);
+    const failed = file && kind === 'file' ? await restoreFromFile(file, password) : await restoreFromCloud(toConfig(kind, folderUri, dav), password);
     setBusy(false);
     setError(failed);
   };
+
+  /**
+   * Switches the place.
+   * @param k New place.
+   */
+  const choose = (k: RestoreKind) => { setKind(k); setError(null); };
 
   return (
     <Screen testID="screen-restore" title={t('restore.title')} onBack={onBack}>
       <BodyText muted>{hint ?? t('restore.hintCloud')}</BodyText>
       <View style={styles.chips}>
-        {KINDS.map((k) => <Chip key={k} label={t(`restore.${k}`)} selected={kind === k} onPress={() => { setKind(k); setError(null); }} />)}
+        {KINDS.map((k) => <Chip key={k} label={t(`restore.${k}`)} selected={kind === k} onPress={() => choose(k)} />)}
       </View>
-      <TargetCard kind={kind} folderChosen={Boolean(folderUri)} fileChosen={Boolean(file)} dav={dav} onDav={setDav} onPickFolder={() => void pickFolder()} onPickFile={() => void pickFile()} />
+      <TargetCard kind={kind} folderChosen={Boolean(folderUri)} fileChosen={Boolean(file)} dav={dav} onDav={setDav} onPickFolder={() => void attempt(async () => setFolderUri(await picker.pickBackupFolder()))} onPickFile={() => void attempt(async () => setFile(await picker.pickBackupFile()))} />
       <TextField label={t('backup.password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} />
       {error ? <ErrorText>{error}</ErrorText> : null}
       <Button label={busy ? t('restore.busy') : t('restore.button')} icon="download" disabled={busy || !password} onPress={() => void submit()} />
