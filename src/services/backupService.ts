@@ -3,7 +3,7 @@ import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils.js';
 import type { BackupState, Letter, Sender, Settings, TimelineEvent } from '../domain/types';
 import type { Page, SentDraft } from '../data/letterRepository';
 import { DEFAULT_SETTINGS } from '../data/letterRepository';
-import { createRecoveryCode, decryptBackup, encryptBackup, isValidRecoveryCode, keyFromRecoveryCode } from '../domain/backupCrypto';
+import { createRecoveryCode, decryptBackupV1 as decryptBackup, encryptBackupV1 as encryptBackup, isValidRecoveryCode, keyFromRecoveryCode } from '../domain/recoveryCode';
 import { calcDueDate } from '../domain/dueDate';
 import { pushText } from '../domain/reminders';
 import { wipeEverything } from './dataReset';
@@ -221,7 +221,7 @@ export const restoreBackup = async (deps: ServiceDeps, code: string): Promise<{ 
   const pages = await restorePages(deps, key, snap.pages);
 
   await wipeEverything(deps);
-  await writeSnapshot(deps, snap, pages, { enabled: true, account, lastBackupAt: snap.createdAt, lastError: null });
+  await writeSnapshot(deps, snap, pages, { ...DEFAULT_SETTINGS.backup, enabled: true, account, lastBackupAt: snap.createdAt, lastError: null });
   await rescheduleReminders(deps, snap);
   await deps.backupKey.set(key);
   return { letters: snap.letters.length };

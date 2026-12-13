@@ -307,4 +307,13 @@ export const es: Dictionary = {
   'folders.new': 'Carpeta nueva',
   'folders.create': 'Crear carpeta',
   'notifications.summary': 'Resumen del día',
+  'auth.emailInvalid': 'Introduce una dirección de correo válida.',
+  'auth.passwordShort': 'La contraseña necesita al menos 8 caracteres.',
+  'profile.required': 'Rellena este campo.',
+  'profile.zipInvalid': 'El código postal tiene 5 dígitos.',
+  'backup.webdavAuth': 'WebDAV rechaza el acceso. Revisa dirección, usuario y contraseña.',
+  'backup.webdavFailed': 'El servidor WebDAV responde con un error ({status}).',
+  'backup.folderUnsupported': 'La copia en carpeta solo existe en Android. Usa Google Drive, WebDAV o la exportación a archivo.',
+  'backup.wrongPassword': 'La contraseña de la copia no corresponde a esta copia.',
+  'backup.bundleInvalid': 'Este no es un archivo de copia de Fuxpost.',
 };

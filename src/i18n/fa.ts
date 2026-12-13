@@ -307,4 +307,13 @@ export const fa: Dictionary = {
   'folders.new': 'پوشهٔ جدید',
   'folders.create': 'ساختن پوشه',
   'notifications.summary': 'خلاصهٔ روز',
+  'auth.emailInvalid': 'لطفاً یک نشانی ایمیل معتبر وارد کنید.',
+  'auth.passwordShort': 'گذرواژه باید دست‌کم ۸ نویسه باشد.',
+  'profile.required': 'لطفاً این بخش را پر کنید.',
+  'profile.zipInvalid': 'کد پستی ۵ رقم دارد.',
+  'backup.webdavAuth': 'WebDAV ورود را نمی‌پذیرد. نشانی، کاربر و گذرواژه را بررسی کنید.',
+  'backup.webdavFailed': 'سرور WebDAV خطا برمی‌گرداند ({status}).',
+  'backup.folderUnsupported': 'پشتیبان‌گیری در پوشه فقط در Android وجود دارد. از Google Drive، WebDAV یا خروجی فایل استفاده کنید.',
+  'backup.wrongPassword': 'گذرواژه پشتیبان با این پشتیبان مطابقت ندارد.',
+  'backup.bundleInvalid': 'این یک فایل پشتیبان Fuxpost نیست.',
 };

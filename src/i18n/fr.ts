@@ -307,4 +307,13 @@ export const fr: Dictionary = {
   'folders.new': 'Nouveau dossier',
   'folders.create': 'Créer le dossier',
   'notifications.summary': 'Résumé du jour',
+  'auth.emailInvalid': 'Saisis une adresse e-mail valide.',
+  'auth.passwordShort': 'Le mot de passe doit contenir au moins 8 caractères.',
+  'profile.required': 'Merci de remplir ce champ.',
+  'profile.zipInvalid': 'Le code postal comporte 5 chiffres.',
+  'backup.webdavAuth': 'WebDAV refuse la connexion. Vérifie l’adresse, l’utilisateur et le mot de passe.',
+  'backup.webdavFailed': 'Le serveur WebDAV répond par une erreur ({status}).',
+  'backup.folderUnsupported': 'La sauvegarde dans un dossier n’existe que sur Android. Utilise Google Drive, WebDAV ou l’export de fichier.',
+  'backup.wrongPassword': 'Le mot de passe de sauvegarde ne correspond pas à cette sauvegarde.',
+  'backup.bundleInvalid': 'Ce n’est pas un fichier de sauvegarde Fuxpost.',
 };

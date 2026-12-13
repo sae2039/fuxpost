@@ -6,7 +6,7 @@ import { AiError } from '../../platform/ai/aiErrors';
 
 const setup = async () => {
   const deps = await createServiceTestDeps();
-  await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), profile: { name: 'Anna Beispiel', street: 'Lindenweg 3', city: '40822 Mettmann', email: '', phone: '' } });
+  await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), profile: { firstName: '', lastName: '', zip: '', place: '', name: 'Anna Beispiel', street: 'Lindenweg 3', city: '40822 Mettmann', email: '', phone: '' } });
   await deps.repo.saveLetter(makeLetter({ originalText: 'Sehr geehrte Frau Anna Beispiel, bitte zahlen.' }));
   return deps;
 };

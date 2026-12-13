@@ -307,4 +307,13 @@ export const ar: Dictionary = {
   'folders.new': 'مجلد جديد',
   'folders.create': 'إنشاء مجلد',
   'notifications.summary': 'ملخص اليوم',
+  'auth.emailInvalid': 'يرجى إدخال عنوان بريد إلكتروني صالح.',
+  'auth.passwordShort': 'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.',
+  'profile.required': 'يرجى تعبئة هذا الحقل.',
+  'profile.zipInvalid': 'الرمز البريدي مكوّن من 5 أرقام.',
+  'backup.webdavAuth': 'يرفض WebDAV تسجيل الدخول. تحقق من العنوان والمستخدم وكلمة المرور.',
+  'backup.webdavFailed': 'يرد خادم WebDAV بخطأ ({status}).',
+  'backup.folderUnsupported': 'النسخ الاحتياطي إلى مجلد متاح على Android فقط. استخدم Google Drive أو WebDAV أو التصدير إلى ملف.',
+  'backup.wrongPassword': 'كلمة مرور النسخ الاحتياطي لا تطابق هذه النسخة.',
+  'backup.bundleInvalid': 'هذا ليس ملف نسخة احتياطية من Fuxpost.',
 };

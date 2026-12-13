@@ -307,4 +307,13 @@ export const zh: Dictionary = {
   'folders.new': '新文件夹',
   'folders.create': '创建文件夹',
   'notifications.summary': '每日摘要',
+  'auth.emailInvalid': '请输入有效的电子邮件地址。',
+  'auth.passwordShort': '密码至少需要 8 个字符。',
+  'profile.required': '请填写。',
+  'profile.zipInvalid': '邮政编码为 5 位数字。',
+  'backup.webdavAuth': 'WebDAV 拒绝登录。请检查地址、用户名和密码。',
+  'backup.webdavFailed': 'WebDAV 服务器返回错误（{status}）。',
+  'backup.folderUnsupported': '文件夹备份仅在 Android 上可用。请使用 Google Drive、WebDAV 或文件导出。',
+  'backup.wrongPassword': '备份密码与此备份不匹配。',
+  'backup.bundleInvalid': '这不是 Fuxpost 备份文件。',
 };

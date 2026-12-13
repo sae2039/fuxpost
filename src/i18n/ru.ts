@@ -307,4 +307,13 @@ export const ru: Dictionary = {
   'folders.new': 'Новая папка',
   'folders.create': 'Создать папку',
   'notifications.summary': 'Сводка за день',
+  'auth.emailInvalid': 'Введите действительный адрес электронной почты.',
+  'auth.passwordShort': 'Пароль должен содержать не менее 8 символов.',
+  'profile.required': 'Заполните это поле.',
+  'profile.zipInvalid': 'Почтовый индекс состоит из 5 цифр.',
+  'backup.webdavAuth': 'WebDAV отклоняет вход. Проверьте адрес, пользователя и пароль.',
+  'backup.webdavFailed': 'Сервер WebDAV отвечает ошибкой ({status}).',
+  'backup.folderUnsupported': 'Резервное копирование в папку есть только на Android. Используйте Google Drive, WebDAV или экспорт в файл.',
+  'backup.wrongPassword': 'Пароль копии не подходит к этой резервной копии.',
+  'backup.bundleInvalid': 'Это не файл резервной копии Fuxpost.',
 };

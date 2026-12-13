@@ -59,6 +59,10 @@ export const makeSender = (overrides: Partial<Sender> = {}): Sender => ({
 
 /** A filled-in profile for draft and DIN 5008 tests. */
 export const sampleProfile: Profile = {
+  firstName: 'Ali',
+  lastName: 'E.',
+  zip: '40822',
+  place: 'Mettmann',
   name: 'Ali E.',
   street: 'Musterstraße 1',
   city: '40822 Mettmann',

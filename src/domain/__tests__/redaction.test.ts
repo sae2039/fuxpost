@@ -43,7 +43,7 @@ describe('redact', () => {
   });
 });
 
-const profile = (over: Partial<Profile> = {}): Profile => ({ name: '', street: '', city: '', email: '', phone: '', ...over });
+const profile = (over: Partial<Profile> = {}): Profile => ({ firstName: '', lastName: '', zip: '', place: '', name: '', street: '', city: '', email: '', phone: '', ...over });
 
 describe('redact with profile and new kinds', () => {
   it('name_aus_profil', () => {

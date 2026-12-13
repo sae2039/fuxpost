@@ -3,7 +3,7 @@ import { writeLetterWithAi } from '../letterWriter';
 import { createServiceTestDeps } from '../testing/testDeps';
 import { AiError } from '../../platform/ai/aiErrors';
 
-const PROFILE = { name: 'Anna Beispiel', street: 'Lindenweg 3', city: '40822 Mettmann', email: '', phone: '' };
+const PROFILE = { firstName: '', lastName: '', zip: '', place: '', name: 'Anna Beispiel', street: 'Lindenweg 3', city: '40822 Mettmann', email: '', phone: '' };
 
 const setup = async (privacyMode: boolean) => {
   const deps = await createServiceTestDeps();

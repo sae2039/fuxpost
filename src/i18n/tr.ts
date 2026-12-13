@@ -307,4 +307,13 @@ export const tr: Dictionary = {
   'folders.new': 'Yeni klasör',
   'folders.create': 'Klasör oluştur',
   'notifications.summary': 'Günlük özet',
+  'auth.emailInvalid': 'Lütfen geçerli bir e-posta adresi gir.',
+  'auth.passwordShort': 'Parola en az 8 karakter olmalı.',
+  'profile.required': 'Lütfen doldur.',
+  'profile.zipInvalid': 'Posta kodu 5 haneli olmalı.',
+  'backup.webdavAuth': 'WebDAV girişi reddediyor. Adresi, kullanıcıyı ve parolayı kontrol et.',
+  'backup.webdavFailed': 'WebDAV sunucusu hata veriyor ({status}).',
+  'backup.folderUnsupported': 'Klasör yedeği yalnızca Android’de var. Google Drive, WebDAV veya dosya dışa aktarmayı kullan.',
+  'backup.wrongPassword': 'Yedek parolası bu yedekle eşleşmiyor.',
+  'backup.bundleInvalid': 'Bu bir Fuxpost yedek dosyası değil.',
 };

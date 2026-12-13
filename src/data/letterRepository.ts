@@ -1,6 +1,7 @@
 /** @file letterRepository.ts — Reads and writes all local data through the SqlDatabase interface. */
 import type { SqlDatabase } from './sqlDatabase';
 import type { Letter, Sender, TimelineEvent, Settings } from '../domain/types';
+import { normalizeProfile } from '../domain/profile';
 import type { LetterLayout } from '../domain/letterLayouts';
 
 /** One stored page image of a letter. */
@@ -31,6 +32,7 @@ const parseLetter = (data: string): Letter => ({ ...LETTER_DEFAULTS, ...(JSON.pa
 
 /** Settings used before anything is stored. */
 export const DEFAULT_SETTINGS: Settings = {
+  signedIn: false,
   onboardingDone: false,
   theme: 'light',
   lockEnabled: true,
@@ -40,10 +42,10 @@ export const DEFAULT_SETTINGS: Settings = {
   hideAmountsOnLockScreen: false,
   pushEnabled: true,
   defaultReminders: { d7: true, d2: true, d0: true },
-  profile: { name: '', street: '', city: '', email: '', phone: '' },
+  profile: normalizeProfile({}),
   signaturePath: null,
   customFolders: [],
-  backup: { enabled: false, account: null, lastBackupAt: null, lastError: null },
+  backup: { enabled: false, account: null, lastBackupAt: null, lastError: null, provider: 'google', salt: null, folderUri: null, webdavUrl: null, webdavUser: null },
   aiConnection: null,
   aiPreviewSeen: false,
   aiLastError: null,
@@ -196,7 +198,9 @@ export class LetterRepository {
   async getSettings(): Promise<Settings> {
     const rows = await this.db.query<DataRow>('SELECT data FROM settings WHERE id = 1');
     if (!rows[0]) return structuredClone(DEFAULT_SETTINGS);
-    return { ...structuredClone(DEFAULT_SETTINGS), ...(JSON.parse(rows[0].data) as Partial<Settings>) };
+    const stored = JSON.parse(rows[0].data) as Partial<Settings>;
+    const defaults = structuredClone(DEFAULT_SETTINGS);
+    return { ...defaults, ...stored, profile: normalizeProfile(stored.profile ?? {}), backup: { ...defaults.backup, ...stored.backup } };
   }
 
   /** Stores the settings. */

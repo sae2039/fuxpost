@@ -307,4 +307,13 @@ export const uk: Dictionary = {
   'folders.new': 'Нова тека',
   'folders.create': 'Створити теку',
   'notifications.summary': 'Підсумок дня',
+  'auth.emailInvalid': 'Введіть дійсну адресу електронної пошти.',
+  'auth.passwordShort': 'Пароль має містити щонайменше 8 символів.',
+  'profile.required': 'Заповніть це поле.',
+  'profile.zipInvalid': 'Поштовий індекс складається з 5 цифр.',
+  'backup.webdavAuth': 'WebDAV відхиляє вхід. Перевірте адресу, користувача й пароль.',
+  'backup.webdavFailed': 'Сервер WebDAV відповідає помилкою ({status}).',
+  'backup.folderUnsupported': 'Резервне копіювання в папку є лише на Android. Скористайтеся Google Drive, WebDAV або експортом у файл.',
+  'backup.wrongPassword': 'Пароль копії не підходить до цієї резервної копії.',
+  'backup.bundleInvalid': 'Це не файл резервної копії Fuxpost.',
 };

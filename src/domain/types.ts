@@ -94,8 +94,14 @@ export type TimelineEvent = {
 
 /** Personal sender data used in letters (spec P1). */
 export type Profile = {
-  name: string;
+  firstName: string;
+  lastName: string;
   street: string;
+  zip: string;
+  place: string;
+  /** "Vorname Nachname", composed from the parts (DIN 5008, redaction). */
+  name: string;
+  /** "PLZ Ort", composed from the parts. */
   city: string;
   email: string;
   phone: string;
@@ -104,11 +110,26 @@ export type Profile = {
 /** Default reminder offsets (spec H4, P4). */
 export type ReminderDefaults = { d7: boolean; d2: boolean; d0: boolean };
 
-/** State of the automatic encrypted backup to Google Drive. */
-export type BackupState = { enabled: boolean; account: string | null; lastBackupAt: string | null; lastError: string | null };
+/** Where the encrypted backup goes. */
+export type BackupProvider = 'google' | 'folder' | 'webdav';
+
+/** State of the automatic encrypted backup; the key salt (hex) belongs to the current backup set. */
+export type BackupState = {
+  enabled: boolean;
+  account: string | null;
+  lastBackupAt: string | null;
+  lastError: string | null;
+  provider: BackupProvider;
+  salt: string | null;
+  folderUri: string | null;
+  webdavUrl: string | null;
+  webdavUser: string | null;
+};
 
 /** App-wide settings, stored as a single row (spec P1–P6). */
 export type Settings = {
+  /** True while the user is signed in; false after a fresh install and after signing out. */
+  signedIn: boolean;
   onboardingDone: boolean;
   theme: 'light' | 'dark';
   lockEnabled: boolean;

@@ -306,4 +306,13 @@ export const de = {
   'folders.new': 'Neuer Ordner',
   'folders.create': 'Ordner anlegen',
   'notifications.summary': 'Tageszusammenfassung',
+  'auth.emailInvalid': 'Bitte eine gültige E-Mail-Adresse eingeben.',
+  'auth.passwordShort': 'Das Passwort braucht mindestens 8 Zeichen.',
+  'profile.required': 'Bitte ausfüllen.',
+  'profile.zipInvalid': 'Die Postleitzahl hat 5 Ziffern.',
+  'backup.webdavAuth': 'WebDAV lehnt die Anmeldung ab. Prüfe Adresse, Benutzer und Passwort.',
+  'backup.webdavFailed': 'Der WebDAV-Server antwortet mit einem Fehler ({status}).',
+  'backup.folderUnsupported': 'Die Ordner-Sicherung gibt es nur auf Android. Nutze Google Drive, WebDAV oder den Datei-Export.',
+  'backup.wrongPassword': 'Das Sicherungspasswort passt nicht zu dieser Sicherung.',
+  'backup.bundleInvalid': 'Das ist keine Fuxpost-Sicherungsdatei.',
 };

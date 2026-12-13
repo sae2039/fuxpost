@@ -1,6 +1,6 @@
 /** @file backupService.test.ts — Tests the automatic encrypted Google Drive backup: setup, backup runs, restore on a new phone, switching off. */
 import { startBackupSetup, confirmBackupSetup, runBackup, restoreBackup, disableBackup, InvalidRecoveryCode, NoBackupFound } from '../backupService';
-import { WrongRecoveryCode, createRecoveryCode } from '../../domain/backupCrypto';
+import { WrongRecoveryCode, createRecoveryCode } from '../../domain/recoveryCode';
 import { setReminders } from '../reminderService';
 import { createServiceTestDeps, type TestServiceDeps } from '../testing/testDeps';
 import { makeLetter, makeSender } from '../../domain/__tests__/fixtures';
@@ -12,7 +12,7 @@ const phoneWithData = async () => {
   await deps.repo.saveLetter(makeLetter({ dueDate: '2026-11-25' }));
   await deps.repo.savePage({ id: 'p1', letterId: 'l1', number: 1, imagePath: 'file://p1.jpg', ocrConfidence: 0.9 });
   await deps.repo.addEvent({ id: 'e1', letterId: 'l1', date: '2026-11-15', kind: 'received', text: 'Gescannt (Kamera)' });
-  await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, profile: { name: 'Ali E.', street: 'Musterstraße 1', city: '40822 Mettmann', email: '', phone: '' } });
+  await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, profile: { firstName: '', lastName: '', zip: '', place: '', name: 'Ali E.', street: 'Musterstraße 1', city: '40822 Mettmann', email: '', phone: '' } });
   await setReminders(deps, 'l1', { d7: true, d2: true, d0: true });
   return deps;
 };
