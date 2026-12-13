@@ -8,9 +8,12 @@ import { createSampleLetter } from '../domain/sampleLetter';
 import type { AppDeps } from './appDeps';
 import type { OutgoingLetter } from '../services/sendService';
 import type { LetterLayout } from '../domain/letterLayouts';
-import { runBackup, restoreBackup, type BackupSetup, type BackupResult } from '../services/backupService';
+import { runBackup, restoreBackup, setupBackup, importBackup, exportBackup, type BackupResult } from '../services/backupService';
+import { register, signInEmail, signInGoogle, completeGoogleSignUp, signOut, type GoogleResult } from '../services/accountService';
+import type { ProviderConfig, StoredAccount } from '../platform/ports';
 import { UserError } from '../domain/userError';
 import { translate } from '../i18n/translate';
+import { SignInCancelled } from '../platform/ports';
 import { resolveLanguage, type Language } from '../i18n/languages';
 
 /** Time in the background after which the app locks again (spec P6). */
@@ -56,12 +59,17 @@ type SheetState =
   | { kind: 'send'; outgoing: OutgoingLetter; layout: LetterLayout }
   | { kind: 'signature' }
   | { kind: 'senderProfile'; onDone: () => void }
-  | { kind: 'backupCode'; setup: BackupSetup }
+  | { kind: 'backupPassword'; config: ProviderConfig | null }
   | { kind: 'aiPreview'; text: string; resolve: (ok: boolean) => void };
+
+/** Result of the Google button: where to go next, or the error text (cancelled = nothing to show). */
+type GoogleOutcome = { result: GoogleResult | 'cancelled' | 'error'; error?: string };
 
 /** State and actions of the app. */
 export type AppState = {
   ready: boolean;
+  /** The local account (e-mail and how it signs in), or null. */
+  account: Pick<StoredAccount, 'email' | 'provider'> | null;
   letters: Letter[];
   senders: Sender[];
   settings: Settings;
@@ -72,6 +80,8 @@ export type AppState = {
   toast: string | null;
   sheet: SheetState | null;
   startLetterId: string | null;
+  /** True after the setup: the app opens on the scan page. */
+  startOnScan: boolean;
   backgroundSince: number | null;
   load(): Promise<void>;
   refresh(): Promise<void>;
@@ -84,16 +94,33 @@ export type AppState = {
   /** The active app and native language. */
   language(): Language;
   updateSettings(patch: Partial<Settings>): Promise<void>;
-  finishOnboarding(startLetterId?: string | null): Promise<void>;
+  finishOnboarding(startLetterId?: string | null, scan?: boolean): Promise<void>;
   createSample(): Promise<string>;
   setPin(pin: string): Promise<boolean>;
   unlockWithPin(pin: string): Promise<boolean>;
   unlockWithBiometrics(): Promise<boolean>;
   handleAppState(state: string): void;
+  /** Opens the app on the scan page after a sign-in when the setup is done. */
+  openScanAfterSignIn(on: boolean): void;
+  /** Runs a form action and returns its error text, or null. */
+  form(action: () => Promise<void>): Promise<string | null>;
   /** Backs up now; without quiet, the result is shown as a toast. */
   backupNow(quiet?: boolean): Promise<void>;
-  /** Restores a backup; returns an error text for the form, or null on success. */
-  restoreFromBackup(code: string): Promise<string | null>;
+  /** Creates the account; returns an error text for the form, or null on success. */
+  registerAccount(email: string, password: string): Promise<string | null>;
+  signInWithEmail(email: string, password: string): Promise<string | null>;
+  signInWithGoogle(): Promise<GoogleOutcome>;
+  /** Finishes the first Google sign-in with a new backup password. */
+  finishGoogleSignUp(backupPassword: string): Promise<string | null>;
+  signOutAccount(): Promise<void>;
+  /** Restores the backup of the chosen cloud with the backup password; returns an error text or null on success. */
+  restoreFromCloud(config: ProviderConfig, password: string): Promise<string | null>;
+  /** Restores from an exported file the user picked; returns an error text or null on success. */
+  restoreFromFile(bytes: Uint8Array, password: string): Promise<string | null>;
+  /** Switches the automatic backup on; returns an error text or null on success. */
+  enableBackup(config: ProviderConfig, password: string): Promise<string | null>;
+  /** Exports an encrypted file and returns its path, or an error text. */
+  exportBackupFile(password: string): Promise<{ path: string } | { error: string }>;
 };
 
 /** A store bound to one dependency set. */
@@ -130,6 +157,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
 
     return {
     ready: false,
+    account: null,
     letters: [],
     senders: [],
     settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as Settings,
@@ -140,12 +168,16 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     toast: null,
     sheet: null,
     startLetterId: null,
+    startOnScan: false,
     backgroundSince: null,
 
     /** Loads everything at start and decides whether to lock. */
     async load() {
       const biometricsAvailable = await deps.biometrics.isAvailable();
       await get().refresh();
+      // Phones that were set up before accounts existed stay signed in without an account.
+      const { onboardingDone, signedIn } = get().settings;
+      if (onboardingDone && !signedIn && !get().account) await get().updateSettings({ signedIn: true });
       set({ ready: true, biometricsAvailable, locked: canLock(get().settings, biometricsAvailable) });
       if (get().settings.backup.enabled) void get().backupNow(true);
     },
@@ -157,7 +189,8 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       ]);
       const events: Record<string, TimelineEvent[]> = {};
       for (const l of letters) events[l.id] = await deps.repo.listEvents(l.id);
-      set({ letters, senders, settings, sent, events });
+      const stored = await deps.account.get();
+      set({ letters, senders, settings, sent, events, account: stored ? { email: stored.email, provider: stored.provider } : null });
     },
 
     /** Shows a short message at the bottom. */
@@ -214,8 +247,8 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     },
 
     /** Marks the onboarding as done; the app then opens on the given letter (sample) or on the start screen. */
-    async finishOnboarding(startLetterId = null) {
-      set({ startLetterId, locked: false });
+    async finishOnboarding(startLetterId = null, scan = false) {
+      set({ startLetterId, startOnScan: scan, locked: false });
       await get().updateSettings({ onboardingDone: true });
     },
 
@@ -281,17 +314,86 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       if (!quiet && msg) get().showToast(msg);
     },
 
-    /** Restores the backup with the code and opens the app unlocked (the code proves it is the owner). */
-    async restoreFromBackup(code) {
+    /** Runs an account or backup action for a form: returns its error text, or null on success. */
+    async form(action) {
       try {
-        const { letters } = await restoreBackup(deps, code);
-        set({ startLetterId: null, locked: false });
+        await action();
         await get().refresh();
-        get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
         return null;
       } catch (e) {
         await get().refresh();
-        return e instanceof Error ? e.message : 'Wiederherstellen fehlgeschlagen.';
+        return errorText(e, get().language());
+      }
+    },
+
+    async registerAccount(email, password) {
+      return get().form(() => register(deps, email, password));
+    },
+
+    async signInWithEmail(email, password) {
+      get().openScanAfterSignIn(true);
+      const error = await get().form(() => signInEmail(deps, email, password));
+      if (error) get().openScanAfterSignIn(false);
+      return error;
+    },
+
+    /** Decides before the sign-in finishes (the navigation reads it when the app appears) whether the app opens on the scan page: only on a phone that is already set up. */
+    openScanAfterSignIn(on) {
+      set({ startOnScan: on && get().settings.onboardingDone, ...(on ? { startLetterId: null } : {}) });
+    },
+
+    async signInWithGoogle() {
+      try {
+        get().openScanAfterSignIn(true);
+        const result = await signInGoogle(deps);
+        if (result !== 'signedIn') get().openScanAfterSignIn(false);
+        await get().refresh();
+        return { result };
+      } catch (e) {
+        get().openScanAfterSignIn(false);
+        await get().refresh();
+        if (e instanceof SignInCancelled) return { result: 'cancelled' };
+        return { result: 'error', error: errorText(e, get().language()) };
+      }
+    },
+
+    async finishGoogleSignUp(backupPassword) {
+      return get().form(() => completeGoogleSignUp(deps, backupPassword));
+    },
+
+    async signOutAccount() {
+      await signOut(deps);
+      set({ sheet: null });
+      await get().refresh();
+    },
+
+    /** Restores the backup and opens the app unlocked (the password proves it is the owner). */
+    async restoreFromCloud(config, password) {
+      const error = await get().form(async () => {
+        const { letters } = await restoreBackup(deps, config, password);
+        set({ startLetterId: null, startOnScan: false, locked: false });
+        get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
+      });
+      return error;
+    },
+
+    async restoreFromFile(bytes, password) {
+      return get().form(async () => {
+        const { letters } = await importBackup(deps, bytes, password);
+        set({ startLetterId: null, startOnScan: false, locked: false });
+        get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
+      });
+    },
+
+    async enableBackup(config, password) {
+      return get().form(async () => { await setupBackup(deps, config, password); });
+    },
+
+    async exportBackupFile(password) {
+      try {
+        return { path: await exportBackup(deps, password) };
+      } catch (e) {
+        return { error: errorText(e, get().language()) };
       }
     },
   };

@@ -15,7 +15,7 @@ type Seed = { letters?: Letter[]; senders?: Sender[]; settings?: Partial<Setting
 export const seededDeps = async (seed: Seed = {}): Promise<TestAppDeps> => {
   const deps = await createTestDependencies();
   const base = await deps.repo.getSettings();
-  await deps.repo.saveSettings({ ...base, onboardingDone: true, lockEnabled: false, ...seed.settings });
+  await deps.repo.saveSettings({ ...base, signedIn: true, onboardingDone: true, lockEnabled: false, ...seed.settings });
   for (const s of seed.senders ?? []) await deps.repo.saveSender(s);
   for (const l of seed.letters ?? []) await deps.repo.saveLetter(l);
   return deps;

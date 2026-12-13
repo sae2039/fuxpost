@@ -131,7 +131,7 @@ describe('processLetter', () => {
 describe('processLetter with own AI connection', () => {
   const withProfile = async () => {
     const deps = await setup();
-    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), profile: { name: 'Anna Beispiel', street: 'Lindenweg 5', city: '80331 München', email: '', phone: '' } });
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), profile: { firstName: '', lastName: '', zip: '', place: '', name: 'Anna Beispiel', street: 'Lindenweg 5', city: '80331 München', email: '', phone: '' } });
     deps.ocr.text = `Frau Anna Beispiel, Lindenweg 5. Zahlung auf ${IBAN} bis zum 18.11.2026.`;
     return deps;
   };

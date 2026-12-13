@@ -10,7 +10,8 @@ import { retryWaiting } from '../services/processLetter';
 import { RootNavigator } from './navigation/RootNavigator';
 import { RootNavigationProvider, type RootNavigationRef } from './navigation/rootNavigation';
 import type { RootStackParamList } from './navigation/types';
-import { OnboardingScreen } from './screens/OnboardingScreen';
+import { AuthScreen } from './screens/AuthScreen';
+import { SetupAssistant } from './screens/SetupAssistant';
 import { LockScreen } from './screens/LockScreen';
 import { SheetHost } from './sheets/SheetHost';
 import { Toast } from './components/Toast';
@@ -20,19 +21,23 @@ import { useTheme } from './theme/useTheme';
 const FALLBACK_METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
 
 /**
- * Builds the first navigation state: the letter card above the tabs when onboarding ended with the sample letter.
- * @param letterId Letter to open, or null.
+ * Builds the first navigation state: the letter card above the tabs, or the scan page after the setup.
+ * @param letterId Letter to open, or null. @param scan Open the scan page.
  */
-const startState = (letterId: string | null): InitialState | undefined =>
-  letterId ? { index: 1, routes: [{ name: 'Tabs' }, { name: 'Letter', params: { letterId } }] } : undefined;
+const startState = (letterId: string | null, scan: boolean): InitialState | undefined => {
+  if (letterId) return { index: 1, routes: [{ name: 'Tabs' }, { name: 'Letter', params: { letterId } }] };
+  return scan ? { index: 1, routes: [{ name: 'Tabs' }, { name: 'Scan' }] } : undefined;
+};
 
 /**
- * Chooses what to show: nothing while loading, onboarding, lock screen or the app.
+ * Chooses what to show: nothing while loading, sign-in, setup, lock screen or the app.
  * @param props Navigation reference.
  */
 const Gate = ({ navRef }: { navRef: RootNavigationRef }) => {
   const ready = useApp((s) => s.ready);
+  const signedIn = useApp((s) => s.settings.signedIn);
   const onboardingDone = useApp((s) => s.settings.onboardingDone);
+  const startOnScan = useApp((s) => s.startOnScan);
   const locked = useApp((s) => s.locked);
   const startLetterId = useApp((s) => s.startLetterId);
   const c = useTheme();
@@ -40,9 +45,13 @@ const Gate = ({ navRef }: { navRef: RootNavigationRef }) => {
   const navState = useRef<NavigationState | undefined>(undefined);
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
+  if (!signedIn) {
+    navState.current = undefined;
+    return <AuthScreen />;
+  }
   if (!onboardingDone) {
     navState.current = undefined;
-    return <OnboardingScreen />;
+    return <SetupAssistant />;
   }
   if (locked) return <LockScreen />;
   const base = isDark ? DarkTheme : DefaultTheme;
@@ -51,7 +60,7 @@ const Gate = ({ navRef }: { navRef: RootNavigationRef }) => {
       <NavigationContainer
         ref={navRef}
         theme={{ ...base, colors: { ...base.colors, background: c.bg, card: c.card, text: c.text, border: c.border, primary: c.accent } }}
-        initialState={navState.current ?? startState(startLetterId)}
+        initialState={navState.current ?? startState(startLetterId, startOnScan)}
         onStateChange={(s) => { navState.current = s; }}
       >
         <RootNavigator />

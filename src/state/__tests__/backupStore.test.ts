@@ -1,7 +1,9 @@
 /** @file backupStore.test.ts — Tests when the store backs up on its own (after changes, debounced; when the app goes to the background) and the restore action. */
 import { createAppStore } from '../appStore';
 import { createTestDependencies, type TestAppDeps } from '../testing/testAppDeps';
-import { startBackupSetup, confirmBackupSetup } from '../../services/backupService';
+import { setupBackup } from '../../services/backupService';
+
+const PASSWORD = 'geheim123';
 
 const DELAY = 20;
 
@@ -11,14 +13,13 @@ const DELAY = 20;
  */
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Onboarded phone with the backup switched on; returns deps and the recovery code. */
+/** Onboarded phone with the backup switched on; returns deps and the backup password. */
 const phoneWithBackup = async (): Promise<{ deps: TestAppDeps; code: string }> => {
   const deps = await createTestDependencies();
   await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, lockEnabled: false });
-  const setup = await startBackupSetup(deps);
-  await confirmBackupSetup(deps, setup);
+  await setupBackup(deps, { provider: 'google' }, PASSWORD);
   deps.cloud.uploads = [];
-  return { deps, code: setup.code };
+  return { deps, code: PASSWORD };
 };
 
 /**
@@ -74,14 +75,16 @@ describe('automatic backup', () => {
   });
 });
 
-describe('restoreFromBackup', () => {
-  it('returns the error text for a wrong code and keeps onboarding open', async () => {
-    const deps = await createTestDependencies();
-    const store = await loadedStore(deps);
-    expect(await store.getState().restoreFromBackup('eins zwei')).toBe('Bitte die 12 Wörter des Wiederherstellungscodes vollständig und richtig eingeben.');
+describe('restoreFromCloud', () => {
+  it('returns the error text for a wrong password and keeps onboarding open', async () => {
+    const old = await phoneWithBackup();
+    const phone = await createTestDependencies();
+    phone.cloud.files = old.deps.cloud.files;
+    const store = await loadedStore(phone);
+    expect(await store.getState().restoreFromCloud({ provider: 'google' }, 'falsch12345')).toBe('Das Sicherungspasswort passt nicht zu dieser Sicherung.');
     expect(store.getState().settings.onboardingDone).toBe(false);
   });
-  it('restores, ends onboarding and opens unlocked', async () => {
+  it('restores, ends onboarding, signs in and opens unlocked', async () => {
     const old = await phoneWithBackup();
     await old.deps.repo.saveSettings({ ...(await old.deps.repo.getSettings()), lockEnabled: true, pinSalt: 's', pinHash: 'sha(s:1234)' });
     const store0 = createAppStore(old.deps, { backupDelayMs: DELAY });
@@ -91,9 +94,10 @@ describe('restoreFromBackup', () => {
     const phone = await createTestDependencies();
     phone.cloud.files = old.deps.cloud.files;
     const store = await loadedStore(phone);
-    expect(await store.getState().restoreFromBackup(old.code)).toBeNull();
+    expect(await store.getState().restoreFromCloud({ provider: 'google' }, old.code)).toBeNull();
     const s = store.getState();
     expect(s.settings.onboardingDone).toBe(true);
+    expect(s.settings.signedIn).toBe(true);
     expect(s.locked).toBe(false);
     expect(s.letters.map((l) => l.title)).toEqual(['Muster: Kfz-Steuer 2027']);
     expect(s.toast).toBe('1 Brief wiederhergestellt');

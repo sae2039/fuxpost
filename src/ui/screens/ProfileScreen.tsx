@@ -1,5 +1,5 @@
 /** @file ProfileScreen.tsx — "Profil" tab: language, sender data, signature, design, default reminders, app lock with PIN, privacy switches, backup, delete all data (spec P1–P6, F1). */
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useApp } from '../../state/AppContext';
@@ -12,6 +12,8 @@ import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
 import { SIGNATURE_BOX } from '../components/SignaturePad';
 import { BackupSection } from './BackupSection';
+import { AccountSection } from './AccountSection';
+import { SenderForm } from './SenderForm';
 import { AiConnectionSection } from './AiConnectionSection';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { LayoutPicker } from '../components/LayoutPicker';
@@ -61,17 +63,8 @@ export const ProfileScreen = () => {
   const openSheet = useApp((s) => s.openSheet);
   const showToast = useApp((s) => s.showToast);
   const run = useApp((s) => s.run);
-  const [profile, setProfile] = useState(settings.profile);
   const [pinSetup, setPinSetup] = useState(false);
   const [confirmWipe, setConfirmWipe] = useState(false);
-
-  useEffect(() => { setProfile(settings.profile); }, [settings.profile]);
-
-  /** Stores the sender data. */
-  const saveProfile = async () => {
-    await updateSettings({ profile: { ...profile, name: profile.name.trim(), street: profile.street.trim(), city: profile.city.trim() } });
-    showToast(t('profile.saved'));
-  };
 
   /**
    * Switches the lock; without a PIN the PIN setup opens first.
@@ -85,6 +78,7 @@ export const ProfileScreen = () => {
 
   return (
     <Screen testID="screen-profile" title={t('tab.profile')}>
+      <AccountSection />
       <SectionTitle>{t('profile.language')}</SectionTitle>
       <Card>
         <BodyText muted>{t('profile.languageHint')}</BodyText>
@@ -101,15 +95,7 @@ export const ProfileScreen = () => {
         <LayoutPicker layout={settings.letterLayout} onChange={(l) => void updateSettings({ letterLayout: l })} />
       </Card>
 
-      <SectionTitle>{t('profile.sender')}</SectionTitle>
-      <Card>
-        <TextField label={t('profile.name')} value={profile.name} onChangeText={(v) => setProfile({ ...profile, name: v })} autoComplete="name" />
-        <TextField label={t('profile.street')} value={profile.street} onChangeText={(v) => setProfile({ ...profile, street: v })} />
-        <TextField label={t('profile.city')} value={profile.city} onChangeText={(v) => setProfile({ ...profile, city: v })} />
-        <TextField label={t('profile.email')} value={profile.email} onChangeText={(v) => setProfile({ ...profile, email: v })} keyboardType="email-address" autoCapitalize="none" />
-        <TextField label={t('profile.phone')} value={profile.phone} onChangeText={(v) => setProfile({ ...profile, phone: v })} keyboardType="phone-pad" />
-        <Button label={t('profile.save')} onPress={() => void saveProfile()} />
-      </Card>
+      <SenderForm />
 
       <AiConnectionSection />
 

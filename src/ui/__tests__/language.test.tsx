@@ -58,10 +58,10 @@ describe('language', () => {
     await fireEvent.press(card.getByText('Remind'));
     expect(within(await screen.findByTestId('sheet-remind')).getByText('Save')).toBeTruthy();
   });
-  it('offers the language in the first onboarding step', async () => {
+  it('offers the language on the sign-in page', async () => {
     const deps = await createTestDependencies();
     await renderApp(deps);
-    const onboarding = within(await screen.findByTestId('screen-onboarding'));
+    const onboarding = within(await screen.findByTestId('screen-auth'));
     await fireEvent.press(onboarding.getByLabelText('العربية'));
     expect((await deps.repo.getSettings()).language).toBe('ar');
   });

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import type {
   ScannerPort, DocumentPickerPort, OcrPort, NotificationPort, BiometricsPort, DocumentOutputPort,
   FilePort, NetworkPort, AiClient, AiKeyPort, CryptoPort, Clock, IdGenerator, BackupCloudPort, BackupKeyPort,
-  NetworkScannerPort, FoundScanner, CameraPort,
+  NetworkScannerPort, FoundScanner, CameraPort, SwitchableCloud, ProviderConfig, AccountStorePort, StoredAccount, BackupCredentialPort,
 } from './ports';
 import { SignInCancelled } from './ports';
 import type { AiTask } from '../domain/aiTasks';
@@ -19,6 +19,12 @@ export class FakeScanner implements ScannerPort {
 /** Picker that returns preset paths or null. */
 export class FakeDocumentPicker implements DocumentPickerPort {
   result: string[] | null = ['file://import1.jpg'];
+  backupFile: Uint8Array | null = null;
+  backupFolder: string | null = 'content://sync-folder';
+  /** Returns the preset backup file. */
+  async pickBackupFile(): Promise<Uint8Array | null> { return this.backupFile; }
+  /** Returns the preset folder. */
+  async pickBackupFolder(): Promise<string | null> { return this.backupFolder; }
   /** Returns the preset PDF pages. */
   async pickPdf(): Promise<string[] | null> { return this.result; }
   /** Returns the preset gallery image. */
@@ -102,8 +108,11 @@ export class FakeFiles implements FilePort {
 }
 
 /** Google Drive app folder in memory, with a switchable sign-in and failure. */
-export class FakeBackupCloud implements BackupCloudPort {
+export class FakeBackupCloud implements SwitchableCloud {
   account = 'ali@example.com';
+  used: ProviderConfig | null = null;
+  /** Records the chosen provider. */
+  use(config: ProviderConfig): void { this.used = config; }
   cancelSignIn = false;
   error: Error | null = null;
   signedIn = false;
@@ -127,6 +136,28 @@ export class FakeBackupCloud implements BackupCloudPort {
   async remove(name: string): Promise<void> { this.files.delete(name); }
   /** Throws the preset error. */
   private fail(): void { if (this.error) throw this.error; }
+}
+
+/** Local account in memory. */
+export class FakeAccountStore implements AccountStorePort {
+  account: StoredAccount | null = null;
+  /** Returns the account. */
+  async get(): Promise<StoredAccount | null> { return this.account; }
+  /** Stores the account. */
+  async set(account: StoredAccount): Promise<void> { this.account = account; }
+  /** Removes the account. */
+  async clear(): Promise<void> { this.account = null; }
+}
+
+/** WebDAV password store in memory. */
+export class FakeBackupCredentials implements BackupCredentialPort {
+  webdavPassword: string | null = null;
+  /** Returns the password. */
+  async getWebDavPassword(): Promise<string | null> { return this.webdavPassword; }
+  /** Stores the password. */
+  async setWebDavPassword(password: string): Promise<void> { this.webdavPassword = password; }
+  /** Removes the password. */
+  async clear(): Promise<void> { this.webdavPassword = null; }
 }
 
 /** Backup key store in memory. */

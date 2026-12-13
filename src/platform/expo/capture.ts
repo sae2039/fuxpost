@@ -6,6 +6,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import type { ScannerPort, DocumentPickerPort, OcrPort } from '../ports';
 import { estimateOcrConfidence } from '../../domain/ocrQuality';
+import { File } from 'expo-file-system';
+import { pickSyncFolder } from './safAccess';
 
 const MAX_PAGES = 20;
 const JPEG_QUALITY = 85;
@@ -28,6 +30,14 @@ export const expoDocumentPicker: DocumentPickerPort = {
     const pages = await PdfThumbnail.generateAllPages(res.assets[0].uri, { quality: JPEG_QUALITY, maxWidth: 2000 });
     return pages.map((p) => p.uri);
   },
+  /** Picks an exported backup file and returns its bytes. */
+  async pickBackupFile() {
+    const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
+    if (res.canceled || !res.assets[0]) return null;
+    return new File(res.assets[0].uri).bytes();
+  },
+  /** Lets the user pick the sync folder (Android). */
+  pickBackupFolder: pickSyncFolder,
   /** Picks one or more photos from the gallery. */
   async pickImage() {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, quality: 0.85 });

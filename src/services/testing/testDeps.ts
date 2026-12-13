@@ -4,7 +4,7 @@ import { migrate } from '../../data/migrations';
 import { LetterRepository } from '../../data/letterRepository';
 import {
   FakeOcr, FakeAiClient, FakeNetwork, FakeNotifications, FakeFiles, FakeDocumentOutput, FakeCrypto, FakeClock, SequentialIds,
-  FakeBackupCloud, FakeBackupKey, FakeAiKey, FakeNetworkScanner, offlineFetch,
+  FakeBackupCloud, FakeBackupKey, FakeAiKey, FakeNetworkScanner, FakeAccountStore, FakeBackupCredentials, offlineFetch,
 } from '../../platform/fakes';
 import type { ServiceDeps } from '../deps';
 
@@ -12,7 +12,7 @@ import type { ServiceDeps } from '../deps';
 export type TestServiceDeps = ServiceDeps & {
   ocr: FakeOcr; ai: FakeAiClient; network: FakeNetwork; notifications: FakeNotifications;
   files: FakeFiles; output: FakeDocumentOutput; clock: FakeClock; cloud: FakeBackupCloud; backupKey: FakeBackupKey; aiKey: FakeAiKey;
-  networkScanner: FakeNetworkScanner;
+  networkScanner: FakeNetworkScanner; account: FakeAccountStore; backupCredentials: FakeBackupCredentials;
 };
 
 /**
@@ -34,6 +34,8 @@ export const createServiceTestDeps = async (): Promise<TestServiceDeps> => {
     crypto: new FakeCrypto(),
     cloud: new FakeBackupCloud(),
     backupKey: new FakeBackupKey(),
+    account: new FakeAccountStore(),
+    backupCredentials: new FakeBackupCredentials(),
     clock: new FakeClock(),
     ids: new SequentialIds(),
     locale: 'de-DE',

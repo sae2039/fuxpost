@@ -1,9 +1,14 @@
-/** @file backupService.ts — Automatic, end-to-end encrypted backup to the user's Google Drive app folder and restore on a new phone. */
+/** @file backupService.ts — Automatic, end-to-end encrypted backup (Google Drive, sync folder or WebDAV) with the user's backup password; restore on a new phone; file export and import. */
 import { bytesToUtf8, utf8ToBytes } from '@noble/ciphers/utils.js';
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 import type { BackupState, Letter, Sender, Settings, TimelineEvent } from '../domain/types';
 import type { Page, SentDraft } from '../data/letterRepository';
 import { DEFAULT_SETTINGS } from '../data/letterRepository';
-import { createRecoveryCode, decryptBackup, encryptBackup, isValidRecoveryCode, keyFromRecoveryCode } from '../domain/backupCrypto';
+import { decryptBackup, encryptBackup, keyFromPassword, readBackupSalt } from '../domain/backupCrypto';
+import { validatePassword, hashPassword } from '../domain/account';
+import { UserError } from '../domain/userError';
+import { packBundle, unpackBundle } from '../domain/backupBundle';
+import type { ProviderConfig } from '../platform/ports';
 import { calcDueDate } from '../domain/dueDate';
 import { pushText } from '../domain/reminders';
 import { wipeEverything } from './dataReset';
@@ -14,6 +19,7 @@ const SNAPSHOT_FILE = 'snapshot.fxb';
 const PAGE_PREFIX = 'page-';
 const NONCE_LENGTH = 12;
 const NOTIFICATION_TITLE = 'Fuxpost';
+const EXPORT_FILE = 'fuxpost-sicherung.fxb';
 
 /**
  * Drive file name of one page image.
@@ -24,6 +30,7 @@ const pageFile = (pageId: string): string => `${PAGE_PREFIX}${pageId}.fxb`;
 /** Everything except the page images, as stored in snapshot.fxb. */
 type Snapshot = {
   version: 1;
+  account?: { email: string; provider: 'email' | 'google' } | null;
   createdAt: string;
   letters: Letter[];
   senders: Sender[];
@@ -34,35 +41,31 @@ type Snapshot = {
   settings: Omit<Settings, 'backup'>;
 };
 
-/** What the setup sheet shows: the code to write down, the Google account and whether a backup already exists. */
-export type BackupSetup = { code: string; account: string; existingBackup: boolean };
-
 /** Outcome of one backup run. */
 export type BackupResult = 'done' | 'off' | 'offline' | 'failed';
 
-/** Thrown for a code that is not 12 valid words. */
-export class InvalidRecoveryCode extends Error {
-  /** Creates the error with a user-facing message. */
-  constructor() {
-    super('Bitte die 12 Wörter des Wiederherstellungscodes vollständig und richtig eingeben.');
-    this.name = 'InvalidRecoveryCode';
-  }
-}
-
-/** Thrown when the Google account holds no Fuxpost backup. */
+/** Thrown when the cloud holds no Fuxpost backup. */
 export class NoBackupFound extends Error {
   /** Creates the error with a user-facing message. */
   constructor() {
-    super('In diesem Google-Konto gibt es keine Fuxpost-Sicherung.');
+    super('Hier gibt es keine Fuxpost-Sicherung.');
     this.name = 'NoBackupFound';
   }
 }
 
+/** Where backup files are read from during a restore: the cloud or an imported bundle. */
+type FileSource = { download(name: string): Promise<Uint8Array | null> };
+
+const SALT_LENGTH = 16;
+
+/** Key and salt of the current backup set. */
+type KeySet = { key: Uint8Array; salt: Uint8Array };
+
 /**
  * Encrypts bytes with a fresh nonce.
- * @param deps Services. @param key Backup key. @param plain Content.
+ * @param deps Services. @param keys Key and salt. @param plain Content.
  */
-const seal = (deps: ServiceDeps, key: Uint8Array, plain: Uint8Array): Uint8Array => encryptBackup(key, deps.crypto.randomBytes(NONCE_LENGTH), plain);
+const seal = (deps: ServiceDeps, keys: KeySet, plain: Uint8Array): Uint8Array => encryptBackup(keys.key, keys.salt, deps.crypto.randomBytes(NONCE_LENGTH), plain);
 
 /**
  * Stores a new backup state.
@@ -79,8 +82,10 @@ const saveBackupState = async (deps: ServiceDeps, patch: Partial<BackupState>): 
  */
 const buildSnapshot = async (deps: ServiceDeps): Promise<Snapshot> => {
   const { backup: _local, ...settings } = await deps.repo.getSettings();
+  const account = await deps.account.get();
   return {
     version: 1,
+    account: account ? { email: account.email, provider: account.provider } : null,
     createdAt: deps.clock.now().toISOString(),
     letters: await deps.repo.listLetters(),
     senders: await deps.repo.listSenders(),
@@ -93,22 +98,45 @@ const buildSnapshot = async (deps: ServiceDeps): Promise<Snapshot> => {
 };
 
 /**
- * Step 1 of the setup: signs in with Google and creates the recovery code; stores nothing yet.
- * @param deps Services.
+ * Points the cloud port at the provider of a config.
+ * @param deps Services. @param config Provider and target.
  */
-export const startBackupSetup = async (deps: ServiceDeps): Promise<BackupSetup> => {
-  const account = await deps.cloud.signIn();
-  const existingBackup = (await deps.cloud.list()).includes(SNAPSHOT_FILE);
-  return { code: createRecoveryCode(deps.crypto.randomBytes(16)), account, existingBackup };
+const selectProvider = (deps: ServiceDeps, config: ProviderConfig): void => deps.cloud.use(config);
+
+/**
+ * Provider config of the saved backup state (WebDAV password from the Secure Store).
+ * @param deps Services. @param b Backup state.
+ */
+const configOf = async (deps: ServiceDeps, b: BackupState): Promise<ProviderConfig> => ({
+  provider: b.provider, folderUri: b.folderUri, webdavUrl: b.webdavUrl, webdavUser: b.webdavUser, webdavPassword: await deps.backupCredentials.getWebDavPassword(),
+});
+
+/**
+ * True when the chosen cloud already holds a Fuxpost backup (signs in first).
+ * @param deps Services. @param config Provider and target.
+ */
+export const cloudHasBackup = async (deps: ServiceDeps, config: ProviderConfig): Promise<boolean> => {
+  selectProvider(deps, config);
+  await deps.cloud.signIn();
+  return (await deps.cloud.list()).includes(SNAPSHOT_FILE);
 };
 
 /**
- * Step 2, after the user wrote the code down: keeps the key, switches the backup on and runs it once.
- * @param deps Services. @param setup Result of step 1.
+ * Switches the automatic backup on: new salt, key from the password, first run. Replaces a backup in the same cloud.
+ * @param deps Services. @param config Provider and target (WebDAV password only here). @param password Backup password (at least 8 characters).
  */
-export const confirmBackupSetup = async (deps: ServiceDeps, setup: BackupSetup): Promise<BackupResult> => {
-  await deps.backupKey.set(keyFromRecoveryCode(setup.code));
-  await saveBackupState(deps, { enabled: true, account: setup.account, lastBackupAt: null, lastError: null });
+export const setupBackup = async (deps: ServiceDeps, config: ProviderConfig, password: string): Promise<BackupResult> => {
+  const invalid = validatePassword(password);
+  if (invalid) throw new UserError(invalid);
+  selectProvider(deps, config);
+  const account = await deps.cloud.signIn();
+  const salt = deps.crypto.randomBytes(SALT_LENGTH);
+  await deps.backupKey.set(await keyFromPassword(password, salt));
+  if (config.provider === 'webdav' && config.webdavPassword) await deps.backupCredentials.setWebDavPassword(config.webdavPassword);
+  await saveBackupState(deps, {
+    enabled: true, provider: config.provider, account, salt: bytesToHex(salt), folderUri: config.folderUri ?? null,
+    webdavUrl: config.webdavUrl ?? null, webdavUser: config.webdavUser ?? null, lastBackupAt: null, lastError: null,
+  });
   return runBackup(deps);
 };
 
@@ -116,11 +144,11 @@ export const confirmBackupSetup = async (deps: ServiceDeps, setup: BackupSetup):
  * Uploads page images that are not in the Drive yet; an image that is gone locally is skipped.
  * @param deps Services. @param key Backup key. @param pages All pages. @param existing File names in the Drive.
  */
-const uploadNewPages = async (deps: ServiceDeps, key: Uint8Array, pages: Page[], existing: Set<string>): Promise<void> => {
+const uploadNewPages = async (deps: ServiceDeps, keys: KeySet, pages: Page[], existing: Set<string>): Promise<void> => {
   for (const p of pages) {
     if (existing.has(pageFile(p.id))) continue;
     const image = await deps.files.read(p.imagePath).catch(() => null);
-    if (image) await deps.cloud.upload(pageFile(p.id), seal(deps, key, image));
+    if (image) await deps.cloud.upload(pageFile(p.id), seal(deps, keys, image));
   }
 };
 
@@ -130,13 +158,16 @@ const uploadNewPages = async (deps: ServiceDeps, key: Uint8Array, pages: Page[],
  */
 export const runBackup = async (deps: ServiceDeps): Promise<BackupResult> => {
   const key = await deps.backupKey.get();
-  if (!key || !(await deps.repo.getSettings()).backup.enabled) return 'off';
+  const state = (await deps.repo.getSettings()).backup;
+  if (!key || !state.enabled || !state.salt) return 'off';
   if (!(await deps.network.isOnline())) return 'offline';
+  const keys: KeySet = { key, salt: hexToBytes(state.salt) };
   try {
+    selectProvider(deps, await configOf(deps, state));
     const snapshot = await buildSnapshot(deps);
     const existing = new Set(await deps.cloud.list());
-    await uploadNewPages(deps, key, snapshot.pages, existing);
-    await deps.cloud.upload(SNAPSHOT_FILE, seal(deps, key, utf8ToBytes(JSON.stringify(snapshot))));
+    await uploadNewPages(deps, keys, snapshot.pages, existing);
+    await deps.cloud.upload(SNAPSHOT_FILE, seal(deps, keys, utf8ToBytes(JSON.stringify(snapshot))));
     const kept = new Set(snapshot.pages.map((p) => pageFile(p.id)));
     for (const name of existing) if (name.startsWith(PAGE_PREFIX) && !kept.has(name)) await deps.cloud.remove(name);
     await saveBackupState(deps, { lastBackupAt: snapshot.createdAt, lastError: null });
@@ -151,10 +182,10 @@ export const runBackup = async (deps: ServiceDeps): Promise<BackupResult> => {
  * Downloads and decrypts the page images; returns the pages with their new local paths.
  * @param deps Services. @param key Backup key. @param pages Pages from the snapshot.
  */
-const restorePages = async (deps: ServiceDeps, key: Uint8Array, pages: Page[]): Promise<Page[]> => {
+const restorePages = async (deps: ServiceDeps, source: FileSource, key: Uint8Array, pages: Page[]): Promise<Page[]> => {
   const restored: Page[] = [];
   for (const p of pages) {
-    const blob = await deps.cloud.download(pageFile(p.id));
+    const blob = await source.download(pageFile(p.id));
     if (blob) restored.push({ ...p, imagePath: await deps.files.write(`${p.id}.jpg`, decryptBackup(key, blob)) });
   }
   return restored;
@@ -190,7 +221,7 @@ const writeSnapshot = async (deps: ServiceDeps, snap: Snapshot, pages: Page[], b
   for (const p of pages) await deps.repo.savePage(p);
   for (const d of snap.drafts) await deps.repo.saveSentDraft(d);
   // Defaults first, so settings added after the backup was made get their default value.
-  await deps.repo.saveSettings({ ...freshDefaultSettings(), ...snap.settings, aiConnection: await usableConnection(deps, snap.settings.aiConnection), backup });
+  await deps.repo.saveSettings({ ...freshDefaultSettings(), ...snap.settings, signedIn: true, aiConnection: await usableConnection(deps, snap.settings.aiConnection), backup });
 };
 
 /**
@@ -208,23 +239,89 @@ const usableConnection = async (deps: ServiceDeps, conn: AiConnection | null | u
 const freshDefaultSettings = (): Settings => JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as Settings;
 
 /**
- * Restores a backup on this phone; local data is replaced only after the code was verified against the backup.
- * @param deps Services. @param code The 12 words as typed.
+ * Decrypts the snapshot and pages of a source, then replaces all local data; a wrong password changes nothing.
+ * @param deps Services. @param source Cloud or bundle. @param password Backup password. @param backup New backup state for this phone.
  */
-export const restoreBackup = async (deps: ServiceDeps, code: string): Promise<{ letters: number }> => {
-  if (!isValidRecoveryCode(code)) throw new InvalidRecoveryCode();
-  const account = await deps.cloud.signIn();
-  const blob = await deps.cloud.download(SNAPSHOT_FILE);
+const restoreFrom = async (deps: ServiceDeps, source: FileSource, password: string, backup: (snapshot: Snapshot, salt: Uint8Array) => BackupState): Promise<{ letters: number; key: Uint8Array }> => {
+  const blob = await source.download(SNAPSHOT_FILE);
   if (!blob) throw new NoBackupFound();
-  const key = keyFromRecoveryCode(code);
+  const salt = readBackupSalt(blob);
+  const key = await keyFromPassword(password, salt);
   const snap = JSON.parse(bytesToUtf8(decryptBackup(key, blob))) as Snapshot;
-  const pages = await restorePages(deps, key, snap.pages);
+  const pages = await restorePages(deps, source, key, snap.pages);
 
   await wipeEverything(deps);
-  await writeSnapshot(deps, snap, pages, { enabled: true, account, lastBackupAt: snap.createdAt, lastError: null });
+  await writeSnapshot(deps, snap, pages, backup(snap, salt));
+  await restoreAccount(deps, snap, password);
   await rescheduleReminders(deps, snap);
-  await deps.backupKey.set(key);
-  return { letters: snap.letters.length };
+  return { letters: snap.letters.length, key };
+};
+
+/**
+ * Brings the local account back from the snapshot: an e-mail account gets the backup password as account password, Google needs none; the user is signed in.
+ * @param deps Services. @param snap Snapshot. @param password Backup password.
+ */
+const restoreAccount = async (deps: ServiceDeps, snap: Snapshot, password: string): Promise<void> => {
+  const a = snap.account;
+  if (a?.provider === 'email') {
+    const salt = bytesToHex(deps.crypto.randomBytes(SALT_LENGTH));
+    await deps.account.set({ email: a.email, provider: 'email', hash: await hashPassword(password, salt), salt });
+  } else if (a) {
+    await deps.account.set({ email: a.email, provider: 'google', hash: null, salt: null });
+  }
+  await saveSignedIn(deps);
+};
+
+/**
+ * Marks the user as signed in.
+ * @param deps Services.
+ */
+const saveSignedIn = async (deps: ServiceDeps): Promise<void> => {
+  await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), signedIn: true });
+};
+
+/**
+ * Restores the backup from the chosen cloud on this phone and keeps backing up there with the same password.
+ * @param deps Services. @param config Provider and target. @param password Backup password.
+ */
+export const restoreBackup = async (deps: ServiceDeps, config: ProviderConfig, password: string): Promise<{ letters: number }> => {
+  selectProvider(deps, config);
+  const account = await deps.cloud.signIn();
+  const result = await restoreFrom(deps, deps.cloud, password, (snap, salt) => ({
+    ...DEFAULT_SETTINGS.backup, enabled: true, provider: config.provider, account, salt: bytesToHex(salt), folderUri: config.folderUri ?? null,
+    webdavUrl: config.webdavUrl ?? null, webdavUser: config.webdavUser ?? null, lastBackupAt: snap.createdAt,
+  }));
+  await deps.backupKey.set(result.key);
+  if (config.provider === 'webdav' && config.webdavPassword) await deps.backupCredentials.setWebDavPassword(config.webdavPassword);
+  return { letters: result.letters };
+};
+
+/**
+ * Exports everything as one encrypted file (own salt and key from the password) and returns its path for sharing.
+ * @param deps Services. @param password Password that protects the file (at least 8 characters).
+ */
+export const exportBackup = async (deps: ServiceDeps, password: string): Promise<string> => {
+  const invalid = validatePassword(password);
+  if (invalid) throw new UserError(invalid);
+  const salt = deps.crypto.randomBytes(SALT_LENGTH);
+  const keys: KeySet = { key: await keyFromPassword(password, salt), salt };
+  const snapshot = await buildSnapshot(deps);
+  const files = [{ name: SNAPSHOT_FILE, data: seal(deps, keys, utf8ToBytes(JSON.stringify(snapshot))) }];
+  for (const p of snapshot.pages) {
+    const image = await deps.files.read(p.imagePath).catch(() => null);
+    if (image) files.push({ name: pageFile(p.id), data: seal(deps, keys, image) });
+  }
+  return deps.files.write(EXPORT_FILE, packBundle(files));
+};
+
+/**
+ * Restores from an exported file; the automatic backup stays off on this phone until the user switches it on.
+ * @param deps Services. @param bytes Content of the exported file. @param password Password of the file.
+ */
+export const importBackup = async (deps: ServiceDeps, bytes: Uint8Array, password: string): Promise<{ letters: number }> => {
+  const files = new Map(unpackBundle(bytes).map((f) => [f.name, f.data]));
+  const { letters } = await restoreFrom(deps, { download: async (name) => files.get(name) ?? null }, password, () => ({ ...DEFAULT_SETTINGS.backup }));
+  return { letters };
 };
 
 /**
@@ -234,5 +331,5 @@ export const restoreBackup = async (deps: ServiceDeps, code: string): Promise<{ 
 export const disableBackup = async (deps: ServiceDeps): Promise<void> => {
   await deps.backupKey.clear();
   await deps.cloud.signOut();
-  await saveBackupState(deps, { enabled: false, account: null, lastError: null });
+  await saveBackupState(deps, { enabled: false, account: null, lastError: null, salt: null });
 };

@@ -1,6 +1,8 @@
 /** @file backupService.test.ts — Tests the automatic encrypted Google Drive backup: setup, backup runs, restore on a new phone, switching off. */
-import { startBackupSetup, confirmBackupSetup, runBackup, restoreBackup, disableBackup, InvalidRecoveryCode, NoBackupFound } from '../backupService';
-import { WrongRecoveryCode, createRecoveryCode } from '../../domain/backupCrypto';
+import { setupBackup, runBackup, restoreBackup, disableBackup, exportBackup, importBackup, cloudHasBackup, NoBackupFound } from '../backupService';
+import { WrongBackupPassword } from '../../domain/backupCrypto';
+import { unpackBundle } from '../../domain/backupBundle';
+import type { ProviderConfig } from '../../platform/ports';
 import { setReminders } from '../reminderService';
 import { createServiceTestDeps, type TestServiceDeps } from '../testing/testDeps';
 import { makeLetter, makeSender } from '../../domain/__tests__/fixtures';
@@ -12,16 +14,18 @@ const phoneWithData = async () => {
   await deps.repo.saveLetter(makeLetter({ dueDate: '2026-11-25' }));
   await deps.repo.savePage({ id: 'p1', letterId: 'l1', number: 1, imagePath: 'file://p1.jpg', ocrConfidence: 0.9 });
   await deps.repo.addEvent({ id: 'e1', letterId: 'l1', date: '2026-11-15', kind: 'received', text: 'Gescannt (Kamera)' });
-  await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, profile: { name: 'Ali E.', street: 'Musterstraße 1', city: '40822 Mettmann', email: '', phone: '' } });
+  await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, profile: { firstName: '', lastName: '', zip: '', place: '', name: 'Ali E.', street: 'Musterstraße 1', city: '40822 Mettmann', email: '', phone: '' } });
   await setReminders(deps, 'l1', { d7: true, d2: true, d0: true });
   return deps;
 };
 
-/** Sets up the backup on a phone and returns the recovery code. */
-const setUp = async (deps: TestServiceDeps) => {
-  const setup = await startBackupSetup(deps);
-  await confirmBackupSetup(deps, setup);
-  return setup.code;
+const PASSWORD = 'geheim123';
+const GOOGLE: ProviderConfig = { provider: 'google' };
+
+/** Sets up the backup on a phone (Google Drive) and returns the password. */
+const setUp = async (deps: TestServiceDeps, config: ProviderConfig = GOOGLE) => {
+  await setupBackup(deps, config, PASSWORD);
+  return PASSWORD;
 };
 
 /** Fresh phone that shares the same Google Drive folder as the given one. */
@@ -32,32 +36,47 @@ const newPhoneSharing = async (old: TestServiceDeps) => {
 };
 
 describe('backup setup', () => {
-  it('signs in and shows a 12-word code without storing anything yet', async () => {
+  it('rejects a short password before touching the cloud', async () => {
     const deps = await phoneWithData();
-    const setup = await startBackupSetup(deps);
-    expect(setup.account).toBe('ali@example.com');
-    expect(setup.code.split(' ')).toHaveLength(12);
-    expect(setup.existingBackup).toBe(false);
-    expect(deps.backupKey.key).toBeNull();
+    await expect(setupBackup(deps, GOOGLE, '1234567')).rejects.toMatchObject({ key: 'auth.passwordShort' });
+    expect(deps.cloud.signedIn).toBe(false);
     expect((await deps.repo.getSettings()).backup.enabled).toBe(false);
   });
-  it('warns when the Drive already holds a backup', async () => {
-    const old = await phoneWithData();
-    await setUp(old);
-    expect((await startBackupSetup(await newPhoneSharing(old))).existingBackup).toBe(true);
-  });
-  it('switches on after confirming and runs the first backup', async () => {
+  it('switches on, runs the first backup and keeps the key and salt', async () => {
     const deps = await phoneWithData();
     await setUp(deps);
     const s = (await deps.repo.getSettings()).backup;
-    expect(s).toMatchObject({ enabled: true, account: 'ali@example.com', lastError: null });
+    expect(s).toMatchObject({ enabled: true, account: 'ali@example.com', provider: 'google', lastError: null });
+    expect(s.salt).toMatch(/^[0-9a-f]{32}$/);
     expect(s.lastBackupAt).toBe(new Date(2026, 10, 15, 9).toISOString());
     expect([...deps.cloud.files.keys()].sort()).toEqual(['page-p1.fxb', 'snapshot.fxb']);
     expect(deps.backupKey.key).toHaveLength(32);
   });
+  it('writes the chosen WebDAV target to the settings and the password only to the credential store', async () => {
+    const deps = await phoneWithData();
+    await setUp(deps, { provider: 'webdav', webdavUrl: 'https://x.de/dav', webdavUser: 'ali', webdavPassword: 'dav-pw-1' });
+    expect(deps.cloud.used).toMatchObject({ provider: 'webdav', webdavUrl: 'https://x.de/dav', webdavUser: 'ali', webdavPassword: 'dav-pw-1' });
+    const settings = await deps.repo.getSettings();
+    expect(settings.backup).toMatchObject({ provider: 'webdav', webdavUrl: 'https://x.de/dav', webdavUser: 'ali' });
+    expect(JSON.stringify(settings)).not.toContain('dav-pw-1');
+    expect(deps.backupCredentials.webdavPassword).toBe('dav-pw-1');
+  });
+  it('reports whether the cloud already holds a backup', async () => {
+    const old = await phoneWithData();
+    await setUp(old);
+    expect(await cloudHasBackup(await newPhoneSharing(old), GOOGLE)).toBe(true);
+    expect(await cloudHasBackup(await createServiceTestDeps(), GOOGLE)).toBe(false);
+  });
 });
 
 describe('runBackup', () => {
+  it('uploads files of format 2 that all carry the same salt', async () => {
+    const deps = await phoneWithData();
+    await setUp(deps);
+    const salts = new Set([...deps.cloud.files.values()].map((d) => { expect(d[0]).toBe(2); return Buffer.from(d.slice(1, 17)).toString('hex'); }));
+    expect(salts.size).toBe(1);
+    expect([...salts][0]).toBe((await deps.repo.getSettings()).backup.salt);
+  });
   it('uploads only encrypted data', async () => {
     const deps = await phoneWithData();
     await setUp(deps);
@@ -105,11 +124,12 @@ describe('runBackup', () => {
 });
 
 describe('restoreBackup', () => {
-  it('brings back letters, timeline, pages, profile and future reminders on a new phone', async () => {
+  it('brings back letters, timeline, pages, profile, account and future reminders on a new phone', async () => {
     const old = await phoneWithData();
-    const code = await setUp(old);
+    await old.account.set({ email: 'ali@example.com', provider: 'email', hash: 'x', salt: 'y' });
+    const pw = await setUp(old);
     const phone = await newPhoneSharing(old);
-    await restoreBackup(phone, code);
+    await restoreBackup(phone, GOOGLE, pw);
     expect((await phone.repo.listLetters()).map((l) => l.title)).toEqual(['Kfz-Steuer 2027']);
     expect((await phone.repo.listSenders()).map((s) => s.name)).toEqual(['Hauptzollamt Düsseldorf']);
     expect(await phone.repo.listEvents('l1')).toEqual(await old.repo.listEvents('l1'));
@@ -119,24 +139,28 @@ describe('restoreBackup', () => {
     const settings = await phone.repo.getSettings();
     expect(settings.profile.name).toBe('Ali E.');
     expect(settings.onboardingDone).toBe(true);
-    expect(settings.backup).toMatchObject({ enabled: true, account: 'ali@example.com' });
+    expect(settings.signedIn).toBe(true);
+    expect(settings.backup).toMatchObject({ enabled: true, account: 'ali@example.com', provider: 'google' });
+    expect(phone.account.account).toMatchObject({ email: 'ali@example.com', provider: 'email' });
+    expect(phone.account.account?.hash).toMatch(/^[0-9a-f]{64}$/);
     expect(phone.notifications.scheduled.map((n) => n.at)).toEqual([new Date(2026, 10, 18, 8), new Date(2026, 10, 23, 8), new Date(2026, 10, 25, 8)]);
     expect(phone.backupKey.key).toEqual(old.backupKey.key);
   });
-  it('accepts the code with capitals and extra spaces', async () => {
+  it('restores a Google account without a password hash', async () => {
     const old = await phoneWithData();
-    const code = await setUp(old);
+    await old.account.set({ email: 'ali@example.com', provider: 'google', hash: null, salt: null });
+    const pw = await setUp(old);
     const phone = await newPhoneSharing(old);
-    await restoreBackup(phone, `  ${code.toUpperCase().replace(/ /g, '   ')} `);
-    expect(await phone.repo.listLetters()).toHaveLength(1);
+    await restoreBackup(phone, GOOGLE, pw);
+    expect(phone.account.account).toEqual({ email: 'ali@example.com', provider: 'google', hash: null, salt: null });
   });
   it('schluessel_nicht_im_backup', async () => {
     const old = await phoneWithData();
     await old.aiKey.set('geheim-123');
     await old.repo.saveSettings({ ...(await old.repo.getSettings()), aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null } });
-    const code = await setUp(old);
+    const pw = await setUp(old);
     const phone = await newPhoneSharing(old);
-    await restoreBackup(phone, code);
+    await restoreBackup(phone, GOOGLE, pw);
     const restored = await phone.repo.getSettings();
     expect(JSON.stringify(restored)).not.toContain('geheim-123');
     expect(phone.aiKey.value).toBeNull();
@@ -145,36 +169,58 @@ describe('restoreBackup', () => {
     const old = await phoneWithData();
     await old.aiKey.set('geheim-123');
     await old.repo.saveSettings({ ...(await old.repo.getSettings()), aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null } });
-    const code = await setUp(old);
+    const pw = await setUp(old);
     const phone = await newPhoneSharing(old);
-    await restoreBackup(phone, code);
+    await restoreBackup(phone, GOOGLE, pw);
     expect((await phone.repo.getSettings()).aiConnection).toBeNull();
   });
   it('eigener_server_ohne_schluessel_bleibt', async () => {
     const old = await phoneWithData();
     const server = { provider: 'custom' as const, model: 'llama3.1', baseUrl: 'http://192.168.0.10:11434/v1' };
     await old.repo.saveSettings({ ...(await old.repo.getSettings()), aiConnection: server });
-    const code = await setUp(old);
+    const pw = await setUp(old);
     const phone = await newPhoneSharing(old);
-    await restoreBackup(phone, code);
+    await restoreBackup(phone, GOOGLE, pw);
     expect((await phone.repo.getSettings()).aiConnection).toEqual(server);
   });
-  it('rejects a malformed code before signing in', async () => {
-    const phone = await createServiceTestDeps();
-    await expect(restoreBackup(phone, 'eins zwei drei')).rejects.toBeInstanceOf(InvalidRecoveryCode);
-    expect(phone.cloud.signedIn).toBe(false);
-  });
-  it('rejects a valid but wrong code and keeps the phone unchanged', async () => {
+  it('rejects a wrong password and keeps the phone unchanged', async () => {
     const old = await phoneWithData();
     await setUp(old);
     const phone = await newPhoneSharing(old);
     await phone.repo.saveLetter(makeLetter({ id: 'local', title: 'Lokaler Brief' }));
-    await expect(restoreBackup(phone, createRecoveryCode(new Uint8Array(16).fill(200)))).rejects.toBeInstanceOf(WrongRecoveryCode);
+    await phone.account.set({ email: 'lokal@example.com', provider: 'email', hash: 'h', salt: 's' });
+    await expect(restoreBackup(phone, GOOGLE, 'falsch12345')).rejects.toBeInstanceOf(WrongBackupPassword);
     expect((await phone.repo.listLetters()).map((l) => l.title)).toEqual(['Lokaler Brief']);
+    expect(phone.account.account?.email).toBe('lokal@example.com');
   });
-  it('says so when the Google account has no backup', async () => {
+  it('says so when the cloud has no backup', async () => {
     const phone = await createServiceTestDeps();
-    await expect(restoreBackup(phone, createRecoveryCode(new Uint8Array(16).fill(1)))).rejects.toBeInstanceOf(NoBackupFound);
+    await expect(restoreBackup(phone, GOOGLE, PASSWORD)).rejects.toBeInstanceOf(NoBackupFound);
+  });
+});
+
+describe('export and import', () => {
+  it('round-trips through one encrypted file; the automatic backup stays off', async () => {
+    const old = await phoneWithData();
+    const path = await exportBackup(old, PASSWORD);
+    const bytes = old.files.contents.get(path) as Uint8Array;
+    expect(unpackBundle(bytes).map((f) => f.name).sort()).toEqual(['page-p1.fxb', 'snapshot.fxb']);
+    expect(new TextDecoder('latin1').decode(bytes)).not.toContain('Kfz-Steuer');
+    const phone = await createServiceTestDeps();
+    expect((await importBackup(phone, bytes, PASSWORD)).letters).toBe(1);
+    expect((await phone.repo.getSettings()).backup.enabled).toBe(false);
+    expect((await phone.repo.getSettings()).signedIn).toBe(true);
+    expect(await phone.repo.listPages('l1')).toHaveLength(1);
+  });
+  it('rejects a wrong password and a file that is no backup', async () => {
+    const old = await phoneWithData();
+    const bytes = old.files.contents.get(await exportBackup(old, PASSWORD)) as Uint8Array;
+    const phone = await createServiceTestDeps();
+    await expect(importBackup(phone, bytes, 'falsch12345')).rejects.toBeInstanceOf(WrongBackupPassword);
+    await expect(importBackup(phone, new Uint8Array([1, 2, 3]), PASSWORD)).rejects.toMatchObject({ key: 'backup.bundleInvalid' });
+  });
+  it('needs a password of 8 characters', async () => {
+    await expect(exportBackup(await phoneWithData(), 'kurz')).rejects.toMatchObject({ key: 'auth.passwordShort' });
   });
 });
 

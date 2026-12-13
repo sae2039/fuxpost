@@ -33,7 +33,7 @@ describe('restoreAnalysis', () => {
   });
   it('rundlauf', () => {
     const red = redact('Anna Beispiel, Lindenweg 5, Kundennummer: K-1234, IBAN DE89370400440532013000, a@b.de', {
-      name: 'Anna Beispiel', street: 'Lindenweg 5', city: '', email: '', phone: '',
+      firstName: '', lastName: '', zip: '', place: '', name: 'Anna Beispiel', street: 'Lindenweg 5', city: '', email: '', phone: '',
     });
     const placeholders = Object.keys(red.tokens);
     const r = restoreAnalysis(analysis({ todo: placeholders.join(' ') }), red.tokens);
