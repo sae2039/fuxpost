@@ -1,4 +1,4 @@
-/** @file ScanScreen.tsx — Scan in the app's look: light viewfinder card, round orange shutter, page strip (move, delete), automatic crop, Wi-Fi scanner; "Fertig" turns all pages into one letter. */
+/** @file ScanScreen.tsx — Scan in the app's look: large A4 portrait viewfinder card, round orange shutter, page strip (move, delete), automatic crop, Wi-Fi scanner; "Fertig" turns all pages into one letter. */
 import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -11,6 +11,7 @@ import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n';
 import { NetworkScannerPanel } from './NetworkScannerPanel';
+import { fitA4 } from './scanLayout';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Scan'>;
 
@@ -51,7 +52,7 @@ const PageStrip = ({ pages, onChange }: { pages: string[]; onChange: (p: string[
   const t = useT();
   if (pages.length === 0) return null;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+    <ScrollView testID="scan-strip" horizontal showsHorizontalScrollIndicator={false} style={styles.stripScroll} contentContainerStyle={styles.strip}>
       {pages.map((p, i) => (
         <View key={`${p}-${i}`} testID="scan-page" style={[styles.page, { backgroundColor: c.card, borderColor: c.border }]}>
           <Image source={{ uri: p }} style={styles.thumb} resizeMode="cover" />
@@ -75,19 +76,22 @@ const Viewfinder = ({ granted, onReady, onAllow }: { granted: boolean | null; on
   const c = useTheme();
   const t = useT();
   const { camera } = useDeps();
-  if (granted === false) {
-    return (
-      <Card>
-        <Icon name="camera" color={c.accentText} />
-        <BodyText>{t('scan.permission')}</BodyText>
-        <Button label={t('scan.allow')} icon="camera" onPress={onAllow} />
-      </Card>
-    );
-  }
+  const [area, setArea] = useState({ width: 0, height: 0 });
+  const size = fitA4(area.width, area.height);
   return (
-    <View style={[styles.finder, { borderColor: c.accent, backgroundColor: c.tint }]}>
-      {granted ? <camera.View onReady={onReady} /> : null}
-      <View pointerEvents="none" style={[styles.guide, { borderColor: c.card }]} />
+    <View testID="scan-finder-area" style={styles.finderArea} onLayout={(e) => setArea(e.nativeEvent.layout)}>
+      {granted === false ? (
+        <Card>
+          <Icon name="camera" color={c.accentText} />
+          <BodyText>{t('scan.permission')}</BodyText>
+          <Button label={t('scan.allow')} icon="camera" onPress={onAllow} />
+        </Card>
+      ) : (
+        <View testID="scan-finder" style={[styles.finder, { borderColor: c.accent, backgroundColor: c.tint }, size]}>
+          {granted ? <camera.View onReady={onReady} /> : null}
+          <View testID="scan-guide" pointerEvents="none" style={[styles.guide, { borderColor: c.card }]} />
+        </View>
+      )}
     </View>
   );
 };
@@ -140,6 +144,7 @@ export const ScanScreen = ({ navigation }: Props) => {
     <Screen
       testID="screen-scan"
       title={t('scan.title')}
+      scroll={false}
       onBack={() => navigation.goBack()}
       footer={<FooterBar><Button grow label={done} icon="check" disabled={pages.length === 0} onPress={() => navigation.replace('Processing', { imagePaths: pages, source: 'Kamera' })} /></FooterBar>}
     >
@@ -160,15 +165,17 @@ export const ScanScreen = ({ navigation }: Props) => {
 };
 
 const styles = StyleSheet.create({
-  finder: { height: 340, borderRadius: 22, borderWidth: 2, overflow: 'hidden' },
-  guide: { position: 'absolute', top: 18, left: 18, right: 18, bottom: 18, borderWidth: 2, borderRadius: 12, borderStyle: 'dashed' },
+  finderArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  finder: { borderRadius: 22, borderWidth: 2, overflow: 'hidden' },
+  guide: { position: 'absolute', top: '5%', left: '5%', right: '5%', bottom: '5%', borderWidth: 2, borderRadius: 12, borderStyle: 'dashed' },
   controls: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   shutterInner: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center' },
+  stripScroll: { flexGrow: 0, flexShrink: 0 },
   strip: { gap: 10, paddingVertical: 4 },
-  page: { width: 112, borderRadius: 14, borderWidth: 1, padding: 8, gap: 6 },
-  thumb: { width: '100%', height: 120, borderRadius: 8, backgroundColor: '#FFFFFF' },
+  page: { width: 108, borderRadius: 14, borderWidth: 1, padding: 6, gap: 4 },
+  thumb: { width: '100%', height: 72, borderRadius: 8, backgroundColor: '#FFFFFF' },
   pageLabel: { fontSize: TYPE.small, fontWeight: '700' },
-  pageButtons: { flexDirection: 'row', gap: 6 },
-  pageButton: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  pageButtons: { flexDirection: 'row', gap: 4 },
+  pageButton: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
 });
