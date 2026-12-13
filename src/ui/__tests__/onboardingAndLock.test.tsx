@@ -15,11 +15,10 @@ describe('S1 start', () => {
     const deps = await createTestDependencies();
     deps.biometrics.available = false;
     await renderApp(deps);
-    await fireEvent.press(await screen.findByText('Noch kein Konto? Registrieren'));
-    await fireEvent.changeText(screen.getByLabelText('E-Mail'), 'a@b.de');
-    await fireEvent.changeText(screen.getByLabelText('Passwort'), 'geheim123');
+    await fireEvent.press(await screen.findByText('Mit Google anmelden'));
+    await fireEvent.changeText(await screen.findByLabelText('Sicherungspasswort'), 'geheim123');
     await fireEvent.changeText(screen.getByLabelText('Passwort wiederholen'), 'geheim123');
-    await fireEvent.press(screen.getByText('Registrieren'));
+    await fireEvent.press(screen.getByText('Weiter'));
     expect(await screen.findByTestId('screen-setup')).toBeTruthy();
     await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, lockEnabled: false });
     await screen.unmount();

@@ -1,6 +1,6 @@
-/** @file accountService.ts — The local account (no server): register, sign in with e-mail or Google, sign out; the Google sign-up also sets up the backup. */
-import { bytesToHex } from '@noble/hashes/utils.js';
-import { hashPassword, normalizeEmail, validateEmail, validatePassword, verifyPassword } from '../domain/account';
+/** @file accountService.ts — The local account (no server): sign in with Google (fills the profile with the Google name), sign out; the Google sign-up also sets up the backup. */
+import { normalizeEmail, validatePassword } from '../domain/account';
+import { composeProfile } from '../domain/profile';
 import { UserError } from '../domain/userError';
 import type { ServiceDeps } from './deps';
 import { cloudHasBackup, setupBackup } from './backupService';
@@ -10,7 +10,6 @@ import type { ProviderConfig } from '../platform/ports';
 export type GoogleResult = 'signedIn' | 'needsPassword' | 'needsRestore';
 
 const GOOGLE: ProviderConfig = { provider: 'google' };
-const SALT_LENGTH = 16;
 
 /**
  * Stores whether the user is signed in.
@@ -21,31 +20,15 @@ const setSignedIn = async (deps: ServiceDeps, signedIn: boolean): Promise<void> 
 };
 
 /**
- * Creates the account on this phone and signs in.
- * @param deps Services. @param email E-mail as typed. @param password Password.
+ * Fills the empty profile fields with the Google name and e-mail (what the user already typed stays).
+ * @param deps Services. @param email Google account e-mail.
  */
-export const register = async (deps: ServiceDeps, email: string, password: string): Promise<void> => {
-  const emailError = validateEmail(email);
-  if (emailError) throw new UserError(emailError);
-  const passwordError = validatePassword(password);
-  if (passwordError) throw new UserError(passwordError);
-  if (await deps.account.get()) throw new UserError('auth.exists');
-  const salt = bytesToHex(deps.crypto.randomBytes(SALT_LENGTH));
-  await deps.account.set({ email: normalizeEmail(email), provider: 'email', hash: await hashPassword(password, salt), salt });
-  await setSignedIn(deps, true);
-};
-
-/**
- * Signs in with e-mail and password; the message never says whether the e-mail or the password was wrong.
- * @param deps Services. @param email E-mail as typed. @param password Password.
- */
-export const signInEmail = async (deps: ServiceDeps, email: string, password: string): Promise<void> => {
-  const account = await deps.account.get();
-  if (!account) throw new UserError('auth.noAccount');
-  if (account.provider !== 'email' || !account.hash || !account.salt) throw new UserError('auth.useGoogle');
-  const ok = normalizeEmail(email) === account.email && (await verifyPassword(password, account.salt, account.hash));
-  if (!ok) throw new UserError('auth.wrongPassword');
-  await setSignedIn(deps, true);
+const prefillProfile = async (deps: ServiceDeps, email: string): Promise<void> => {
+  const settings = await deps.repo.getSettings();
+  const name = deps.cloud.signedInName();
+  const p = settings.profile;
+  const profile = composeProfile({ ...p, firstName: p.firstName || name?.firstName || '', lastName: p.lastName || name?.lastName || '', email: p.email || email });
+  await deps.repo.saveSettings({ ...settings, profile });
 };
 
 /**
@@ -56,11 +39,17 @@ export const signInGoogle = async (deps: ServiceDeps): Promise<GoogleResult> => 
   deps.cloud.use(GOOGLE);
   const email = normalizeEmail(await deps.cloud.signIn());
   const account = await deps.account.get();
-  if (account) {
-    if (account.provider !== 'google' || account.email !== email) throw new UserError('auth.otherAccount');
+  if (account?.provider === 'google' && account.email !== email) throw new UserError('auth.otherAccount');
+  if (account?.provider === 'google') {
     await setSignedIn(deps, true);
     return 'signedIn';
   }
+  if (account) {
+    await deps.account.set({ email, provider: 'google', hash: null, salt: null });
+    await setSignedIn(deps, true);
+    return 'signedIn';
+  }
+  await prefillProfile(deps, email);
   return (await cloudHasBackup(deps, GOOGLE)) ? 'needsRestore' : 'needsPassword';
 };
 

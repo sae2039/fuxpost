@@ -23,6 +23,7 @@ export const createFolderCloud = (saf: SafAccess, folderUri: string): BackupClou
   return {
     signIn: async () => folderUri,
     signOut: async () => undefined,
+    signedInName: () => null,
     list: async () => (await saf.list(folderUri)).map((f) => f.name),
     async upload(name, data) {
       const existing = await find(name);

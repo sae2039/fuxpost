@@ -70,6 +70,8 @@ export type BackupCloudPort = {
   /** Signs in (with UI if needed) and returns the account e-mail; throws SignInCancelled. */
   signIn(): Promise<string>;
   signOut(): Promise<void>;
+  /** First and last name Google gave at the last sign-in; null when there is none (other providers, not signed in). */
+  signedInName(): { firstName: string; lastName: string } | null;
   list(): Promise<string[]>;
   /** Creates or replaces a file. */
   upload(name: string, data: Uint8Array): Promise<void>;

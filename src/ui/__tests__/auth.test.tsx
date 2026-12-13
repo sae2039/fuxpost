@@ -3,65 +3,9 @@ import { screen, fireEvent, waitFor, within } from '@testing-library/react-nativ
 import { renderApp, seededDeps } from '../testing/renderApp';
 import { createTestDependencies } from '../../state/testing/testAppDeps';
 import { setupBackup, exportBackup } from '../../services/backupService';
-import { register, signOut } from '../../services/accountService';
 import { makeLetter, makeSender } from '../../domain/__tests__/fixtures';
 
 const PASSWORD = 'geheim123';
-
-/**
- * Fills e-mail and password on the sign-in page.
- * @param email E-mail. @param password Password.
- */
-const fill = async (email: string, password: string) => {
-  await fireEvent.changeText(await screen.findByLabelText('E-Mail'), email);
-  await fireEvent.changeText(screen.getByLabelText('Passwort'), password);
-};
-
-describe('registering', () => {
-  it('shows the errors for e-mail, short password and different repeat', async () => {
-    const deps = await createTestDependencies();
-    await renderApp(deps);
-    await fireEvent.press(await screen.findByText('Noch kein Konto? Registrieren'));
-    await fill('abc', PASSWORD);
-    await fireEvent.changeText(screen.getByLabelText('Passwort wiederholen'), PASSWORD);
-    await fireEvent.press(screen.getByText('Registrieren'));
-    expect(await screen.findByText('Bitte eine gültige E-Mail-Adresse eingeben.')).toBeTruthy();
-    await fill('a@b.de', '1234567');
-    await fireEvent.changeText(screen.getByLabelText('Passwort wiederholen'), '1234567');
-    await fireEvent.press(screen.getByText('Registrieren'));
-    expect(await screen.findByText('Das Passwort braucht mindestens 8 Zeichen.')).toBeTruthy();
-    await fill('a@b.de', PASSWORD);
-    await fireEvent.changeText(screen.getByLabelText('Passwort wiederholen'), 'anders1234');
-    await fireEvent.press(screen.getByText('Registrieren'));
-    expect(await screen.findByText('Die Passwörter sind nicht gleich.')).toBeTruthy();
-    expect(deps.account.account).toBeNull();
-  });
-  it('creates the account and opens the setup', async () => {
-    const deps = await createTestDependencies();
-    await renderApp(deps);
-    await fireEvent.press(await screen.findByText('Noch kein Konto? Registrieren'));
-    await fill('A@B.de', PASSWORD);
-    await fireEvent.changeText(screen.getByLabelText('Passwort wiederholen'), PASSWORD);
-    await fireEvent.press(screen.getByText('Registrieren'));
-    expect(await screen.findByTestId('screen-setup')).toBeTruthy();
-    expect(deps.account.account?.email).toBe('a@b.de');
-  });
-});
-
-describe('signing in', () => {
-  it('rejects a wrong password, accepts the right one and shows the app', async () => {
-    const deps = await seededDeps({ settings: { signedIn: false } });
-    await register(deps, 'a@b.de', PASSWORD);
-    await signOut(deps);
-    await renderApp(deps);
-    await fill('a@b.de', 'falsch12345');
-    await fireEvent.press(screen.getByText('Anmelden'));
-    expect(await screen.findByText('E-Mail oder Passwort stimmen nicht.')).toBeTruthy();
-    await fill('a@b.de', PASSWORD);
-    await fireEvent.press(screen.getByText('Anmelden'));
-    expect(await screen.findByTestId('screen-scan')).toBeTruthy();
-  });
-});
 
 describe('Google', () => {
   it('asks a new account for a backup password, then starts the setup with the backup on', async () => {

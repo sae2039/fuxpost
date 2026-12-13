@@ -54,7 +54,8 @@ export const googleAuth: GoogleAuth = {
       const res = await GoogleSignin.signIn();
       if (res.type !== 'success') throw new SignInCancelled();
       cachedToken = null;
-      return res.data.user.email;
+      const { email, givenName, familyName } = res.data.user;
+      return { email, givenName: givenName ?? '', familyName: familyName ?? '' };
     });
   },
 

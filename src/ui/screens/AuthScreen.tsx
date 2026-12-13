@@ -10,10 +10,9 @@ import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n';
 import { RestoreFromCloud, type RestoreKind } from './RestoreFromCloud';
-import { EmailForm } from './EmailForm';
 import { GooglePasswordForm } from './GooglePasswordForm';
 
-type Mode = 'signIn' | 'register' | 'googlePassword' | 'restore';
+type Mode = 'signIn' | 'googlePassword' | 'restore';
 
 /**
  * Sign-in, registration, Google sign-in and restore entry.
@@ -56,9 +55,8 @@ export const AuthScreen = () => {
       </Card>
       <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('onboarding.title')}</Text>
       <BodyText muted>{t('onboarding.intro')}</BodyText>
-      <EmailForm registering={mode === 'register'} onSwitch={() => go(mode === 'register' ? 'signIn' : 'register')} busy={busy} setBusy={setBusy} />
       {error ? <ErrorText>{error}</ErrorText> : null}
-      <Button label={t('auth.google')} variant="secondary" icon="cloud" disabled={busy} onPress={() => void submitGoogle()} />
+      <Button label={t('auth.google')} icon="cloud" disabled={busy} onPress={() => void submitGoogle()} />
       <Button label={t('onboarding.restore')} variant="ghost" icon="download" onPress={() => { setRestoreFrom({ kind: 'google' }); go('restore'); }} />
     </Screen>
   );

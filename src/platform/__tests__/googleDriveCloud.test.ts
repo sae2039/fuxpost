@@ -7,7 +7,7 @@ type Call = { url: string; method: string; headers: Record<string, string>; body
 const fakeAuth = (): GoogleAuth & { renewed: number } => {
   const auth = {
     renewed: 0,
-    signIn: async () => 'ali@example.com',
+    signIn: async () => ({ email: 'ali@example.com', givenName: 'Ali', familyName: 'Eskandary' }),
     signOut: async () => {},
     accessToken: async () => `token${auth.renewed}`,
     renewToken: async () => { auth.renewed += 1; },
@@ -45,6 +45,12 @@ const fakeDrive = (files: Map<string, Uint8Array>, overrides: Record<string, num
 const bytes = (s: string) => new TextEncoder().encode(s);
 
 describe('createGoogleDriveCloud', () => {
+  it('signIn returns the e-mail and signedInName the Google name of the last sign-in', async () => {
+    const cloud = createGoogleDriveCloud(fakeAuth(), fakeDrive(new Map()).fetchFn);
+    expect(cloud.signedInName()).toBeNull();
+    expect(await cloud.signIn()).toBe('ali@example.com');
+    expect(cloud.signedInName()).toEqual({ firstName: 'Ali', lastName: 'Eskandary' });
+  });
   it('lists only the hidden app folder with the bearer token', async () => {
     const drive = fakeDrive(new Map([['snapshot.fxb', bytes('a')]]));
     const cloud = createGoogleDriveCloud(fakeAuth(), drive.fetchFn);

@@ -110,6 +110,8 @@ export class FakeFiles implements FilePort {
 /** Google Drive app folder in memory, with a switchable sign-in and failure. */
 export class FakeBackupCloud implements SwitchableCloud {
   account = 'ali@example.com';
+  givenName = 'Ali';
+  familyName = 'Eskandary';
   used: ProviderConfig | null = null;
   /** Records the chosen provider. */
   use(config: ProviderConfig): void { this.used = config; }
@@ -126,6 +128,10 @@ export class FakeBackupCloud implements SwitchableCloud {
   }
   /** Signs out. */
   async signOut(): Promise<void> { this.signedIn = false; }
+  /** The preset Google name; null when both parts are empty. */
+  signedInName(): { firstName: string; lastName: string } | null {
+    return this.givenName || this.familyName ? { firstName: this.givenName, lastName: this.familyName } : null;
+  }
   /** Lists the file names. */
   async list(): Promise<string[]> { this.fail(); return [...this.files.keys()]; }
   /** Stores a file and records the upload. */

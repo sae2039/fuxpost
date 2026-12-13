@@ -4,9 +4,12 @@ import type { BackupCloudPort } from './ports';
 const API = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
 
+/** The Google account that signed in: e-mail and the name from the Google profile ('' when Google sends none). */
+export type GoogleUser = { email: string; givenName: string; familyName: string };
+
 /** Google sign-in as needed by the Drive client (real: google-signin, tests: fake). */
 export type GoogleAuth = {
-  signIn(): Promise<string>;
+  signIn(): Promise<GoogleUser>;
   signOut(): Promise<void>;
   accessToken(): Promise<string>;
   /** Forgets the cached token so the next accessToken() fetches a fresh one. */
@@ -62,9 +65,15 @@ export const createGoogleDriveCloud = (auth: GoogleAuth, fetchFn: typeof fetch =
    */
   const findId = async (name: string): Promise<string | null> => (await listFiles()).find((f) => f.name === name)?.id ?? null;
 
+  let lastUser: GoogleUser | null = null;
+
   return {
-    signIn: () => auth.signIn(),
+    async signIn() {
+      lastUser = await auth.signIn();
+      return lastUser.email;
+    },
     signOut: () => auth.signOut(),
+    signedInName: () => (lastUser ? { firstName: lastUser.givenName, lastName: lastUser.familyName } : null),
 
     /** Names of all backup files. */
     async list() {

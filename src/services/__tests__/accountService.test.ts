@@ -1,54 +1,10 @@
-/** @file accountService.test.ts — Tests registering, signing in (e-mail, Google), signing out and the first Google sign-up with backup password. */
-import { register, signInEmail, signInGoogle, completeGoogleSignUp, signOut } from '../accountService';
+/** @file accountService.test.ts — Tests Google sign-in (profile prefill, old e-mail account), signing out and the first Google sign-up with backup password. */
+import { signInGoogle, completeGoogleSignUp, signOut } from '../accountService';
 import { setupBackup } from '../backupService';
 import { wipeEverything } from '../dataReset';
 import { createServiceTestDeps } from '../testing/testDeps';
 
 const PASSWORD = 'geheim123';
-
-describe('register', () => {
-  it('stores the account with a hash and signs in, e-mail lower-cased', async () => {
-    const deps = await createServiceTestDeps();
-    await register(deps, ' Ali@Example.COM ', PASSWORD);
-    expect(deps.account.account).toMatchObject({ email: 'ali@example.com', provider: 'email' });
-    expect(deps.account.account?.hash).toMatch(/^[0-9a-f]{64}$/);
-    expect(JSON.stringify(deps.account.account)).not.toContain(PASSWORD);
-    expect((await deps.repo.getSettings()).signedIn).toBe(true);
-  });
-  it('rejects a bad e-mail, a short password and a second account', async () => {
-    const deps = await createServiceTestDeps();
-    await expect(register(deps, 'abc', PASSWORD)).rejects.toMatchObject({ key: 'auth.emailInvalid' });
-    await expect(register(deps, 'a@b.de', '1234567')).rejects.toMatchObject({ key: 'auth.passwordShort' });
-    expect(deps.account.account).toBeNull();
-    await register(deps, 'a@b.de', PASSWORD);
-    await expect(register(deps, 'c@d.de', PASSWORD)).rejects.toMatchObject({ key: 'auth.exists' });
-  });
-});
-
-describe('signInEmail', () => {
-  it('signs in with e-mail (any case, spaces) and the right password, also after sign-out', async () => {
-    const deps = await createServiceTestDeps();
-    await register(deps, 'ali@example.com', PASSWORD);
-    await signOut(deps);
-    expect((await deps.repo.getSettings()).signedIn).toBe(false);
-    await signInEmail(deps, '  ALI@example.com ', PASSWORD);
-    expect((await deps.repo.getSettings()).signedIn).toBe(true);
-  });
-  it('gives one message for a wrong password and a wrong e-mail', async () => {
-    const deps = await createServiceTestDeps();
-    await register(deps, 'ali@example.com', PASSWORD);
-    await signOut(deps);
-    await expect(signInEmail(deps, 'ali@example.com', 'falsch12345')).rejects.toMatchObject({ key: 'auth.wrongPassword' });
-    await expect(signInEmail(deps, 'other@example.com', PASSWORD)).rejects.toMatchObject({ key: 'auth.wrongPassword' });
-    expect((await deps.repo.getSettings()).signedIn).toBe(false);
-  });
-  it('says there is no account, and points a Google account to Google', async () => {
-    const deps = await createServiceTestDeps();
-    await expect(signInEmail(deps, 'a@b.de', PASSWORD)).rejects.toMatchObject({ key: 'auth.noAccount' });
-    await deps.account.set({ email: 'a@b.de', provider: 'google', hash: null, salt: null });
-    await expect(signInEmail(deps, 'a@b.de', PASSWORD)).rejects.toMatchObject({ key: 'auth.useGoogle' });
-  });
-});
 
 describe('Google sign-in', () => {
   it('needs a backup password for a new account without a cloud backup', async () => {
@@ -71,9 +27,32 @@ describe('Google sign-in', () => {
     expect((await deps.repo.getSettings()).signedIn).toBe(true);
     deps.cloud.account = 'other@example.com';
     await expect(signInGoogle(deps)).rejects.toMatchObject({ key: 'auth.otherAccount' });
-    deps.account.account = { email: 'ali@example.com', provider: 'email', hash: 'h', salt: 's' };
-    deps.cloud.account = 'ali@example.com';
-    await expect(signInGoogle(deps)).rejects.toMatchObject({ key: 'auth.otherAccount' });
+  });
+  it('turns an old e-mail account into the Google account', async () => {
+    const deps = await createServiceTestDeps();
+    deps.account.account = { email: 'old@example.com', provider: 'email', hash: 'h', salt: 's' };
+    expect(await signInGoogle(deps)).toBe('signedIn');
+    expect(deps.account.account).toEqual({ email: 'ali@example.com', provider: 'google', hash: null, salt: null });
+    expect((await deps.repo.getSettings()).signedIn).toBe(true);
+  });
+  it('fills the profile with name and e-mail from Google for a new account', async () => {
+    const deps = await createServiceTestDeps();
+    await signInGoogle(deps);
+    expect((await deps.repo.getSettings()).profile).toMatchObject({ firstName: 'Ali', lastName: 'Eskandary', name: 'Ali Eskandary', email: 'ali@example.com' });
+  });
+  it('does not overwrite profile fields that are already filled', async () => {
+    const deps = await createServiceTestDeps();
+    const s = await deps.repo.getSettings();
+    await deps.repo.saveSettings({ ...s, profile: { ...s.profile, firstName: 'Eva' } });
+    await signInGoogle(deps);
+    expect((await deps.repo.getSettings()).profile).toMatchObject({ firstName: 'Eva', lastName: 'Eskandary' });
+  });
+  it('keeps the fields empty when Google sends no name', async () => {
+    const deps = await createServiceTestDeps();
+    deps.cloud.givenName = '';
+    deps.cloud.familyName = '';
+    expect(await signInGoogle(deps)).toBe('needsPassword');
+    expect((await deps.repo.getSettings()).profile).toMatchObject({ firstName: '', lastName: '' });
   });
   it('completes the sign-up: account, backup password, backup on in Google Drive', async () => {
     const deps = await createServiceTestDeps();
@@ -95,7 +74,7 @@ describe('Google sign-in', () => {
 describe('signOut and wipe', () => {
   it('keeps the data when signing out', async () => {
     const deps = await createServiceTestDeps();
-    await register(deps, 'a@b.de', PASSWORD);
+    await deps.account.set({ email: 'a@b.de', provider: 'google', hash: null, salt: null });
     await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), profile: { ...(await deps.repo.getSettings()).profile, firstName: 'Ali', name: 'Ali' } });
     await signOut(deps);
     expect((await deps.repo.getSettings()).profile.firstName).toBe('Ali');
@@ -103,7 +82,7 @@ describe('signOut and wipe', () => {
   });
   it('wipeEverything also removes the account and the WebDAV password', async () => {
     const deps = await createServiceTestDeps();
-    await register(deps, 'a@b.de', PASSWORD);
+    await deps.account.set({ email: 'a@b.de', provider: 'google', hash: null, salt: null });
     await deps.backupCredentials.setWebDavPassword('x');
     await wipeEverything(deps);
     expect(deps.account.account).toBeNull();
