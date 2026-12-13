@@ -53,10 +53,10 @@ const TargetCard = ({ kind, folderChosen, fileChosen, dav, onDav, onPickFolder, 
 };
 
 /**
- * Restore page.
- * @param props initial = preselected place, hint = text under the title, onBack = back to the sign-in.
+ * State and actions of the restore page.
+ * @param initial Preselected place.
  */
-export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial?: RestoreKind; hint?: string; onBack: () => void }) => {
+const useRestoreForm = (initial: RestoreKind) => {
   const t = useT();
   const errorText = useErrorText();
   const { picker } = useDeps();
@@ -65,7 +65,7 @@ export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial
   const [kind, setKind] = useState<RestoreKind>(initial);
   const [folderUri, setFolderUri] = useState<string | null>(null);
   const [file, setFile] = useState<Uint8Array | null>(null);
-  const [dav, setDav] = useState({ url: '', user: '', password: '' });
+  const [dav, setDav] = useState<WebDavForm>({ url: '', user: '', password: '' });
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -89,22 +89,32 @@ export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial
     setError(failed);
   };
 
-  /**
-   * Switches the place.
-   * @param k New place.
-   */
-  const choose = (k: RestoreKind) => { setKind(k); setError(null); };
+  return {
+    kind, dav, setDav, password, setPassword, error, busy, submit,
+    folderChosen: Boolean(folderUri), fileChosen: Boolean(file),
+    choose: (k: RestoreKind) => { setKind(k); setError(null); },
+    pickFolder: () => void attempt(async () => setFolderUri(await picker.pickBackupFolder())),
+    pickFile: () => void attempt(async () => setFile(await picker.pickBackupFile())),
+  };
+};
 
+/**
+ * Restore page.
+ * @param props initial = preselected place, hint = text under the title, onBack = back to the sign-in.
+ */
+export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial?: RestoreKind; hint?: string; onBack: () => void }) => {
+  const t = useT();
+  const f = useRestoreForm(initial);
   return (
     <Screen testID="screen-restore" title={t('restore.title')} onBack={onBack}>
       <BodyText muted>{hint ?? t('restore.hintCloud')}</BodyText>
       <View style={styles.chips}>
-        {KINDS.map((k) => <Chip key={k} label={t(`restore.${k}`)} selected={kind === k} onPress={() => choose(k)} />)}
+        {KINDS.map((k) => <Chip key={k} label={t(`restore.${k}`)} selected={f.kind === k} onPress={() => f.choose(k)} />)}
       </View>
-      <TargetCard kind={kind} folderChosen={Boolean(folderUri)} fileChosen={Boolean(file)} dav={dav} onDav={setDav} onPickFolder={() => void attempt(async () => setFolderUri(await picker.pickBackupFolder()))} onPickFile={() => void attempt(async () => setFile(await picker.pickBackupFile()))} />
-      <TextField label={t('backup.password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} />
-      {error ? <ErrorText>{error}</ErrorText> : null}
-      <Button label={busy ? t('restore.busy') : t('restore.button')} icon="download" disabled={busy || !password} onPress={() => void submit()} />
+      <TargetCard kind={f.kind} folderChosen={f.folderChosen} fileChosen={f.fileChosen} dav={f.dav} onDav={f.setDav} onPickFolder={f.pickFolder} onPickFile={f.pickFile} />
+      <TextField label={t('backup.password')} value={f.password} onChangeText={f.setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} />
+      {f.error ? <ErrorText>{f.error}</ErrorText> : null}
+      <Button label={f.busy ? t('restore.busy') : t('restore.button')} icon="download" disabled={f.busy || !f.password} onPress={() => void f.submit()} />
     </Screen>
   );
 };
