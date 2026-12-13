@@ -89,7 +89,7 @@ const Viewfinder = ({ granted, onReady, onAllow }: { granted: boolean | null; on
       ) : (
         <View testID="scan-finder" style={[styles.finder, { borderColor: c.accent, backgroundColor: c.tint }, size]}>
           {granted ? <camera.View onReady={onReady} /> : null}
-          <View pointerEvents="none" style={[styles.guide, { borderColor: c.card }]} />
+          <View testID="scan-guide" pointerEvents="none" style={[styles.guide, { borderColor: c.card }]} />
         </View>
       )}
     </View>
@@ -167,7 +167,7 @@ export const ScanScreen = ({ navigation }: Props) => {
 const styles = StyleSheet.create({
   finderArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   finder: { borderRadius: 22, borderWidth: 2, overflow: 'hidden' },
-  guide: { position: 'absolute', top: 14, left: 14, right: 14, bottom: 14, borderWidth: 2, borderRadius: 12, borderStyle: 'dashed' },
+  guide: { position: 'absolute', top: '5%', left: '5%', right: '5%', bottom: '5%', borderWidth: 2, borderRadius: 12, borderStyle: 'dashed' },
   controls: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
   shutterInner: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center' },

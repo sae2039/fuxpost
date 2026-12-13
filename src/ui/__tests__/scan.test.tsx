@@ -50,6 +50,15 @@ describe('scan screen', () => {
     expect(size().height).toBeCloseTo(200, 0);
     expect(size().width).toBeCloseTo(200 * 210 / 297, 0);
   });
+  it('draws the dashed guide with the same A4 ratio as the viewfinder', async () => {
+    await openScan();
+    const flat = (id: string) => (scan().getByTestId(id).props.style as unknown[]).flat(2).reduce<Record<string, unknown>>((a, x) => ({ ...a, ...(x as object) }), {});
+    const g = flat('scan-guide');
+    expect(g.top).toBe(g.bottom);
+    expect(g.left).toBe(g.right);
+    expect(g.top).toBe('5%');
+    expect(g.left).toBe('5%');
+  });
   it('moves a page to the front', async () => {
     const deps = await openScan();
     await fireEvent.press(scan().getByLabelText('Seite aufnehmen'));
