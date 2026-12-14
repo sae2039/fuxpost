@@ -1,6 +1,7 @@
 /** @file din5008.ts — HTML of a DIN 5008 business letter (window envelope layout), used for preview, PDF and print (spec W7). */
 import type { DraftContent, Profile } from './types';
 import { formatGerman } from './dates';
+import { DEFAULT_PAPER, pageSizeCss, paperMm, type PaperFormat } from './paper';
 
 /**
  * Escapes text for safe use inside HTML.
@@ -24,20 +25,21 @@ const townOf = (city: string): string => city.replace(/^\d{4,5}\s*/, '').trim() 
 /**
  * Renders the complete DIN 5008 letter as a printable A4 HTML page (always white paper).
  * @param d Recipient, subject and body. @param p Sender profile. @param signaturePath SVG path of the drawn signature or null.
- * @param date Letter date. @param reference "Ihr Zeichen" of the answered letter or null.
+ * @param date Letter date. @param reference "Ihr Zeichen" of the answered letter or null. @param paper Sheet format (A4 upright by default).
  */
-export const renderDin5008Html = (d: DraftContent, p: Profile, signaturePath: string | null, date: Date, reference: string | null): string => {
+export const renderDin5008Html = (d: DraftContent, p: Profile, signaturePath: string | null, date: Date, reference: string | null, paper: PaperFormat = DEFAULT_PAPER): string => {
+  const sheet = paperMm(paper);
   const returnLine = [p.name, p.street, p.city].filter(Boolean).join(' · ');
   const signature = signaturePath
     ? `<svg viewBox="0 0 310 110" width="175" height="62" fill="none" stroke="#1F2A44" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="${escapeHtml(signaturePath)}"/></svg>`
     : '';
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><style>
-@page { size: A4; margin: 0; }
+@page { size: ${pageSizeCss(paper)}; margin: 0; }
 body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #1F2A44; background: #FFFFFF; font-size: 11pt; }
-.page { position: relative; width: 210mm; min-height: 297mm; padding: 0 20mm 0 25mm; box-sizing: border-box; }
+.page { position: relative; width: ${sheet.width}mm; min-height: ${sheet.height}mm; padding: 0 20mm 0 25mm; box-sizing: border-box; }
 .return { position: absolute; top: 45mm; left: 25mm; width: 85mm; font-size: 7pt; text-decoration: underline; }
 .address { position: absolute; top: 50mm; left: 25mm; width: 85mm; height: 40mm; }
-.info { position: absolute; top: 50mm; left: 125mm; width: 75mm; font-size: 9pt; line-height: 1.5; }
+.info { position: absolute; top: 50mm; right: 10mm; width: 75mm; font-size: 9pt; line-height: 1.5; }
 .content { padding-top: 103.46mm; }
 .subject { font-weight: bold; margin-bottom: 8mm; }
 .body { line-height: 1.45; }

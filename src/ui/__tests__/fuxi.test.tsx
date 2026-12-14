@@ -33,15 +33,22 @@ describe('Fuxi SVG art', () => {
     expect(new Set(FUXI_GALLERY.map((g) => g.id)).size).toBe(15);
     expect(new Set(FUXI_GALLERY.map((g) => g.svg)).size).toBe(15);
   });
-  it.each(FUXI_GALLERY.map((g) => [g.id, g.svg] as const))('%s_ist_eigenstaendiges_svg_im_modernen_stil', (_id, svg) => {
+  it.each(FUXI_GALLERY.map((g) => [g.id, g.svg] as const))('%s_ist_eigenstaendiges_svg_im_modernen_stil', (id, svg) => {
     expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
     expect(svg.endsWith('</svg>')).toBe(true);
-    for (const part of ['#F26B1D', '#2E6BD9', '#FFF4EA']) expect(svg).toContain(part);
+    for (const part of id === 'fuxi-appicon' ? ['#F26B1D', '#FFF4EA'] : ['#F26B1D', '#2E6BD9', '#FFF4EA']) expect(svg).toContain(part);
   });
   it('app_icon_ist_svg_mit_und_ohne_hintergrund', () => {
     expect(appIconSvg({ background: true, scale: 0.7 })).toContain('<rect width="1024"');
     expect(appIconSvg({ background: false, scale: 0.6 })).not.toContain('<rect width="1024"');
     expect(fuxiSvg('hero')).toContain('aria-label="Fuxi bringt deinen Brief"');
+  });
+});
+
+describe('stamp icon', () => {
+  it('app_icon_hat_schriftzug', () => {
+    expect(appIconSvg({ background: true, scale: 0.74 })).toContain('FUXPOST');
+    expect(fuxiSvg('appicon')).toContain('FUXPOST');
   });
 });
 

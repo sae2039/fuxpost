@@ -2,6 +2,7 @@
 import type { ComponentType } from 'react';
 import type { AiTask } from '../domain/aiTasks';
 import type { BackupProvider } from '../domain/types';
+import type { PaperFormat } from '../domain/paper';
 
 /** Document camera with edge detection; returns the image paths of the captured pages. */
 export type ScannerPort = { scan(): Promise<string[]> };
@@ -31,8 +32,10 @@ export type BiometricsPort = { isAvailable(): Promise<boolean>; authenticate(): 
 
 /** Printing, PDF creation, sharing and mail composing. */
 export type DocumentOutputPort = {
-  printHtml(html: string): Promise<void>;
-  htmlToPdf(html: string): Promise<string>;
+  /** Opens the print dialog; the paper sets the sheet (the system default is US Letter). */
+  printHtml(html: string, paper: PaperFormat): Promise<void>;
+  /** Renders the HTML to a PDF page of the given paper. */
+  htmlToPdf(html: string, paper: PaperFormat): Promise<string>;
   share(path: string): Promise<void>;
   /** Puts text on the clipboard. */
   copyText(text: string): Promise<void>;

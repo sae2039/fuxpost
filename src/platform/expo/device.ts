@@ -8,6 +8,7 @@ import * as MailComposer from 'expo-mail-composer';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
 import NetInfo from '@react-native-community/netinfo';
+import { paperPoints } from '../../domain/paper';
 import { Directory, File, Paths } from 'expo-file-system';
 import type {
   NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, KeyStorePort, Clock, IdGenerator, BackupKeyPort, AiKeyPort, AccountStorePort, StoredAccount, BackupCredentialPort,
@@ -57,12 +58,12 @@ export const expoBiometrics: BiometricsPort = {
 /** System print dialog, PDF creation, share sheet and mail app. */
 export const expoDocumentOutput: DocumentOutputPort = {
   /** Opens the system print dialog (AirPrint / Wi-Fi printer). */
-  async printHtml(html) {
-    await Print.printAsync({ html });
+  async printHtml(html, paper) {
+    await Print.printAsync({ html, ...paperPoints(paper), orientation: paper.orientation === 'landscape' ? Print.Orientation.landscape : Print.Orientation.portrait });
   },
   /** Renders HTML to a PDF file and returns its URI. */
-  async htmlToPdf(html) {
-    return (await Print.printToFileAsync({ html })).uri;
+  async htmlToPdf(html, paper) {
+    return (await Print.printToFileAsync({ html, ...paperPoints(paper) })).uri;
   },
   /** Opens the share sheet for a PDF. */
   async share(path) {

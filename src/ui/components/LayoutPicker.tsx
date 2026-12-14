@@ -1,7 +1,7 @@
 /** @file LayoutPicker.tsx — Row of letter templates, each with a small paper thumbnail in its own colours; used in the editor and the profile. */
 import React from 'react';
 import { Pressable, ScrollView, Text, View, StyleSheet } from 'react-native';
-import { LAYOUT_LOOK, LETTER_LAYOUTS, type LetterLayout } from '../../domain/letterLayouts';
+import { LAYOUT_LOOK, LETTER_LAYOUTS, type HeaderForm, type LetterLayout } from '../../domain/letterLayouts';
 import type { MessageKey } from '../../i18n/translate';
 import { useTheme } from '../theme/useTheme';
 import { useT } from '../i18n';
@@ -11,6 +11,19 @@ import { TYPE } from '../theme/tokens';
 const LAYOUT_NAME: Record<LetterLayout, MessageKey> = {
   din5008: 'layout.din5008', modern: 'layout.modern', minimal: 'layout.minimal', klassisch: 'layout.klassisch', elegant: 'layout.elegant', nordisch: 'layout.nordisch',
   kompakt: 'layout.kompakt', dezent: 'layout.dezent', akzentlinie: 'layout.akzentlinie', formal: 'layout.formal',
+  sachlich: 'layout.sachlich', business: 'layout.business', magazin: 'layout.magazin', rahmen: 'layout.rahmen', seitenband: 'layout.seitenband', tintenblau: 'layout.tintenblau',
+  waldgruen: 'layout.waldgruen', weinrot: 'layout.weinrot', schreibmaschine: 'layout.schreibmaschine', grossschrift: 'layout.grossschrift',
+};
+
+/** Small stripes that show the header form on the thumbnail. */
+const THUMB_HEAD: Record<HeaderForm, (accent: string) => React.ReactElement | null> = {
+  bar: (a) => <View style={[styles.bar, { backgroundColor: a }]} />,
+  plain: (a) => <View style={[styles.name, { backgroundColor: a, marginTop: 4 }]} />,
+  side: () => null,
+  frame: (a) => <View style={[styles.frame, { borderColor: a }]}><View style={[styles.name, { backgroundColor: a }]} /></View>,
+  line: (a) => <View style={[styles.headLine, { borderBottomColor: a, alignItems: 'flex-start' }]}><View style={[styles.name, { backgroundColor: a }]} /></View>,
+  center: (a) => <View style={[styles.headLine, { borderBottomColor: a, alignItems: 'center' }]}><View style={[styles.name, { backgroundColor: a }]} /></View>,
+  right: (a) => <View style={[styles.headLine, { borderBottomColor: a, alignItems: 'flex-end' }]}><View style={[styles.name, { backgroundColor: a }]} /></View>,
 };
 
 /**
@@ -21,9 +34,7 @@ const Thumb = ({ layout }: { layout: LetterLayout }) => {
   const { header, accent } = LAYOUT_LOOK[layout];
   return (
     <View style={[styles.paper, header === 'side' ? { borderLeftWidth: 4, borderLeftColor: accent } : null]}>
-      {header === 'bar' ? <View style={[styles.bar, { backgroundColor: accent }]} /> : null}
-      {header === 'line' || header === 'center' ? <View style={[styles.headLine, { borderBottomColor: accent, alignItems: header === 'center' ? 'center' : 'flex-start' }]}><View style={[styles.name, { backgroundColor: accent }]} /></View> : null}
-      {header === 'plain' ? <View style={[styles.name, { backgroundColor: accent, marginTop: 4 }]} /> : null}
+      {THUMB_HEAD[header](accent)}
       <View style={styles.line} />
       <View style={[styles.line, styles.short]} />
       <View style={[styles.subject, { backgroundColor: accent }]} />
@@ -70,6 +81,7 @@ const styles = StyleSheet.create({
   paper: { width: 52, height: 68, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D9DDE5', borderRadius: 3, padding: 5, gap: 4, overflow: 'hidden' },
   bar: { height: 9, marginHorizontal: -5, marginTop: -5 },
   headLine: { borderBottomWidth: 1, paddingBottom: 3 },
+  frame: { borderWidth: 1, padding: 2, alignItems: 'center' },
   name: { height: 4, width: 22, borderRadius: 2 },
   line: { height: 2, backgroundColor: '#C9CED8', borderRadius: 1 },
   short: { width: '60%' },

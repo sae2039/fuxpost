@@ -2,6 +2,7 @@
 import type { AiConnection } from './aiConnection';
 import type { Language } from '../i18n/languages';
 import type { LetterLayout } from './letterLayouts';
+import type { PaperFormat } from './paper';
 
 /** Kind of letter as detected by the analysis (spec E9). */
 export type LetterType =
@@ -163,6 +164,8 @@ export type Settings = {
   explanationLanguage: Language | null;
   /** Default look of new letters. */
   letterLayout: LetterLayout;
+  /** Paper of the letters: A4 or A3, upright or across; remembered for the next letter. */
+  paper: PaperFormat;
 };
 
 /** Letter content for the editor, the DIN 5008 preview and sending. */

@@ -32,6 +32,13 @@ describe('send', () => {
     await expect(send(deps, draft, 'pdf')).rejects.toThrow('cancelled');
     expect(deps.files.deleted).toEqual(['file://letter.pdf', 'file://letter.pdf', 'file://letter.pdf']);
   });
+  it('hands the chosen paper to the PDF and the print dialog', async () => {
+    const deps = await setup();
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), paper: { size: 'a3', orientation: 'landscape' } });
+    await send(deps, draft, 'pdf');
+    await send(deps, draft, 'print');
+    expect(deps.output.papers).toEqual([{ size: 'a3', orientation: 'landscape' }, { size: 'a3', orientation: 'landscape' }]);
+  });
   it('prints the HTML', async () => {
     const deps = await setup();
     await send(deps, draft, 'print');

@@ -40,7 +40,7 @@ describe('old data', () => {
     const db = await openSqlJsDatabase();
     await migrate(db);
     await db.execute('INSERT INTO settings (id, data) VALUES (1, ?)', [JSON.stringify({ onboardingDone: true })]);
-    expect(await new LetterRepository(db).getSettings()).toMatchObject({ onboardingDone: true, language: null, letterLayout: 'din5008' });
+    expect(await new LetterRepository(db).getSettings()).toMatchObject({ onboardingDone: true, language: null, letterLayout: 'din5008', paper: { size: 'a4', orientation: 'portrait' } });
   });
 });
 

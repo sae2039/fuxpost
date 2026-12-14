@@ -2,6 +2,7 @@
 import { de } from '../de';
 import { DICTIONARIES } from '..';
 import type { Language } from '../languages';
+import { LETTER_LAYOUTS } from '../../domain/letterLayouts';
 
 const placeholders = (s: string): string[] => (s.match(/\{\w+\}/g) ?? []).sort();
 
@@ -15,6 +16,13 @@ describe.each(Object.entries(DICTIONARIES).filter(([l]) => l !== 'de') as [Langu
   it('keeps the placeholders', () => {
     const wrong = Object.keys(de).filter((k) => placeholders(dict[k] ?? '').join() !== placeholders(de[k as keyof typeof de]).join());
     expect(wrong).toEqual([]);
+  });
+});
+
+describe.each(Object.entries(DICTIONARIES) as [Language, Record<string, string>][])('layout names %s', (_lang, dict) => {
+  it('tells all twenty layouts apart', () => {
+    const names = LETTER_LAYOUTS.map((l) => dict[`layout.${l}`]);
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
   });
 });
 

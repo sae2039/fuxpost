@@ -1,5 +1,5 @@
-/** @file EditorScreen.tsx — Letter editor: AI-draft badge, recipient/subject/text fields, four rewrite styles, ten layouts with preview, send button (spec W6–W8, K7–K9, F1). */
-import React, { useState } from 'react';
+/** @file EditorScreen.tsx — Letter editor: AI-draft badge, recipient/subject/text fields, four rewrite styles, twenty layouts and paper format with preview, send button (spec W6–W8, K7–K9, F1). */
+import React, { useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useApp } from '../../state/AppContext';
@@ -18,6 +18,8 @@ import { useLetterData } from '../hooks';
 import { useT } from '../i18n';
 import type { MessageKey } from '../../i18n/translate';
 import { LayoutPicker } from '../components/LayoutPicker';
+import { PaperPicker } from '../components/PaperPicker';
+import type { PaperFormat } from '../../domain/paper';
 
 const STYLES: { style: DraftStyle; label: MessageKey }[] = [
   { style: 'standard', label: 'style.standard' },
@@ -30,15 +32,38 @@ const EMPTY_DRAFT: DraftContent = { to: '', subject: '', body: '' };
 type Props = NativeStackScreenProps<RootStackParamList, 'Editor'>;
 
 /**
+ * Paper choice that shows a tap at once and builds the next tap on it, also while the first one is still being saved.
+ * @returns The paper to show and the handler that remembers a change.
+ */
+const usePaperChoice = () => {
+  const stored = useApp((s) => s.settings.paper);
+  const updateSettings = useApp((s) => s.updateSettings);
+  const [pending, setPending] = useState<PaperFormat | null>(null);
+  const last = useRef(0);
+  const latest = useRef(stored);
+  latest.current = pending ?? stored;
+  const choose = (change: Partial<PaperFormat>) => {
+    const mine = ++last.current;
+    const next = { ...latest.current, ...change };
+    latest.current = next;
+    setPending(next);
+    void updateSettings({ paper: next }).finally(() => { if (mine === last.current) setPending(null); });
+  };
+  return { paper: pending ?? stored, choose };
+};
+
+/**
  * Layout choice; the choice is remembered for the next letter.
  * @param props Current layout and change handler.
  */
 const LayoutChips = ({ layout, onChange }: { layout: LetterLayout; onChange: (l: LetterLayout) => void }) => {
   const t = useT();
+  const { paper, choose } = usePaperChoice();
   return (
     <>
       <SmallText>{t('editor.layout')}</SmallText>
       <LayoutPicker layout={layout} onChange={onChange} />
+      <PaperPicker paper={paper} onChange={choose} />
     </>
   );
 };
@@ -51,12 +76,13 @@ const PreviewPane = ({ layout, draft, today, reference }: { layout: LetterLayout
   const t = useT();
   const profile = useApp((s) => s.settings.profile);
   const signaturePath = useApp((s) => s.settings.signaturePath);
+  const paper = useApp((s) => s.settings.paper);
   const openSheet = useApp((s) => s.openSheet);
   return (
     <>
-      <LetterPreview layout={layout} draft={draft} profile={profile} signaturePath={signaturePath} date={today} reference={reference} />
+      <LetterPreview layout={layout} draft={draft} profile={profile} signaturePath={signaturePath} date={today} reference={reference} paper={paper} />
       <Button label={signaturePath ? t('editor.signatureChange') : t('editor.signatureAdd')} variant="ghost" icon="signature" onPress={() => openSheet({ kind: 'signature' })} />
-      <SmallText>{t('editor.window')}</SmallText>
+      {layout === 'din5008' && paper.size === 'a4' && paper.orientation === 'portrait' ? <SmallText>{t('editor.window')}</SmallText> : null}
     </>
   );
 };

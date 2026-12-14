@@ -1,6 +1,7 @@
 /** @file OriginalSheet.tsx — Original view: all scanned pages, the OCR text with deadline and amount quotes marked, share as PDF (spec A6, S6). */
 import React, { useEffect, useState } from 'react';
 import { Image, Text, StyleSheet } from 'react-native';
+import { DEFAULT_PAPER } from '../../domain/paper';
 import { useApp, useDeps } from '../../state/AppContext';
 import type { Page } from '../../data/letterRepository';
 import type { Letter } from '../../domain/types';
@@ -45,7 +46,7 @@ export const OriginalSheet = ({ letterId }: { letterId: string }) => {
   /** Creates a PDF of the original and opens the share dialog. */
   const share = async () => {
     try {
-      await deps.output.share(await deps.output.htmlToPdf(originalHtml(letter, pages)));
+      await deps.output.share(await deps.output.htmlToPdf(originalHtml(letter, pages), DEFAULT_PAPER));
     } catch {
       showToast('Teilen hat nicht geklappt.');
     }

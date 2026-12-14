@@ -1,5 +1,5 @@
 /** @file letterLayouts.test.ts — Tests the three letter layouts used for preview, PDF and print. */
-import { LETTER_LAYOUTS, LAYOUT_LABEL, renderLetterHtml } from '../letterLayouts';
+import { LETTER_LAYOUTS, LAYOUT_LABEL, renderLetterHtml, paperMm, paperPoints, type PaperFormat } from '../letterLayouts';
 import { renderDin5008Html } from '../din5008';
 import { sampleProfile } from './fixtures';
 
@@ -7,9 +7,9 @@ const DRAFT = { to: 'Firma\nStraße 1', subject: 'Betreff <b>', body: 'Text & me
 const DATE = new Date(2026, 11, 12);
 
 describe('renderLetterHtml', () => {
-  it('zehn_layouts', () => {
-    expect(LETTER_LAYOUTS).toHaveLength(10);
-    expect(new Set(LETTER_LAYOUTS).size).toBe(10);
+  it('zwanzig_layouts', () => {
+    expect(LETTER_LAYOUTS).toHaveLength(20);
+    expect(new Set(LETTER_LAYOUTS).size).toBe(20);
     expect(LETTER_LAYOUTS.slice(0, 3)).toEqual(['din5008', 'modern', 'minimal']);
   });
   it('jedes_layout_hat_label', () => {
@@ -42,5 +42,40 @@ describe('renderLetterHtml', () => {
     const html = renderLetterHtml('minimal', DRAFT, sampleProfile, null, DATE, null);
     expect(html).not.toContain('class="return"');
     expect(html).toContain(sampleProfile.name);
+  });
+});
+
+describe('Papierformat', () => {
+  const A3_QUER: PaperFormat = { size: 'a3', orientation: 'landscape' };
+  it('paperMm_masse', () => {
+    expect(paperMm({ size: 'a4', orientation: 'portrait' })).toEqual({ width: 210, height: 297 });
+    expect(paperMm({ size: 'a4', orientation: 'landscape' })).toEqual({ width: 297, height: 210 });
+    expect(paperMm({ size: 'a3', orientation: 'portrait' })).toEqual({ width: 297, height: 420 });
+    expect(paperMm(A3_QUER)).toEqual({ width: 420, height: 297 });
+  });
+  it('paperPoints_fuer_pdf_und_druck', () => {
+    expect(paperPoints({ size: 'a4', orientation: 'portrait' })).toEqual({ width: 595, height: 842 });
+    expect(paperPoints(A3_QUER)).toEqual({ width: 1191, height: 842 });
+  });
+  it.each(LETTER_LAYOUTS)('%s_a4_hoch_ist_standard', (layout) => {
+    const html = renderLetterHtml(layout, DRAFT, sampleProfile, null, DATE, null);
+    expect(html).toContain('size: A4 portrait');
+    expect(html).toBe(renderLetterHtml(layout, DRAFT, sampleProfile, null, DATE, null, { size: 'a4', orientation: 'portrait' }));
+  });
+  it.each(LETTER_LAYOUTS)('%s_a3_quer', (layout) => {
+    const html = renderLetterHtml(layout, DRAFT, sampleProfile, null, DATE, null, A3_QUER);
+    expect(html).toContain('size: A3 landscape');
+    expect(html).not.toContain('size: A4');
+  });
+  it('din5008_a4_hoch_hat_feste_masse', () => {
+    const html = renderLetterHtml('din5008', DRAFT, sampleProfile, null, DATE, null);
+    expect(html).toContain('width: 210mm');
+    expect(html).toContain('right: 10mm');
+  });
+  it('din5008_a3_quer_nutzt_420mm', () => {
+    expect(renderLetterHtml('din5008', DRAFT, sampleProfile, null, DATE, null, A3_QUER)).toContain('width: 420mm');
+  });
+  it('neue_vorlagen_ohne_app_orange', () => {
+    for (const l of LETTER_LAYOUTS.slice(10)) expect(renderLetterHtml(l, DRAFT, sampleProfile, null, DATE, null)).not.toContain('#F26B1D');
   });
 });
