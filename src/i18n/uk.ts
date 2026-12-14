@@ -204,6 +204,10 @@ export const uk: Dictionary = {
   'profile.reminders': 'Нагадування за замовчуванням',
   'profile.security': 'Безпека й конфіденційність',
   'profile.data': 'Дані',
+  'profile.tabAccount': 'Акаунт',
+  'profile.tabApp': 'Застосунок',
+  'profile.tabAi': 'ШІ',
+  'profile.tabSafety': 'Захист',
 
   'backup.title': 'Резервна копія',
   'backup.setUp': 'Налаштувати автоматичне копіювання',

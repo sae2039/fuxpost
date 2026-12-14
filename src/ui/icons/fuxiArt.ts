@@ -24,6 +24,9 @@ const GREEN = '#2BB673';
 const RED = '#E5484D';
 const WOOD = '#B9773E';
 const TEAR = '#7CC4F0';
+const CYAN = '#5AD1FF';
+const FUR_LIGHT = '#FF9A54';
+const FUR_DARK = '#C24A0C';
 
 /** Spoken description of each drawing (screen readers and the gallery). */
 export const FUXI_LABEL: Record<FuxiMood, string> = {
@@ -59,28 +62,31 @@ const NO_BAG: readonly FuxiMood[] = ['deadline', 'reply', 'sort', 'bike', 'mailb
 
 const eyes = (mood: FuxiMood): string => {
   if (CLOSED_EYES.includes(mood)) {
-    return `<path d="M 44 90 Q 54 80 64 90" fill="none" stroke="${FOX_NAVY}" stroke-width="4" stroke-linecap="round"/>`
-      + `<path d="M 96 90 Q 106 80 116 90" fill="none" stroke="${FOX_NAVY}" stroke-width="4" stroke-linecap="round"/>`;
+    return `<path d="M 42 90 L 68 95" fill="none" stroke="${FOX_NAVY}" stroke-width="4.5" stroke-linecap="round"/>`
+      + `<path d="M 118 90 L 92 95" fill="none" stroke="${FOX_NAVY}" stroke-width="4.5" stroke-linecap="round"/>`;
   }
-  // Calm, half-lidded eyes: an attentive, trustworthy look.
-  const eye = (cx: number) => `<ellipse cx="${cx}" cy="90" rx="6.8" ry="6.4" fill="${FOX_NAVY}"/><circle cx="${cx + 2.4}" cy="88" r="2.2" fill="#FFFFFF"/><path d="M ${cx - 8} 86 Q ${cx} 79 ${cx + 8} 86" fill="none" stroke="${FOX_NAVY}" stroke-width="3" stroke-linecap="round"/>`;
-  return eye(54) + eye(106);
+  // Narrow, slanted eyes with a thin light edge: focused, calm and sharp.
+  const eye = (flip: boolean) => {
+    const x = (v: number) => (flip ? 160 - v : v);
+    return `<path d="M ${x(40)} 84 L ${x(69)} 93 L ${x(61)} 100 L ${x(45)} 95 Z" fill="${FOX_NAVY}"/><path d="M ${x(52)} 92 L ${x(63)} 94.5" stroke="${CYAN}" stroke-width="2.6" stroke-linecap="round"/>`;
+  };
+  return eye(false) + eye(true);
 };
 
-/** Thin round glasses (wise) and gently raised brows (kind); sad Fuxi gets worried brows and a tear. */
+/** Brows and the thin digital circuit line on the forehead; sad Fuxi gets raised inner brows and a tear. */
 const faceDetails = (mood: FuxiMood): string => {
-  const glasses = `<circle cx="54" cy="90" r="15" fill="#FFFFFF" fill-opacity="0.28" stroke="${FOX_NAVY}" stroke-width="2.8"/><circle cx="106" cy="90" r="15" fill="#FFFFFF" fill-opacity="0.28" stroke="${FOX_NAVY}" stroke-width="2.8"/><path d="M 69 88 Q 80 83 91 88" fill="none" stroke="${FOX_NAVY}" stroke-width="2.8"/>`;
+  const circuit = `<path d="M 80 46 V 60 L 88 68 H 100" fill="none" stroke="${CYAN}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="102" cy="68" r="2.6" fill="${CYAN}"/>`;
   if (mood === 'sad') {
-    return glasses + `<path d="M 40 74 L 66 64" fill="none" stroke="${FOX_NAVY}" stroke-width="3.4" stroke-linecap="round"/><path d="M 120 74 L 94 64" fill="none" stroke="${FOX_NAVY}" stroke-width="3.4" stroke-linecap="round"/>`
-      + `<path d="M 60 106 C 56 112, 56 117, 60 119 C 64 117, 64 112, 60 106 Z" fill="${TEAR}"/>`;
+    return circuit + `<path d="M 38 86 L 68 76" fill="none" stroke="${FOX_NAVY}" stroke-width="3.4" stroke-linecap="round"/><path d="M 122 86 L 92 76" fill="none" stroke="${FOX_NAVY}" stroke-width="3.4" stroke-linecap="round"/>`
+      + `<path d="M 56 104 C 52 110, 52 115, 56 117 C 60 115, 60 110, 56 104 Z" fill="${TEAR}"/>`;
   }
-  return glasses + `<path d="M 40 70 Q 54 62 68 69" fill="none" stroke="${FOX_NAVY}" stroke-width="3.2" stroke-linecap="round"/><path d="M 92 69 Q 106 62 120 70" fill="none" stroke="${FOX_NAVY}" stroke-width="3.2" stroke-linecap="round"/>`;
+  return circuit + `<path d="M 36 78 L 70 88" fill="none" stroke="${FOX_NAVY}" stroke-width="3.2" stroke-linecap="round"/><path d="M 124 78 L 90 88" fill="none" stroke="${FOX_NAVY}" stroke-width="3.2" stroke-linecap="round"/>`;
 };
 
 const mouth = (mood: FuxiMood): string => {
-  if (mood === 'sad') return `<path d="M 71 131 Q 80 124 89 131" fill="none" stroke="${FOX_NAVY}" stroke-width="3" stroke-linecap="round"/>`;
-  if (OPEN_SMILE.includes(mood)) return `<path d="M 70 122 Q 80 136 90 122 Z" fill="${FOX_NAVY}" stroke="${FOX_NAVY}" stroke-width="2.2" stroke-linejoin="round"/>`;
-  return `<path d="M 70 123 Q 80 131 90 123" fill="none" stroke="${FOX_NAVY}" stroke-width="3" stroke-linecap="round"/>`;
+  if (mood === 'sad') return `<path d="M 71 136 Q 80 130 89 136" fill="none" stroke="${FOX_NAVY}" stroke-width="3" stroke-linecap="round"/>`;
+  if (OPEN_SMILE.includes(mood)) return `<path d="M 70 131 Q 80 143 90 131 Z" fill="${FOX_NAVY}" stroke="${FOX_NAVY}" stroke-width="2.2" stroke-linejoin="round"/>`;
+  return `<path d="M 71 132 Q 80 138 89 132" fill="none" stroke="${FOX_NAVY}" stroke-width="3" stroke-linecap="round"/>`;
 };
 
 const paw = (cx: number, cy: number): string => `<ellipse cx="${cx}" cy="${cy}" rx="7.5" ry="6.5" fill="${FOX_ORANGE}"/><ellipse cx="${cx}" cy="${cy + 1.5}" rx="3.2" ry="2.6" fill="${EAR_INNER}"/>`;
@@ -143,24 +149,27 @@ const prop = (mood: FuxiMood): string => {
   }
 };
 
-/** Fuxi without background on a 160 × 160 grid: an adult, wise fox with a gentle smile. */
+/** Fuxi without background on a 160 × 160 grid: a sleek, angular fox in a dark postal jacket, a thin digital accent on the forehead. */
 const fox = (mood: FuxiMood): string => {
-  const ears = `<path d="M 24 80 C 14 54, 20 28, 30 6 C 46 12, 62 30, 68 56 Z" fill="${FOX_ORANGE}"/><path d="M 136 80 C 146 54, 140 28, 130 6 C 114 12, 98 30, 92 56 Z" fill="${FOX_ORANGE}"/>`
-    + `<path d="M 30 62 C 26 46, 29 30, 33 20 C 42 26, 51 38, 55 52 Z" fill="#5B2A12"/><path d="M 130 62 C 134 46, 131 30, 127 20 C 118 26, 109 38, 105 52 Z" fill="#5B2A12"/>`;
-  const body = `<path d="M 20 164 C 20 140, 50 128, 80 128 C 110 128, 140 140, 140 164 Z" fill="${CAP}"/>`
-    + `<path d="M 62 130 L 80 152 L 98 130 Z" fill="${CREAM}"/><path d="M 74 132 L 80 138 L 86 132 Z" fill="${FOX_NAVY}"/>`
-    + (NO_BAG.includes(mood) ? '' : `<path d="M 46 134 L 60 129 L 130 160 L 112 166 Z" fill="${BAG_DARK}"/>`)
-    + (NO_BAG.includes(mood) ? '' : `<rect x="96" y="136" width="44" height="30" rx="7" fill="${BAG}" stroke="${BAG_DARK}" stroke-width="2.5"/><path d="M 96 143 Q 118 154 140 143" fill="none" stroke="${BAG_DARK}" stroke-width="2.5"/><circle cx="118" cy="151" r="3.4" fill="${FOX_NAVY}"/>`);
-  const head = `<path d="M 22 82 C 22 58, 48 46, 80 46 C 112 46, 138 58, 138 82 C 138 104, 110 124, 80 136 C 50 124, 22 104, 22 82 Z" fill="${FOX_ORANGE}"/>`
-    + `<path d="M 24 88 C 42 84, 64 96, 80 112 C 96 96, 118 84, 136 88 C 130 108, 106 126, 80 136 C 54 126, 30 108, 24 88 Z" fill="${CREAM}"/>`
-    + `<path d="M 24 88 L 12 96 L 26 100 Z M 136 88 L 148 96 L 134 100 Z" fill="${CREAM}"/>`
+  const defs = `<defs><linearGradient id="fuxi-fur" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${FUR_LIGHT}"/><stop offset="1" stop-color="${FOX_ORANGE}"/></linearGradient></defs>`;
+  const ears = `<path d="M 20 86 L 26 6 L 70 52 Z" fill="${FOX_ORANGE}"/><path d="M 140 86 L 134 6 L 90 52 Z" fill="${FUR_DARK}"/>`
+    + `<path d="M 31 62 L 32 22 L 56 48 Z" fill="${FOX_NAVY}"/><path d="M 129 62 L 128 22 L 104 48 Z" fill="${FOX_NAVY}"/>`;
+  const body = `<path d="M 10 164 L 26 140 L 62 128 L 80 150 L 98 128 L 134 140 L 150 164 Z" fill="${FOX_NAVY}"/>`
+    + `<path d="M 62 128 L 80 150 L 98 128" fill="none" stroke="${FOX_ORANGE}" stroke-width="3" stroke-linejoin="round"/>`
+    + `<path d="M 66 130 L 80 144 L 94 130 L 80 124 Z" fill="${CREAM}"/>`
+    + `<path d="M 26 140 L 62 128 M 134 140 L 98 128" stroke="${CAP}" stroke-width="3" stroke-linecap="round"/>`
+    + (NO_BAG.includes(mood) ? '' : `<path d="M 40 138 L 58 130 L 132 162 L 112 166 Z" fill="${CAP_DARK}"/>`)
+    + (NO_BAG.includes(mood) ? '' : `<rect x="98" y="138" width="42" height="28" rx="5" fill="${CAP}" stroke="${FOX_ORANGE}" stroke-width="2.5"/><path d="M 98 146 L 119 154 L 140 146" fill="none" stroke="${FOX_ORANGE}" stroke-width="2.5" stroke-linejoin="round"/>`);
+  const head = `<path d="M 22 84 L 40 52 L 80 44 L 120 52 L 138 84 L 112 122 L 80 140 L 48 122 Z" fill="url(#fuxi-fur)"/>`
+    + `<path d="M 80 44 L 120 52 L 138 84 L 112 122 L 80 140 Z" fill="${FUR_DARK}" fill-opacity="0.38"/>`
+    + `<path d="M 22 84 L 58 100 L 80 114 L 102 100 L 138 84 L 112 122 L 80 140 L 48 122 Z" fill="${CREAM}"/>`
+    + `<path d="M 80 114 L 102 100 L 138 84 L 112 122 L 80 140 Z" fill="#E9D6C4"/>`
     + eyes(mood) + faceDetails(mood)
-    + `<ellipse cx="80" cy="115" rx="6.5" ry="4.4" fill="${FOX_NAVY}"/>` + mouth(mood);
-  const cap = `<path d="M 40 58 C 38 30, 58 20, 80 20 C 102 20, 122 30, 120 58 Z" fill="${CAP}"/>`
-    + `<path d="M 36 50 Q 80 60 124 50 L 124 62 Q 80 72 36 62 Z" fill="${CAP_DARK}"/>`
-    + `<rect x="68" y="30" width="24" height="16" rx="3.5" fill="${CREAM}" stroke="${FOX_NAVY}" stroke-width="2"/><path d="M 71 33.5 L 80 40 L 89 33.5" fill="none" stroke="${FOX_ORANGE}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
-  return ears + body + head + cap + prop(mood);
+    + `<path d="M 72 118 L 88 118 L 80 128 Z" fill="${FOX_NAVY}"/>` + mouth(mood);
+  return defs + ears + body + head + prop(mood);
 };
+
+
 
 /**
  * One drawing as SVG text.

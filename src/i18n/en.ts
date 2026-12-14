@@ -204,6 +204,10 @@ export const en: Dictionary = {
   'profile.reminders': 'Default reminders',
   'profile.security': 'Security & privacy',
   'profile.data': 'Data',
+  'profile.tabAccount': 'Account',
+  'profile.tabApp': 'App',
+  'profile.tabAi': 'AI',
+  'profile.tabSafety': 'Safety',
 
   'backup.title': 'Backup',
   'backup.setUp': 'Set up automatic backup',

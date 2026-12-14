@@ -15,6 +15,7 @@ import { UserError } from '../../domain/userError';
 const openProfile = async (deps: TestAppDeps) => {
   await renderApp(deps);
   await fireEvent.press(await screen.findByLabelText('Profil'));
+  await fireEvent.press(await screen.findByLabelText('Schutz'));
   return within(await screen.findByTestId('screen-profile'));
 };
 
