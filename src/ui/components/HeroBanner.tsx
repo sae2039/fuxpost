@@ -8,7 +8,7 @@ import type { FuxiMood } from '../icons/fuxiArt';
 import { TYPE } from '../theme/tokens';
 
 /** Height of the visible panel below the status bar. */
-const PANEL = 176;
+const PANEL = 214;
 /** How far the first content card slides up over the panel. */
 const BANNER_OVERLAP = 30;
 
@@ -33,8 +33,8 @@ export const HeroBanner = ({ title, fuxi }: { title: string; fuxi: FuxiMood }) =
       <View pointerEvents="none" style={[styles.glow, { top: insets.top - 20 }]} />
       <View pointerEvents="none" style={[styles.ring, styles.ringBig, { top: insets.top - 70 }]} />
       <View pointerEvents="none" style={[styles.ring, styles.ringSmall, { top: insets.top + 40 }]} />
-      <View pointerEvents="none" style={[styles.fox, { top: insets.top - 6 }]}>
-        <Fuxi mood={fuxi} size={236} />
+      <View pointerEvents="none" style={[styles.fox, { top: insets.top + 10 }]}>
+        <Fuxi mood={fuxi} size={188} />
       </View>
       <View style={[styles.titleBox, { paddingBottom: BANNER_OVERLAP + 16 }]}>
         <View style={styles.accent} />
@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
   ring: { position: 'absolute', borderWidth: 1, borderColor: 'rgba(90,209,255,0.22)' },
   ringBig: { end: -90, width: 300, height: 300, borderRadius: 150 },
   ringSmall: { end: 120, width: 90, height: 90, borderRadius: 45, borderColor: 'rgba(255,255,255,0.12)' },
-  fox: { position: 'absolute', end: -22 },
+  fox: { position: 'absolute', end: 8 },
   titleBox: { paddingHorizontal: 20, gap: 8, alignItems: 'flex-start' },
   accent: { width: 34, height: 4, borderRadius: 2, backgroundColor: '#F26B1D' },
   title: { color: '#FFFFFF', fontSize: TYPE.title + 4, fontWeight: '800', letterSpacing: 0.3, maxWidth: '62%' },
