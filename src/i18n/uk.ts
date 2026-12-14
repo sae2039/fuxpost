@@ -116,7 +116,7 @@ export const uk: Dictionary = {
   'layout.dezent': 'Стриманий',
   'layout.akzentlinie': 'Акцентна лінія',
   'layout.formal': 'Офіційний',
-  'layout.sachlich': 'Простий',
+  'layout.sachlich': 'Нейтральний',
   'layout.business': 'Діловий',
   'layout.magazin': 'Журнал',
   'layout.rahmen': 'Рамка',

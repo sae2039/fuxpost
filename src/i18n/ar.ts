@@ -116,7 +116,7 @@ export const ar: Dictionary = {
   'layout.dezent': 'هادئ',
   'layout.akzentlinie': 'خط مميز',
   'layout.formal': 'رسمي',
-  'layout.sachlich': 'بسيط',
+  'layout.sachlich': 'موضوعي',
   'layout.business': 'أعمال',
   'layout.magazin': 'مجلة',
   'layout.rahmen': 'إطار',

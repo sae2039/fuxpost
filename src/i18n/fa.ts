@@ -116,7 +116,7 @@ export const fa: Dictionary = {
   'layout.dezent': 'ملایم',
   'layout.akzentlinie': 'خط تاکید',
   'layout.formal': 'رسمی',
-  'layout.sachlich': 'ساده',
+  'layout.sachlich': 'بی‌پیرایه',
   'layout.business': 'تجاری',
   'layout.magazin': 'مجله',
   'layout.rahmen': 'قاب',

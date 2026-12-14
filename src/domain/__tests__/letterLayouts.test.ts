@@ -1,5 +1,5 @@
 /** @file letterLayouts.test.ts — Tests the three letter layouts used for preview, PDF and print. */
-import { LETTER_LAYOUTS, LAYOUT_LABEL, renderLetterHtml, paperMm, type PaperFormat } from '../letterLayouts';
+import { LETTER_LAYOUTS, LAYOUT_LABEL, renderLetterHtml, paperMm, paperPoints, type PaperFormat } from '../letterLayouts';
 import { renderDin5008Html } from '../din5008';
 import { sampleProfile } from './fixtures';
 
@@ -52,6 +52,10 @@ describe('Papierformat', () => {
     expect(paperMm({ size: 'a4', orientation: 'landscape' })).toEqual({ width: 297, height: 210 });
     expect(paperMm({ size: 'a3', orientation: 'portrait' })).toEqual({ width: 297, height: 420 });
     expect(paperMm(A3_QUER)).toEqual({ width: 420, height: 297 });
+  });
+  it('paperPoints_fuer_pdf_und_druck', () => {
+    expect(paperPoints({ size: 'a4', orientation: 'portrait' })).toEqual({ width: 595, height: 842 });
+    expect(paperPoints(A3_QUER)).toEqual({ width: 1191, height: 842 });
   });
   it.each(LETTER_LAYOUTS)('%s_a4_hoch_ist_standard', (layout) => {
     const html = renderLetterHtml(layout, DRAFT, sampleProfile, null, DATE, null);

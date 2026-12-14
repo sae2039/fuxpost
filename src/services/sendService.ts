@@ -1,6 +1,7 @@
 /** @file sendService.ts — Prints, shares or mails a DIN 5008 letter and writes the send log (spec W9, W10). */
 import type { DraftContent } from '../domain/types';
 import { renderLetterHtml, type LetterLayout } from '../domain/letterLayouts';
+import type { PaperFormat } from '../domain/paper';
 import type { SendWay, SentDraft } from '../data/letterRepository';
 import { logEvent, type ServiceDeps } from './deps';
 
@@ -20,11 +21,11 @@ export const SEND_WAY_LABEL: Record<SendWay, string> = {
 /**
  * Hands the letter to the chosen output; only after the user's explicit tap.
  * The temporary PDF is deleted afterwards, also when sharing fails, so no letter copy stays in the cache.
- * @param deps Services. @param html DIN 5008 HTML. @param subject Subject. @param way Chosen way.
+ * @param deps Services. @param html Letter HTML. @param subject Subject. @param way Chosen way. @param paper Sheet of the PDF or print.
  */
-const deliver = async (deps: ServiceDeps, html: string, subject: string, way: SendWay): Promise<void> => {
-  if (way === 'print') return deps.output.printHtml(html);
-  const pdf = await deps.output.htmlToPdf(html);
+const deliver = async (deps: ServiceDeps, html: string, subject: string, way: SendWay, paper: PaperFormat): Promise<void> => {
+  if (way === 'print') return deps.output.printHtml(html, paper);
+  const pdf = await deps.output.htmlToPdf(html, paper);
   try {
     if (way === 'pdf') await deps.output.share(pdf);
     else await deps.output.email(null, subject, pdf);
@@ -42,7 +43,7 @@ export const send = async (deps: ServiceDeps, draft: OutgoingLetter, way: SendWa
   const letter = draft.letterId ? await deps.repo.getLetter(draft.letterId) : null;
   const now = deps.clock.now();
   const html = renderLetterHtml(layout, draft, settings.profile, settings.signaturePath, now, letter?.reference ?? null, settings.paper);
-  await deliver(deps, html, draft.subject, way);
+  await deliver(deps, html, draft.subject, way, settings.paper);
 
   const record: SentDraft = { id: deps.ids.next(), letterId: letter?.id ?? null, way, to: draft.to.split('\n')[0], subject: draft.subject, body: draft.body, sentAt: now.toISOString(), layout };
   await deps.repo.saveSentDraft(record);

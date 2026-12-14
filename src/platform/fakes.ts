@@ -8,6 +8,7 @@ import type {
 } from './ports';
 import { SignInCancelled } from './ports';
 import type { AiTask } from '../domain/aiTasks';
+import type { PaperFormat } from '../domain/paper';
 
 /** Scanner that returns preset page paths. */
 export class FakeScanner implements ScannerPort {
@@ -74,10 +75,12 @@ export class FakeBiometrics implements BiometricsPort {
 /** Output port that records print, PDF, share and mail calls. */
 export class FakeDocumentOutput implements DocumentOutputPort {
   calls: { kind: 'print' | 'pdf' | 'share' | 'email' | 'copy' | 'svg'; arg: string }[] = [];
+  /** Paper of every print and PDF call, in order. */
+  papers: PaperFormat[] = [];
   /** Records a print. */
-  async printHtml(html: string): Promise<void> { this.calls.push({ kind: 'print', arg: html }); }
+  async printHtml(html: string, paper: PaperFormat): Promise<void> { this.calls.push({ kind: 'print', arg: html }); this.papers.push(paper); }
   /** Records a PDF creation and returns a fake path. */
-  async htmlToPdf(html: string): Promise<string> { this.calls.push({ kind: 'pdf', arg: html }); return 'file://letter.pdf'; }
+  async htmlToPdf(html: string, paper: PaperFormat): Promise<string> { this.calls.push({ kind: 'pdf', arg: html }); this.papers.push(paper); return 'file://letter.pdf'; }
   /** Records a share. */
   async share(path: string): Promise<void> { this.calls.push({ kind: 'share', arg: path }); }
   /** Records a clipboard copy. */

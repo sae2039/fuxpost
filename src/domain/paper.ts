@@ -16,6 +16,15 @@ export const paperMm = (paper: PaperFormat): { width: number; height: number } =
 };
 
 /**
+ * Width and height in points (1/72 inch) as the system print and PDF functions want them; the sheet is not US Letter by default.
+ * @param paper Paper format.
+ */
+export const paperPoints = (paper: PaperFormat): { width: number; height: number } => {
+  const { width, height } = paperMm(paper);
+  return { width: Math.round((width * 72) / 25.4), height: Math.round((height * 72) / 25.4) };
+};
+
+/**
  * CSS value for @page size ("A4 portrait").
  * @param paper Paper format.
  */

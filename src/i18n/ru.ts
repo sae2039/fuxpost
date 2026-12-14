@@ -116,7 +116,7 @@ export const ru: Dictionary = {
   'layout.dezent': 'Сдержанный',
   'layout.akzentlinie': 'Акцентная линия',
   'layout.formal': 'Официальный',
-  'layout.sachlich': 'Простой',
+  'layout.sachlich': 'Нейтральный',
   'layout.business': 'Деловой',
   'layout.magazin': 'Журнал',
   'layout.rahmen': 'Рамка',

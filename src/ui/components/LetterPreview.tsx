@@ -1,9 +1,9 @@
 /** @file LetterPreview.tsx — Always-light paper preview of a letter in one of the ten layouts; mirrors renderLetterHtml of the PDF. */
 import React, { useState } from 'react';
-import { Text, View, StyleSheet, type ViewStyle } from 'react-native';
+import { Text, View, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { DraftContent, Profile } from '../../domain/types';
-import { DEFAULT_PAPER, LAYOUT_LOOK, MODERN_ACCENT, paperMm, type HeaderForm, type LetterLayout, type PaperFormat } from '../../domain/letterLayouts';
+import { DEFAULT_PAPER, LAYOUT_LOOK, MODERN_ACCENT, paperMm, type HeaderForm, type LetterLayout, type LookFamily, type PaperFormat } from '../../domain/letterLayouts';
 import { formatGerman } from '../../domain/dates';
 import { SIGNATURE_BOX } from './SignaturePad';
 
@@ -111,6 +111,9 @@ const Minimal = ({ draft, profile, signaturePath, date, reference }: PreviewProp
   </View>
 );
 
+/** Font style per type face (the device picks its own serif and monospace font). */
+const FAMILY_STYLE: Record<LookFamily, TextStyle | null> = { sans: null, serif: { fontFamily: 'serif' }, mono: { fontFamily: 'monospace' } };
+
 /** Extra look of the sender block per header form. */
 const HEAD_STYLE: Record<HeaderForm, (accent: string) => ViewStyle> = {
   bar: (a) => ({ backgroundColor: a, marginHorizontal: -22, marginTop: -22, paddingHorizontal: 22, paddingTop: 16 }),
@@ -128,7 +131,8 @@ const HEAD_STYLE: Record<HeaderForm, (accent: string) => ViewStyle> = {
  */
 const Styled = ({ layout, draft, profile, signaturePath, date, reference }: PreviewProps) => {
   const look = LAYOUT_LOOK[layout];
-  const font = look.serif ? { fontFamily: 'serif' } : null;
+  const font = FAMILY_STYLE[look.family];
+  const text = { fontSize: Math.round(12 * look.scale * 10) / 10, lineHeight: Math.round(18 * look.scale) };
   const contact = [profile.street, profile.city, profile.phone, profile.email].filter(Boolean).join(' · ');
   return (
     <View testID={`preview-${layout}`} style={[styles.paper, look.header === 'side' ? { borderLeftWidth: 4, borderLeftColor: look.accent } : null]}>
@@ -143,7 +147,7 @@ const Styled = ({ layout, draft, profile, signaturePath, date, reference }: Prev
       <Text style={[styles.addressPlain, font]}>{draft.to}</Text>
       <Text style={[styles.senderLine, font]}>{`${placeDate(profile, date)}${reference ? ` · Ihr Zeichen: ${reference}` : ''}`}</Text>
       <Text style={[styles.subject, font, { borderLeftWidth: 3, borderColor: look.accent, paddingLeft: 8 }]}>{draft.subject}</Text>
-      <Text style={[styles.body, font]}>{draft.body}</Text>
+      <Text style={[styles.body, font, text]}>{draft.body}</Text>
       <Signature path={signaturePath} />
     </View>
   );

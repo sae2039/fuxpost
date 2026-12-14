@@ -22,9 +22,9 @@ const CHOICES: readonly (readonly Choice[])[] = [
 
 /**
  * Size and orientation of the letter paper.
- * @param props Chosen paper and change handler.
+ * @param props Chosen paper and the handler for one changed part (size or orientation).
  */
-export const PaperPicker = ({ paper, onChange }: { paper: PaperFormat; onChange: (p: PaperFormat) => void }) => {
+export const PaperPicker = ({ paper, onChange }: { paper: PaperFormat; onChange: (change: Partial<PaperFormat>) => void }) => {
   const c = useTheme();
   const t = useT();
   return (
@@ -34,7 +34,7 @@ export const PaperPicker = ({ paper, onChange }: { paper: PaperFormat; onChange:
           {group.map((choice) => {
             const on = choice.on(paper);
             return (
-              <Pressable key={choice.key} accessibilityRole="button" accessibilityLabel={t(choice.key)} accessibilityState={{ selected: on }} onPress={() => onChange({ ...paper, ...choice.next })} style={[styles.pill, on ? { backgroundColor: c.accent } : null]}>
+              <Pressable key={choice.key} accessibilityRole="button" accessibilityLabel={t(choice.key)} accessibilityState={{ selected: on }} onPress={() => onChange(choice.next)} style={[styles.pill, on ? { backgroundColor: c.accent } : null]}>
                 <Text style={[styles.label, { color: on ? c.onAccent : c.muted }]}>{t(choice.key)}</Text>
               </Pressable>
             );

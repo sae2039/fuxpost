@@ -132,8 +132,13 @@ describe('restoreBackup', () => {
     await restoreBackup(phone, GOOGLE, pw);
     expect(await phone.repo.getSettings()).toMatchObject({ letterLayout: 'magazin', paper: { size: 'a3', orientation: 'landscape' } });
   });
-  it('standard_papier_ohne_eintrag', async () => {
-    expect((await (await phoneWithData()).repo.getSettings()).paper).toEqual({ size: 'a4', orientation: 'portrait' });
+  it('sicherung_mit_standardpapier_ersetzt_das_papier_des_neuen_handys', async () => {
+    const old = await phoneWithData();
+    const pw = await setUp(old);
+    const phone = await newPhoneSharing(old);
+    await phone.repo.saveSettings({ ...(await phone.repo.getSettings()), paper: { size: 'a3', orientation: 'landscape' } });
+    await restoreBackup(phone, GOOGLE, pw);
+    expect((await phone.repo.getSettings()).paper).toEqual({ size: 'a4', orientation: 'portrait' });
   });
   it('brings back letters, timeline, pages, profile, account and future reminders on a new phone', async () => {
     const old = await phoneWithData();

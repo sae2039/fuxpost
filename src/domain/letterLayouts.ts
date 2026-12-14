@@ -2,9 +2,9 @@
 import type { DraftContent, Profile } from './types';
 import { escapeHtml, renderDin5008Html } from './din5008';
 import { formatGerman } from './dates';
-import { DEFAULT_PAPER, pageSizeCss, paperMm, type PaperFormat } from './paper';
+import { DEFAULT_PAPER, pageSizeCss, paperMm, paperPoints, type PaperFormat } from './paper';
 
-export { DEFAULT_PAPER, paperMm, type PaperFormat };
+export { DEFAULT_PAPER, paperMm, paperPoints, type PaperFormat };
 
 /** Look of a printed letter. */
 export type LetterLayout = 'din5008' | 'modern' | 'minimal' | 'klassisch' | 'elegant' | 'nordisch' | 'kompakt' | 'dezent' | 'akzentlinie' | 'formal'
@@ -78,10 +78,17 @@ const LAYOUT_STYLES: Record<Exclude<LetterLayout, 'din5008'>, LayoutStyle> = {
   grossschrift: { header: 'bar', font: SANS, accent: '#111827', ink: '#111827', size: '13pt', margin: '14mm 20mm 0 25mm', spacing: '1.55' },
 };
 
-/** How a layout looks in the app (preview and picker): header form, accent colour and whether the text is set in a serif font. */
-export const LAYOUT_LOOK: Record<LetterLayout, { header: HeaderForm; accent: string; serif: boolean }> = {
-  din5008: { header: 'plain', accent: '#5B6475', serif: false },
-  ...(Object.fromEntries(Object.entries(LAYOUT_STYLES).map(([id, st]) => [id, { header: st.header, accent: st.accent, serif: st.font === SERIF }])) as Record<Exclude<LetterLayout, 'din5008'>, { header: HeaderForm; accent: string; serif: boolean }>),
+/** Type face of a layout in the app preview. */
+export type LookFamily = 'sans' | 'serif' | 'mono';
+/** How a layout looks in the app (preview and picker). `scale` is the text size relative to the usual 11 pt. */
+type LayoutLook = { header: HeaderForm; accent: string; family: LookFamily; scale: number };
+
+const familyOf = (font: string): LookFamily => (font === SERIF ? 'serif' : font === TYPEWRITER ? 'mono' : 'sans');
+
+/** How a layout looks in the app (preview and picker): header form, accent colour, type face and relative text size. */
+export const LAYOUT_LOOK: Record<LetterLayout, LayoutLook> = {
+  din5008: { header: 'plain', accent: '#5B6475', family: 'sans', scale: 1 },
+  ...(Object.fromEntries(Object.entries(LAYOUT_STYLES).map(([id, st]) => [id, { header: st.header, accent: st.accent, family: familyOf(st.font), scale: parseFloat(st.size) / 11 }])) as Record<Exclude<LetterLayout, 'din5008'>, LayoutLook>),
 };
 
 /**

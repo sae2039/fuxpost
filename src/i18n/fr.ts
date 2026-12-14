@@ -116,7 +116,7 @@ export const fr: Dictionary = {
   'layout.dezent': 'Discret',
   'layout.akzentlinie': 'Ligne d’accent',
   'layout.formal': 'Formel',
-  'layout.sachlich': 'Sobre',
+  'layout.sachlich': 'Neutre',
   'layout.business': 'Affaires',
   'layout.magazin': 'Magazine',
   'layout.rahmen': 'Cadre',

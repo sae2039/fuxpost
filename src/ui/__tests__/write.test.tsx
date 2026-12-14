@@ -170,6 +170,29 @@ describe('paper format', () => {
     await screen.findByTestId('screen-sent');
     expect(deps.output.calls[0].arg).toContain('size: A3 landscape');
   });
+  it('zwei_schnelle_tipps_behalten_beide_wahlen', async () => {
+    const deps = await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile } });
+    const save = deps.repo.saveSettings.bind(deps.repo);
+    let release = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    deps.repo.saveSettings = async (st) => { await gate; await save(st); };
+    await renderApp(deps);
+    await replyWithInstallments();
+    const editor = within(screen.getByTestId('screen-editor'));
+    await fireEvent.press(editor.getByLabelText('A3'));
+    await fireEvent.press(editor.getByLabelText('Querformat'));
+    release();
+    await waitFor(async () => expect((await deps.repo.getSettings()).paper).toEqual({ size: 'a3', orientation: 'landscape' }));
+  });
+  it('fensterhinweis_nur_bei_din5008_a4_hoch', async () => {
+    await renderApp(await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile } }));
+    await replyWithInstallments();
+    const editor = within(screen.getByTestId('screen-editor'));
+    await fireEvent.press(editor.getByText('Vorschau'));
+    expect(editor.getByText('Passt in einen DIN-lang-Fensterumschlag.')).toBeTruthy();
+    await fireEvent.press(editor.getByLabelText('A3'));
+    await waitFor(() => expect(editor.queryByText('Passt in einen DIN-lang-Fensterumschlag.')).toBeNull());
+  });
   it('zwanzig_vorlagen_in_der_auswahl', async () => {
     await renderApp(await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile } }));
     await replyWithInstallments();
