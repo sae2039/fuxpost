@@ -11,6 +11,7 @@ describe('language', () => {
     const deps = await seededDeps();
     await renderApp(deps);
     await fireEvent.press(await screen.findByLabelText('Profil'));
+    await fireEvent.press(await screen.findByLabelText('App'));
     await fireEvent.press(within(await screen.findByTestId('picker-language')).getByLabelText('فارسی'));
     expect(await screen.findByLabelText(translate('fa', 'tab.archive'))).toBeTruthy();
     expect(screen.getByTestId('screen-profile').props.style).toEqual(expect.objectContaining({ direction: 'rtl' }));
@@ -19,6 +20,7 @@ describe('language', () => {
   it('switches the app to English', async () => {
     await renderApp(await seededDeps());
     await fireEvent.press(await screen.findByLabelText('Profil'));
+    await fireEvent.press(await screen.findByLabelText('App'));
     await fireEvent.press(within(await screen.findByTestId('picker-language')).getByLabelText('English'));
     expect(await screen.findByLabelText('Archive')).toBeTruthy();
     expect(screen.getByTestId('screen-profile').props.style).toEqual(expect.objectContaining({ direction: 'ltr' }));
@@ -49,6 +51,7 @@ describe('language', () => {
     await fireEvent.press(await screen.findByLabelText('Profile'));
     const profile = within(await screen.findByTestId('screen-profile'));
     expect(profile.getByText('Save profile')).toBeTruthy();
+    await fireEvent.press(profile.getByLabelText('App'));
     expect(profile.getByLabelText('Dark mode')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Home'));
     await fireEvent.press(await screen.findByText(makeLetter().title));

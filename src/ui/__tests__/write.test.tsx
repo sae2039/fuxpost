@@ -150,6 +150,7 @@ describe('layout picker', () => {
     const deps = await seededDeps({ settings: { profile: sampleProfile } });
     await renderApp(deps);
     await fireEvent.press(await screen.findByLabelText('Profil'));
+    await fireEvent.press(await screen.findByLabelText('App'));
     await fireEvent.press(within(await screen.findByTestId('screen-profile')).getByTestId('layout-nordisch'));
     await waitFor(async () => expect((await deps.repo.getSettings()).letterLayout).toBe('nordisch'));
   });

@@ -204,6 +204,10 @@ export const fa: Dictionary = {
   'profile.reminders': 'یادآوری‌های پیش‌فرض',
   'profile.security': 'امنیت و حریم خصوصی',
   'profile.data': 'داده‌ها',
+  'profile.tabAccount': 'حساب',
+  'profile.tabApp': 'برنامه',
+  'profile.tabAi': 'هوش',
+  'profile.tabSafety': 'امنیت',
 
   'backup.title': 'پشتیبان',
   'backup.setUp': 'راه‌اندازی پشتیبان خودکار',

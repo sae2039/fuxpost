@@ -204,6 +204,10 @@ export const fr: Dictionary = {
   'profile.reminders': 'Rappels par défaut',
   'profile.security': 'Sécurité et confidentialité',
   'profile.data': 'Données',
+  'profile.tabAccount': 'Compte',
+  'profile.tabApp': 'App',
+  'profile.tabAi': 'IA',
+  'profile.tabSafety': 'Sécurité',
 
   'backup.title': 'Sauvegarde',
   'backup.setUp': 'Configurer la sauvegarde automatique',

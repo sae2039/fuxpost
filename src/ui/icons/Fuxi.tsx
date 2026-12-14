@@ -1,9 +1,7 @@
-/** @file Fuxi.tsx — The mascot Fuxi, a baby fox working as a postman, in five drawings: hero (brings a letter), reading (glasses), guard (all done, tick), sad (something failed), wave (greeting). */
+/** @file Fuxi.tsx — The mascot Fuxi, a sleek fox working as a postman, in five drawings: hero (brings a letter), reading (glasses), guard (all done, tick), sad (something failed), wave (greeting). */
 import React from 'react';
 import { SvgXml } from 'react-native-svg';
 import { fuxiSvg, FUXI_LABEL, type FuxiLook, type FuxiMood } from './fuxiArt';
-
-export { FOX_ORANGE, FOX_NAVY } from './fuxiArt';
 
 /**
  * Draws Fuxi.

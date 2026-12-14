@@ -204,6 +204,10 @@ export const zh: Dictionary = {
   'profile.reminders': '默认提醒',
   'profile.security': '安全与隐私',
   'profile.data': '数据',
+  'profile.tabAccount': '账户',
+  'profile.tabApp': '应用',
+  'profile.tabAi': 'AI',
+  'profile.tabSafety': '安全',
 
   'backup.title': '备份',
   'backup.setUp': '设置自动备份',

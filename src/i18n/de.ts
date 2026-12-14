@@ -203,6 +203,10 @@ export const de = {
   'profile.reminders': 'Standard-Erinnerungen',
   'profile.security': 'Sicherheit & Datenschutz',
   'profile.data': 'Daten',
+  'profile.tabAccount': 'Konto',
+  'profile.tabApp': 'App',
+  'profile.tabAi': 'KI',
+  'profile.tabSafety': 'Schutz',
 
   'backup.title': 'Sicherung',
   'backup.setUp': 'Automatische Sicherung einrichten',

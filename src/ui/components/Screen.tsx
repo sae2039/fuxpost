@@ -6,6 +6,7 @@ import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import type { FuxiMood } from '../icons/fuxiArt';
 import { ScreenHeader } from './ScreenHeader';
+import { HeroBanner } from './HeroBanner';
 import { useDirection } from '../i18n';
 
 type ScreenProps = {
@@ -32,11 +33,12 @@ export const Screen = ({ testID, title, onBack, right, fuxi, footer, scroll = tr
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const direction = useDirection();
+  const hero = scroll && !onBack && title !== undefined && fuxi ? <HeroBanner title={title} fuxi={fuxi} /> : null;
   return (
-    <View testID={testID} style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top, direction }}>
-      {title !== undefined ? <ScreenHeader title={title} onBack={onBack} right={right} fuxi={fuxi} /> : null}
+    <View testID={testID} style={{ flex: 1, backgroundColor: c.bg, paddingTop: hero ? 0 : insets.top, direction }}>
+      {title !== undefined && !hero ? <ScreenHeader title={title} onBack={onBack} right={right} fuxi={fuxi} /> : null}
       {scroll
-        ? <ScrollView contentContainerStyle={[styles.content, footer ? styles.withFooter : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+        ? <ScrollView contentContainerStyle={[styles.content, footer ? styles.withFooter : null]} keyboardShouldPersistTaps="handled">{hero}{children}</ScrollView>
         : <View style={styles.fixed}>{children}</View>}
       {footer}
     </View>

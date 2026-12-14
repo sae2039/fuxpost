@@ -204,6 +204,10 @@ export const ru: Dictionary = {
   'profile.reminders': 'Напоминания по умолчанию',
   'profile.security': 'Безопасность и конфиденциальность',
   'profile.data': 'Данные',
+  'profile.tabAccount': 'Аккаунт',
+  'profile.tabApp': 'Приложение',
+  'profile.tabAi': 'ИИ',
+  'profile.tabSafety': 'Защита',
 
   'backup.title': 'Резервная копия',
   'backup.setUp': 'Настроить автоматическое копирование',

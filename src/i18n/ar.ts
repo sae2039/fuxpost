@@ -204,6 +204,10 @@ export const ar: Dictionary = {
   'profile.reminders': 'التذكيرات الافتراضية',
   'profile.security': 'الأمان والخصوصية',
   'profile.data': 'البيانات',
+  'profile.tabAccount': 'الحساب',
+  'profile.tabApp': 'التطبيق',
+  'profile.tabAi': 'الذكاء',
+  'profile.tabSafety': 'الحماية',
 
   'backup.title': 'النسخ الاحتياطي',
   'backup.setUp': 'إعداد النسخ الاحتياطي التلقائي',

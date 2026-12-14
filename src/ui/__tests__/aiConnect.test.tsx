@@ -22,6 +22,7 @@ const answerFetch = (status: number, content: unknown): typeof fetch =>
 const openAssistant = async (deps: TestAppDeps) => {
   await renderApp(deps);
   await fireEvent.press(await screen.findByLabelText('Profil'));
+  await fireEvent.press(await screen.findByLabelText('KI'));
   await fireEvent.press(await screen.findByText('KI verbinden'));
   return within(await screen.findByTestId('screen-aiConnect'));
 };
@@ -107,6 +108,7 @@ describe('AI error in the profile', () => {
     const deps = await seededDeps({ settings: { aiConnection: { provider: 'openai', model: 'gpt-5.4-mini', baseUrl: null }, aiLastError: AI_ERROR_MESSAGES.auth } });
     await renderApp(deps);
     await fireEvent.press(await screen.findByLabelText('Profil'));
+    await fireEvent.press(await screen.findByLabelText('KI'));
     const p = within(await screen.findByTestId('screen-profile'));
     expect(p.getByText(AI_ERROR_MESSAGES.auth)).toBeTruthy();
     expect(p.queryByText('Verbunden')).toBeNull();
@@ -115,6 +117,7 @@ describe('AI error in the profile', () => {
     const deps = await seededDeps({ settings: { language: 'en', aiConnection: { provider: 'openai', model: 'gpt-5.4-mini', baseUrl: null }, aiLastError: 'ai.auth' } });
     await renderApp(deps);
     await fireEvent.press(await screen.findByLabelText('Profile'));
+    await fireEvent.press(await screen.findByLabelText('AI'));
     const p = within(await screen.findByTestId('screen-profile'));
     expect(p.getByText(en['ai.auth'])).toBeTruthy();
     expect(p.queryByText('ai.auth')).toBeNull();
