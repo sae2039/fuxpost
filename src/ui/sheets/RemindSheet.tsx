@@ -60,7 +60,7 @@ export const RemindSheet = ({ letterId }: { letterId: string }) => {
 
   if (!due) {
     return (
-      <BottomSheet title={t('letter.remind')} onClose={close} testID="sheet-remind">
+      <BottomSheet title={t('letter.remind')} fuxi="deadline" onClose={close} testID="sheet-remind">
         <BodyText muted>{t('remind.noDue')}</BodyText>
         <View style={styles.chips}>
           {QUICK.map((q) => <Chip key={q.kind} label={t(q.label)} onPress={() => void quick(q.kind)} />)}
@@ -70,7 +70,7 @@ export const RemindSheet = ({ letterId }: { letterId: string }) => {
   }
 
   return (
-    <BottomSheet title={t('letter.remind')} onClose={close} testID="sheet-remind">
+    <BottomSheet title={t('letter.remind')} fuxi="deadline" onClose={close} testID="sheet-remind">
       {SLOTS.map((s) => {
         const at = addDays(due, s.offset);
         at.setHours(REMINDER_HOUR, 0, 0, 0);

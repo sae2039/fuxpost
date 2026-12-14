@@ -159,3 +159,17 @@ describe('explanation language', () => {
     expect(picker.getByLabelText('فارسی').props.accessibilityState?.selected).toBe(true);
   });
 });
+
+describe('Fuxi gallery', () => {
+  it('opens from the profile, shows 15 variants and copies / saves the SVG', async () => {
+    const deps = await seededDeps();
+    const p = await openProfile(deps);
+    await fireEvent.press(p.getByText('Fuxi-Galerie'));
+    const g = within(await screen.findByTestId('screen-fuxi-gallery'));
+    expect(g.getAllByText('SVG kopieren')).toHaveLength(15);
+    await fireEvent.press(g.getByLabelText('1. Postbote unterwegs: SVG kopieren'));
+    await waitFor(() => expect(deps.output.calls.some((c) => c.kind === 'copy' && c.arg.startsWith('<svg'))).toBe(true));
+    await fireEvent.press(g.getByLabelText('15. App-Icon: als .svg-Datei speichern'));
+    await waitFor(() => expect(deps.output.calls.some((c) => c.kind === 'svg' && c.arg.startsWith('fuxi-appicon|<svg'))).toBe(true));
+  });
+});

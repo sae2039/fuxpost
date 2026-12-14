@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { render, screen } from '@testing-library/react-native';
 import { Fuxi } from '../icons/Fuxi';
-import { FuxiFamily } from '../icons/FuxiFamily';
+import { FUXI_GALLERY, FUXI_LABEL, FUXI_MOODS, fuxiSvg, appIconSvg } from '../icons/fuxiArt';
 
 const ROOT = path.resolve(__dirname, '../../..');
 
@@ -18,13 +18,30 @@ const pngSize = (file: string): { w: number; h: number } => {
 };
 
 describe('Fuxi moods', () => {
-  it.each(['hero', 'reading', 'guard', 'sad'] as const)('stimmung_%s_hat_eigenes_label', async (mood) => {
+  it.each([...FUXI_MOODS, 'guard', 'sad'] as const)('stimmung_%s_hat_eigenes_label', async (mood) => {
     await render(<Fuxi mood={mood} />);
-    expect(screen.getByLabelText({ hero: 'Fuxi hält deinen Brief im Blick', reading: 'Fuxi liest deinen Brief', guard: 'Fuxi hält Wache', sad: 'Fuxi ist traurig' }[mood])).toBeTruthy();
+    expect(screen.getByLabelText(FUXI_LABEL[mood])).toBeTruthy();
   });
-  it('familie_mit_babyfuchs_und_brief', async () => {
-    await render(<FuxiFamily size={120} />);
-    expect(screen.getByLabelText('Fuxi und sein Baby bringen einen Brief')).toBeTruthy();
+  it('labels_sind_verschieden', () => {
+    expect(new Set(FUXI_MOODS.map((m) => FUXI_LABEL[m])).size).toBe(15);
+  });
+});
+
+describe('Fuxi SVG art', () => {
+  it('galerie_hat_15_verschiedene_varianten', () => {
+    expect(FUXI_GALLERY).toHaveLength(15);
+    expect(new Set(FUXI_GALLERY.map((g) => g.id)).size).toBe(15);
+    expect(new Set(FUXI_GALLERY.map((g) => g.svg)).size).toBe(15);
+  });
+  it.each(FUXI_GALLERY.map((g) => [g.id, g.svg] as const))('%s_ist_eigenstaendiges_svg_im_postboten_stil', (_id, svg) => {
+    expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
+    expect(svg.endsWith('</svg>')).toBe(true);
+    for (const part of ['#F26B1D', '#2E6BD9', '#FFF4EA']) expect(svg).toContain(part);
+  });
+  it('app_icon_ist_svg_mit_und_ohne_hintergrund', () => {
+    expect(appIconSvg({ background: true, scale: 0.7 })).toContain('<rect width="1024"');
+    expect(appIconSvg({ background: false, scale: 0.6 })).not.toContain('<rect width="1024"');
+    expect(fuxiSvg('hero')).toContain('aria-label="Fuxi bringt deinen Brief"');
   });
 });
 

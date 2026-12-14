@@ -5,13 +5,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/useTheme';
 import { Icon } from '../icons/Icon';
 import { TYPE } from '../theme/tokens';
+import { Fuxi } from '../icons/Fuxi';
+import type { FuxiMood } from '../icons/fuxiArt';
 import { useDirection, useT } from '../i18n';
 
 /**
  * Shows content in a bottom sheet; tapping the backdrop or the close button closes it.
  * @param props Title, close action, test id and children.
  */
-export const BottomSheet = ({ title, onClose, testID, children }: { title: string; onClose: () => void; testID?: string; children: React.ReactNode }) => {
+export const BottomSheet = ({ title, onClose, testID, fuxi, children }: { title: string; onClose: () => void; testID?: string; fuxi?: FuxiMood; children: React.ReactNode }) => {
   const c = useTheme();
   const t = useT();
   const direction = useDirection();
@@ -22,6 +24,7 @@ export const BottomSheet = ({ title, onClose, testID, children }: { title: strin
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={t('common.close')} accessibilityRole="button" />
         <View testID={testID} style={[styles.sheet, { backgroundColor: c.bg, paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.header}>
+            {fuxi ? <Fuxi mood={fuxi} size={48} /> : null}
             <Text style={[styles.title, { color: c.text }]} accessibilityRole="header">{title}</Text>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common.closeSheet')} style={styles.close}>
               <Icon name="close" color={c.text} />

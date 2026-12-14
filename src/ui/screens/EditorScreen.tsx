@@ -151,6 +151,7 @@ export const EditorScreen = ({ route, navigation }: Props) => {
     <Screen
       testID="screen-editor"
       title={t('editor.title')}
+      fuxi="reply"
       onBack={() => navigation.goBack()}
       right={<Badge text={t('editor.badge')} tone="info" />}
       footer={<FooterBar><Button grow label={t('editor.send')} icon="send" disabled={!canSend} onPress={() => openSheet({ kind: 'send', outgoing: { ...draft, letterId }, layout })} /></FooterBar>}

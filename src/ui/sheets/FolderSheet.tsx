@@ -40,7 +40,7 @@ export const FolderSheet = ({ letterId }: { letterId: string }) => {
   };
 
   return (
-    <BottomSheet title={t('folders.title')} onClose={close} testID="sheet-folder">
+    <BottomSheet title={t('folders.title')} fuxi="sort" onClose={close} testID="sheet-folder">
       <BodyText>{t('folders.suggest', { name: folderLabel(letter.folder) })}</BodyText>
       <Button label={t('folders.yes')} icon="check" onPress={() => void choose(letter.folder)} />
       <View style={styles.chips}>

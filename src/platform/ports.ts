@@ -34,6 +34,10 @@ export type DocumentOutputPort = {
   printHtml(html: string): Promise<void>;
   htmlToPdf(html: string): Promise<string>;
   share(path: string): Promise<void>;
+  /** Puts text on the clipboard. */
+  copyText(text: string): Promise<void>;
+  /** Writes an SVG file and opens the share sheet so it can be saved (name without extension). */
+  saveSvg(name: string, svg: string): Promise<void>;
   email(to: string | null, subject: string, attachmentPath: string): Promise<void>;
 };
 

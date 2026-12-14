@@ -25,7 +25,7 @@ export const AdvertisingSheet = ({ letterId }: { letterId: string }) => {
   const keep = () => act((d) => keepAdvertising(d, letterId), 'Behalten als Info');
 
   return (
-    <BottomSheet title="Werbung erkannt" onClose={close} testID="sheet-advertising">
+    <BottomSheet title="Werbung erkannt" fuxi="bike" onClose={close} testID="sheet-advertising">
       <BodyText>Sieht nach Werbung aus – wegwerfen und nicht archivieren?</BodyText>
       <Button label="Wegwerfen" icon="trash" variant="danger" onPress={() => void discard()} />
       <Button label="Trotzdem behalten" variant="secondary" onPress={() => void keep()} />

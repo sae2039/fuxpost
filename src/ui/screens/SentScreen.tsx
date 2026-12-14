@@ -8,10 +8,10 @@ import { formatGerman, formatTime } from '../../domain/dates';
 import type { RootStackParamList } from '../navigation/types';
 import { Screen, Card } from '../components/Screen';
 import { Button } from '../components/Button';
-import { Icon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import { useRootNavigation } from '../navigation/rootNavigation';
+import { Fuxi } from '../icons/Fuxi';
 import { useT } from '../i18n';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sent'>;
@@ -39,7 +39,7 @@ export const SentScreen = ({ route }: Props) => {
   return (
     <Screen testID="screen-sent" title={t('send.title')}>
       <View style={styles.center}>
-        <View style={[styles.circle, { backgroundColor: c.traffic.green.bg }]}><Icon name="check" size={44} color={c.traffic.green.fg} strokeWidth={2.8} /></View>
+        <Fuxi mood="express" size={132} />
         <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{`${past.charAt(0).toUpperCase()}${past.slice(1)} & protokolliert`}</Text>
         <Text style={[styles.small, { color: c.muted }]}>Das Versandprotokoll liegt im Archiv unter „Gesendet“.</Text>
       </View>
@@ -60,7 +60,6 @@ export const SentScreen = ({ route }: Props) => {
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', gap: 10, marginTop: 32 },
-  circle: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 24, fontWeight: '800', textAlign: 'center' },
   small: { fontSize: TYPE.small, textAlign: 'center' },
   row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6 },

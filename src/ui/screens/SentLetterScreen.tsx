@@ -35,7 +35,7 @@ export const SentLetterScreen = ({ route, navigation }: Props) => {
   const thread = letter ? buildThread({ letter, letters, drafts: sent }) : buildFreeThread({ draft: record, letters, drafts: sent, senderNames });
 
   return (
-    <Screen testID="screen-sent-letter" title={record.subject || t('sentLetter.title')} onBack={() => navigation.goBack()}>
+    <Screen testID="screen-sent-letter" title={record.subject || t('sentLetter.title')} onBack={() => navigation.goBack()} fuxi="archive">
       <SmallText>{`${t('sentLetter.meta', { to: record.to, date: `${formatGerman(at)} · ${formatTime(at)}` })}\n${SEND_WAY_LABEL[record.way]}`}</SmallText>
       <LetterPreview
         layout={record.layout}

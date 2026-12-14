@@ -31,7 +31,7 @@ export const SenderProfileSheet = ({ onDone }: { onDone: () => void }) => {
   };
 
   return (
-    <BottomSheet title="Dein Absender für den Brief (einmalig)" onClose={close} testID="sheet-sender-profile">
+    <BottomSheet title="Dein Absender für den Brief (einmalig)" fuxi="reply" onClose={close} testID="sheet-sender-profile">
       <BodyText muted>Fuxi setzt diese Angaben oben in deinen Brief. Du fragst das nur einmal – ändern kannst du es im Profil.</BodyText>
       <TextField label="Dein Name" value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} autoComplete="name" />
       <TextField label="Straße und Hausnummer" value={form.street} onChangeText={(v) => setForm({ ...form, street: v })} autoComplete="street-address" />

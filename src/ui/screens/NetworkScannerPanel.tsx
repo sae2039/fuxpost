@@ -53,7 +53,7 @@ export const NetworkScannerPanel = ({ onPage, onClose }: { onPage: (path: string
   };
 
   return (
-    <Screen testID="screen-network-scanner" title={t('network.title')} onBack={onClose}>
+    <Screen testID="screen-network-scanner" title={t('network.title')} onBack={onClose} fuxi="scan">
       <SmallText>{t('network.hint')}</SmallText>
       {busy ? <Card><ActivityIndicator color={c.accent} /><SmallText>{t('network.scanning')}</SmallText></Card> : null}
       {error ? <ErrorText>{error}</ErrorText> : null}

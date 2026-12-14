@@ -15,6 +15,7 @@ import { NewLetterScreen } from '../screens/NewLetterScreen';
 import { EditorScreen } from '../screens/EditorScreen';
 import { SentScreen } from '../screens/SentScreen';
 import { AiConnectScreen } from '../screens/AiConnectScreen';
+import { FuxiGalleryScreen } from '../screens/FuxiGalleryScreen';
 import { ScanScreen } from '../screens/ScanScreen';
 import { SentLetterScreen } from '../screens/SentLetterScreen';
 
@@ -48,5 +49,6 @@ export const RootNavigator = () => (
     <Stack.Screen name="Sent" component={SentScreen} options={{ gestureEnabled: false }} />
     <Stack.Screen name="SentLetter" component={SentLetterScreen} />
     <Stack.Screen name="AiConnect" component={AiConnectScreen} />
+    <Stack.Screen name="FuxiGallery" component={FuxiGalleryScreen} />
   </Stack.Navigator>
 );

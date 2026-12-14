@@ -82,7 +82,7 @@ export const ReplyScreen = ({ route, navigation }: Props) => {
   };
 
   return (
-    <Screen testID="screen-reply" title={t('letter.reply')} onBack={back}>
+    <Screen testID="screen-reply" title={t('letter.reply')} onBack={back} fuxi="reply">
       <Text style={[styles.small, { color: c.muted }]}>{`An ${sender?.name ?? 'Absender'} · ${letter.title}`}</Text>
       {!option ? (
         <>

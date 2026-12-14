@@ -4,6 +4,7 @@ import { ScrollView, Text, View, StyleSheet, type ViewStyle } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
+import type { FuxiMood } from '../icons/fuxiArt';
 import { ScreenHeader } from './ScreenHeader';
 import { useDirection } from '../i18n';
 
@@ -15,6 +16,8 @@ type ScreenProps = {
   onBack?: () => void;
   /** Element on the right of the header. */
   right?: React.ReactNode;
+  /** Fuxi pose that belongs to this area; shown small in the header. */
+  fuxi?: FuxiMood;
   footer?: React.ReactNode;
   /** false for pages that manage their own scrolling (camera). */
   scroll?: boolean;
@@ -25,13 +28,13 @@ type ScreenProps = {
  * Full page with theme background, shared header and a scrolling body.
  * @param props Test id, header parts, footer, children.
  */
-export const Screen = ({ testID, title, onBack, right, footer, scroll = true, children }: ScreenProps) => {
+export const Screen = ({ testID, title, onBack, right, fuxi, footer, scroll = true, children }: ScreenProps) => {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const direction = useDirection();
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top, direction }}>
-      {title !== undefined ? <ScreenHeader title={title} onBack={onBack} right={right} /> : null}
+      {title !== undefined ? <ScreenHeader title={title} onBack={onBack} right={right} fuxi={fuxi} /> : null}
       {scroll
         ? <ScrollView contentContainerStyle={[styles.content, footer ? styles.withFooter : null]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
         : <View style={styles.fixed}>{children}</View>}

@@ -33,7 +33,7 @@ export const ImportSheet = () => {
   };
 
   return (
-    <BottomSheet title={t('import.title')} onClose={close} testID="sheet-import">
+    <BottomSheet title={t('import.title')} fuxi="scan" onClose={close} testID="sheet-import">
       <BodyText muted>{t('import.hint')}</BodyText>
       <Button label={t('import.camera')} icon="camera" onPress={() => { close(); nav.openScan(); }} />
       <Button label={t('import.pdf')} icon="fileText" variant="secondary" onPress={() => void capture('PDF', () => deps.picker.pickPdf())} />
