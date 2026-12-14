@@ -169,7 +169,7 @@ const stamp = (): string => {
   }
   return `<rect x="6" y="6" width="148" height="148" fill="${CREAM}"/>${holes}<rect x="20" y="20" width="120" height="120" fill="${FOX_NAVY}"/><rect x="24" y="24" width="112" height="112" fill="none" stroke="${FOX_ORANGE}" stroke-width="1.6"/>`
     + `<g transform="translate(30 24) scale(.64)">${lowPolyHead('appicon', false)}<path d="M40 84 L69 93 L61 100 L45 95Z M120 84 L91 93 L99 100 L115 95Z" fill="${FOX_NAVY}"/><path d="M52 92 L63 94.5 M108 92 L97 94.5" stroke="${CYAN}" stroke-width="2.6" stroke-linecap="round"/></g>`
-    + `<rect x="40" y="122" width="80" height="7" rx="3.5" fill="${CAP}"/>`;
+    + `<text x="80" y="132" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="11" letter-spacing="2" fill="${CREAM}">FUXPOST</text>`;
 };
 
 /** Fuxi without background on a 160 × 160 grid: low-poly fox head in a dark postal jacket. */
