@@ -46,7 +46,7 @@ const placeAndDate = (p: Profile, date: Date): string => {
 };
 
 /** How the sender block at the top looks. */
-type HeaderForm = 'bar' | 'line' | 'plain' | 'side' | 'center' | 'right' | 'frame';
+export type HeaderForm = 'bar' | 'line' | 'plain' | 'side' | 'center' | 'right' | 'frame';
 
 /** Look of one styled layout: font, colours, sizes and the form of the header. */
 type LayoutStyle = { header: HeaderForm; font: string; accent: string; ink: string; size: string; margin: string; spacing: string };
@@ -96,6 +96,17 @@ const header = (style: LayoutStyle, p: Profile): string => {
   return `<div class="head"><div class="name">${name}</div><div class="contact">${contact}</div></div>`;
 };
 
+/** Extra CSS of the sender block (class head) per header form. */
+const HEAD_CSS: Record<HeaderForm, (accent: string) => string> = {
+  bar: () => '',
+  plain: () => '',
+  side: () => '',
+  line: (a) => `border-bottom: 0.6pt solid ${a}; padding-bottom: 4mm;`,
+  center: (a) => `text-align: center; border-bottom: 0.6pt solid ${a}; padding-bottom: 4mm;`,
+  right: (a) => `text-align: right; border-bottom: 0.6pt solid ${a}; padding-bottom: 4mm;`,
+  frame: (a) => `text-align: center; border: 0.8pt solid ${a}; padding: 4mm;`,
+};
+
 /**
  * CSS of a styled layout.
  * @param s Layout style.
@@ -107,8 +118,8 @@ body { margin: 0; font-family: ${s.font}; color: ${s.ink}; background: #FFFFFF; 
 .bar .name { font-size: 20pt; font-weight: bold; }
 .bar .contact { font-size: 9pt; margin-top: 2mm; }
 .page { padding: ${s.header === 'bar' ? '14mm 20mm 0 25mm' : s.margin}; ${s.header === 'side' ? `border-left: 3pt solid ${s.accent}; margin-left: 12mm; min-height: ${paperMm(paper).height - 47}mm;` : ''} }
-.head { ${s.header === 'center' || s.header === 'frame' ? 'text-align: center;' : ''} ${s.header === 'right' ? 'text-align: right;' : ''} ${s.header === 'line' || s.header === 'center' || s.header === 'right' ? `border-bottom: 0.6pt solid ${s.accent}; padding-bottom: 4mm;` : ''} ${s.header === 'frame' ? `border: 0.8pt solid ${s.accent}; padding: 4mm;` : ''} margin-bottom: 8mm; }
-.head .name { font-size: ${s.header === 'center' ? '17pt' : '15pt'}; font-weight: bold; ${s.header === 'center' ? 'letter-spacing: 0.6pt;' : ''} }
+.head { ${HEAD_CSS[s.header](s.accent)} margin-bottom: 8mm; }
+.head .name { ${s.header === 'center' ? 'font-size: 17pt; letter-spacing: 0.6pt;' : 'font-size: 15pt;'} font-weight: bold; }
 .head .contact { font-size: 8.5pt; color: ${s.accent}; margin-top: 1.5mm; }
 .from { font-size: 9pt; color: #5B6475; line-height: 1.4; }
 .to { margin-top: 10mm; min-height: 28mm; line-height: 1.4; }

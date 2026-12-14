@@ -1,9 +1,9 @@
 /** @file LetterPreview.tsx — Always-light paper preview of a letter in one of the ten layouts; mirrors renderLetterHtml of the PDF. */
 import React, { useState } from 'react';
-import { Text, View, StyleSheet } from 'react-native';
+import { Text, View, StyleSheet, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { DraftContent, Profile } from '../../domain/types';
-import { DEFAULT_PAPER, LAYOUT_LOOK, MODERN_ACCENT, paperMm, type LetterLayout, type PaperFormat } from '../../domain/letterLayouts';
+import { DEFAULT_PAPER, LAYOUT_LOOK, MODERN_ACCENT, paperMm, type HeaderForm, type LetterLayout, type PaperFormat } from '../../domain/letterLayouts';
 import { formatGerman } from '../../domain/dates';
 import { SIGNATURE_BOX } from './SignaturePad';
 
@@ -111,6 +111,17 @@ const Minimal = ({ draft, profile, signaturePath, date, reference }: PreviewProp
   </View>
 );
 
+/** Extra look of the sender block per header form. */
+const HEAD_STYLE: Record<HeaderForm, (accent: string) => ViewStyle> = {
+  bar: (a) => ({ backgroundColor: a, marginHorizontal: -22, marginTop: -22, paddingHorizontal: 22, paddingTop: 16 }),
+  plain: () => ({}),
+  line: () => ({}),
+  side: () => ({}),
+  center: () => ({ alignItems: 'center' }),
+  right: () => ({ alignItems: 'flex-end' }),
+  frame: (a) => ({ borderWidth: 1, borderColor: a, padding: 8, alignItems: 'center' }),
+};
+
 /**
  * The other styled layouts (Klassisch, Elegant, Nordisch, Kompakt, Dezent, Akzentlinie, Formell): header form, accent colour and font come from LAYOUT_LOOK.
  * @param props Preview inputs.
@@ -119,13 +130,12 @@ const Styled = ({ layout, draft, profile, signaturePath, date, reference }: Prev
   const look = LAYOUT_LOOK[layout];
   const font = look.serif ? { fontFamily: 'serif' } : null;
   const contact = [profile.street, profile.city, profile.phone, profile.email].filter(Boolean).join(' · ');
-  const centered = look.header === 'center';
   return (
     <View testID={`preview-${layout}`} style={[styles.paper, look.header === 'side' ? { borderLeftWidth: 4, borderLeftColor: look.accent } : null]}>
       {look.header === 'plain' ? (
         <Text style={[styles.minimalSender, font]}>{[profile.name, profile.street, profile.city].filter(Boolean).join('\n')}</Text>
       ) : (
-        <View style={[styles.styledHead, { borderBottomColor: look.accent }, look.header === 'bar' ? { backgroundColor: look.accent, marginHorizontal: -22, marginTop: -22, paddingHorizontal: 22, paddingTop: 16 } : null, look.header === 'frame' ? { borderWidth: 1, borderColor: look.accent, padding: 8 } : null, centered || look.header === 'frame' ? { alignItems: 'center' } : null, look.header === 'right' ? { alignItems: 'flex-end' } : null]}>
+        <View style={[styles.styledHead, { borderBottomColor: look.accent }, HEAD_STYLE[look.header](look.accent)]}>
           <Text style={[styles.styledName, font, look.header === 'bar' ? { color: '#FFFFFF' } : null]}>{profile.name}</Text>
           <Text style={[styles.styledContact, { color: look.header === 'bar' ? '#FFFFFF' : look.accent }]}>{contact}</Text>
         </View>
