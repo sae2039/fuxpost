@@ -156,6 +156,28 @@ describe('layout picker', () => {
   });
 });
 
+describe('paper format', () => {
+  it('papier_im_editor_und_beim_senden', async () => {
+    const deps = await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile } });
+    await renderApp(deps);
+    await replyWithInstallments();
+    const editor = within(screen.getByTestId('screen-editor'));
+    await fireEvent.press(editor.getByLabelText('A3'));
+    await fireEvent.press(editor.getByLabelText('Querformat'));
+    await waitFor(async () => expect((await deps.repo.getSettings()).paper).toEqual({ size: 'a3', orientation: 'landscape' }));
+    await fireEvent.press(editor.getByText('Fertig – drucken oder senden'));
+    await fireEvent.press(within(await screen.findByTestId('sheet-send')).getByText('Als PDF teilen'));
+    await screen.findByTestId('screen-sent');
+    expect(deps.output.calls[0].arg).toContain('size: A3 landscape');
+  });
+  it('zwanzig_vorlagen_in_der_auswahl', async () => {
+    await renderApp(await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile } }));
+    await replyWithInstallments();
+    const editor = within(screen.getByTestId('screen-editor'));
+    for (const id of ['sachlich', 'business', 'magazin', 'rahmen', 'seitenband', 'tintenblau', 'waldgruen', 'weinrot', 'schreibmaschine', 'grossschrift']) expect(editor.getByTestId(`layout-${id}`)).toBeTruthy();
+  });
+});
+
 describe('F1 letter layouts', () => {
   it('previews and sends the modern layout', async () => {
     const deps = await seededDeps({ letters, senders: [makeSender()], settings: { profile: sampleProfile } });

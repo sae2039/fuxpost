@@ -124,6 +124,17 @@ describe('runBackup', () => {
 });
 
 describe('restoreBackup', () => {
+  it('paper_und_vorlage_im_backup', async () => {
+    const old = await phoneWithData();
+    await old.repo.saveSettings({ ...(await old.repo.getSettings()), letterLayout: 'magazin', paper: { size: 'a3', orientation: 'landscape' } });
+    const pw = await setUp(old);
+    const phone = await newPhoneSharing(old);
+    await restoreBackup(phone, GOOGLE, pw);
+    expect(await phone.repo.getSettings()).toMatchObject({ letterLayout: 'magazin', paper: { size: 'a3', orientation: 'landscape' } });
+  });
+  it('standard_papier_ohne_eintrag', async () => {
+    expect((await (await phoneWithData()).repo.getSettings()).paper).toEqual({ size: 'a4', orientation: 'portrait' });
+  });
   it('brings back letters, timeline, pages, profile, account and future reminders on a new phone', async () => {
     const old = await phoneWithData();
     await old.account.set({ email: 'ali@example.com', provider: 'email', hash: 'x', salt: 'y' });

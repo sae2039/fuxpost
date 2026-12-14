@@ -1,9 +1,9 @@
 /** @file LetterPreview.tsx — Always-light paper preview of a letter in one of the ten layouts; mirrors renderLetterHtml of the PDF. */
-import React from 'react';
+import React, { useState } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { DraftContent, Profile } from '../../domain/types';
-import { LAYOUT_LOOK, MODERN_ACCENT, type LetterLayout } from '../../domain/letterLayouts';
+import { DEFAULT_PAPER, LAYOUT_LOOK, MODERN_ACCENT, paperMm, type LetterLayout, type PaperFormat } from '../../domain/letterLayouts';
 import { formatGerman } from '../../domain/dates';
 import { SIGNATURE_BOX } from './SignaturePad';
 
@@ -17,6 +17,8 @@ type PreviewProps = {
   signaturePath: string | null;
   date: Date;
   reference: string | null;
+  /** Sheet format; the paper keeps its proportions (A4 upright when missing). */
+  paper?: PaperFormat;
 };
 
 /**
@@ -123,7 +125,7 @@ const Styled = ({ layout, draft, profile, signaturePath, date, reference }: Prev
       {look.header === 'plain' ? (
         <Text style={[styles.minimalSender, font]}>{[profile.name, profile.street, profile.city].filter(Boolean).join('\n')}</Text>
       ) : (
-        <View style={[styles.styledHead, { borderBottomColor: look.accent }, look.header === 'bar' ? { backgroundColor: look.accent, marginHorizontal: -22, marginTop: -22, paddingHorizontal: 22, paddingTop: 16 } : null, centered ? { alignItems: 'center' } : null]}>
+        <View style={[styles.styledHead, { borderBottomColor: look.accent }, look.header === 'bar' ? { backgroundColor: look.accent, marginHorizontal: -22, marginTop: -22, paddingHorizontal: 22, paddingTop: 16 } : null, look.header === 'frame' ? { borderWidth: 1, borderColor: look.accent, padding: 8 } : null, centered || look.header === 'frame' ? { alignItems: 'center' } : null, look.header === 'right' ? { alignItems: 'flex-end' } : null]}>
           <Text style={[styles.styledName, font, look.header === 'bar' ? { color: '#FFFFFF' } : null]}>{profile.name}</Text>
           <Text style={[styles.styledContact, { color: look.header === 'bar' ? '#FFFFFF' : look.accent }]}>{contact}</Text>
         </View>
@@ -138,18 +140,32 @@ const Styled = ({ layout, draft, profile, signaturePath, date, reference }: Prev
 };
 
 /**
- * Paper preview of the chosen layout.
- * @param props Layout, draft, profile, signature path, date and the letter reference.
+ * The chosen layout on its paper.
+ * @param props Preview inputs.
  */
-export const LetterPreview = (props: PreviewProps) => {
+const Sheet = (props: PreviewProps) => {
   if (props.layout === 'modern') return <Modern {...props} />;
   if (props.layout === 'minimal') return <Minimal {...props} />;
   if (props.layout !== 'din5008') return <Styled {...props} />;
   return <Din5008 {...props} />;
 };
 
+/**
+ * Paper preview of the chosen layout, as tall as the format asks for at least (A3 and across look different from A4 upright).
+ * @param props Layout, draft, profile, signature path, date, the letter reference and the paper format.
+ */
+export const LetterPreview = (props: PreviewProps) => {
+  const [width, setWidth] = useState(0);
+  const sheet = paperMm(props.paper ?? DEFAULT_PAPER);
+  return (
+    <View testID="preview-paper" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ minHeight: (width * sheet.height) / sheet.width }}>
+      <Sheet {...props} />
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
-  paper: { backgroundColor: '#FFFFFF', borderRadius: 8, borderWidth: 1, borderColor: '#E6DCD0', padding: 22, gap: 12, direction: 'ltr' },
+  paper: { flexGrow: 1, backgroundColor: '#FFFFFF', borderRadius: 8, borderWidth: 1, borderColor: '#E6DCD0', padding: 22, gap: 12, direction: 'ltr' },
   noPad: { padding: 0, overflow: 'hidden' },
   inner: { padding: 22, gap: 12 },
   returnLine: { fontSize: 9, color: MUTED, borderBottomWidth: 1, borderColor: '#C9CED8', alignSelf: 'flex-start', paddingBottom: 2 },

@@ -41,7 +41,7 @@ export const send = async (deps: ServiceDeps, draft: OutgoingLetter, way: SendWa
   const settings = await deps.repo.getSettings();
   const letter = draft.letterId ? await deps.repo.getLetter(draft.letterId) : null;
   const now = deps.clock.now();
-  const html = renderLetterHtml(layout, draft, settings.profile, settings.signaturePath, now, letter?.reference ?? null);
+  const html = renderLetterHtml(layout, draft, settings.profile, settings.signaturePath, now, letter?.reference ?? null, settings.paper);
   await deliver(deps, html, draft.subject, way);
 
   const record: SentDraft = { id: deps.ids.next(), letterId: letter?.id ?? null, way, to: draft.to.split('\n')[0], subject: draft.subject, body: draft.body, sentAt: now.toISOString(), layout };

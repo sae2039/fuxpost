@@ -11,6 +11,8 @@ import { TYPE } from '../theme/tokens';
 const LAYOUT_NAME: Record<LetterLayout, MessageKey> = {
   din5008: 'layout.din5008', modern: 'layout.modern', minimal: 'layout.minimal', klassisch: 'layout.klassisch', elegant: 'layout.elegant', nordisch: 'layout.nordisch',
   kompakt: 'layout.kompakt', dezent: 'layout.dezent', akzentlinie: 'layout.akzentlinie', formal: 'layout.formal',
+  sachlich: 'layout.sachlich', business: 'layout.business', magazin: 'layout.magazin', rahmen: 'layout.rahmen', seitenband: 'layout.seitenband', tintenblau: 'layout.tintenblau',
+  waldgruen: 'layout.waldgruen', weinrot: 'layout.weinrot', schreibmaschine: 'layout.schreibmaschine', grossschrift: 'layout.grossschrift',
 };
 
 /**
@@ -22,7 +24,8 @@ const Thumb = ({ layout }: { layout: LetterLayout }) => {
   return (
     <View style={[styles.paper, header === 'side' ? { borderLeftWidth: 4, borderLeftColor: accent } : null]}>
       {header === 'bar' ? <View style={[styles.bar, { backgroundColor: accent }]} /> : null}
-      {header === 'line' || header === 'center' ? <View style={[styles.headLine, { borderBottomColor: accent, alignItems: header === 'center' ? 'center' : 'flex-start' }]}><View style={[styles.name, { backgroundColor: accent }]} /></View> : null}
+      {header === 'frame' ? <View style={[styles.frame, { borderColor: accent }]}><View style={[styles.name, { backgroundColor: accent }]} /></View> : null}
+      {header === 'line' || header === 'center' || header === 'right' ? <View style={[styles.headLine, { borderBottomColor: accent, alignItems: header === 'center' ? 'center' : header === 'right' ? 'flex-end' : 'flex-start' }]}><View style={[styles.name, { backgroundColor: accent }]} /></View> : null}
       {header === 'plain' ? <View style={[styles.name, { backgroundColor: accent, marginTop: 4 }]} /> : null}
       <View style={styles.line} />
       <View style={[styles.line, styles.short]} />
@@ -70,6 +73,7 @@ const styles = StyleSheet.create({
   paper: { width: 52, height: 68, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D9DDE5', borderRadius: 3, padding: 5, gap: 4, overflow: 'hidden' },
   bar: { height: 9, marginHorizontal: -5, marginTop: -5 },
   headLine: { borderBottomWidth: 1, paddingBottom: 3 },
+  frame: { borderWidth: 1, padding: 2, alignItems: 'center' },
   name: { height: 4, width: 22, borderRadius: 2 },
   line: { height: 2, backgroundColor: '#C9CED8', borderRadius: 1 },
   short: { width: '60%' },

@@ -1,4 +1,4 @@
-/** @file EditorScreen.tsx — Letter editor: AI-draft badge, recipient/subject/text fields, four rewrite styles, ten layouts with preview, send button (spec W6–W8, K7–K9, F1). */
+/** @file EditorScreen.tsx — Letter editor: AI-draft badge, recipient/subject/text fields, four rewrite styles, twenty layouts and paper format with preview, send button (spec W6–W8, K7–K9, F1). */
 import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -18,6 +18,7 @@ import { useLetterData } from '../hooks';
 import { useT } from '../i18n';
 import type { MessageKey } from '../../i18n/translate';
 import { LayoutPicker } from '../components/LayoutPicker';
+import { PaperPicker } from '../components/PaperPicker';
 
 const STYLES: { style: DraftStyle; label: MessageKey }[] = [
   { style: 'standard', label: 'style.standard' },
@@ -35,10 +36,13 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Editor'>;
  */
 const LayoutChips = ({ layout, onChange }: { layout: LetterLayout; onChange: (l: LetterLayout) => void }) => {
   const t = useT();
+  const paper = useApp((s) => s.settings.paper);
+  const updateSettings = useApp((s) => s.updateSettings);
   return (
     <>
       <SmallText>{t('editor.layout')}</SmallText>
       <LayoutPicker layout={layout} onChange={onChange} />
+      <PaperPicker paper={paper} onChange={(p) => void updateSettings({ paper: p })} />
     </>
   );
 };
@@ -51,10 +55,11 @@ const PreviewPane = ({ layout, draft, today, reference }: { layout: LetterLayout
   const t = useT();
   const profile = useApp((s) => s.settings.profile);
   const signaturePath = useApp((s) => s.settings.signaturePath);
+  const paper = useApp((s) => s.settings.paper);
   const openSheet = useApp((s) => s.openSheet);
   return (
     <>
-      <LetterPreview layout={layout} draft={draft} profile={profile} signaturePath={signaturePath} date={today} reference={reference} />
+      <LetterPreview layout={layout} draft={draft} profile={profile} signaturePath={signaturePath} date={today} reference={reference} paper={paper} />
       <Button label={signaturePath ? t('editor.signatureChange') : t('editor.signatureAdd')} variant="ghost" icon="signature" onPress={() => openSheet({ kind: 'signature' })} />
       <SmallText>{t('editor.window')}</SmallText>
     </>

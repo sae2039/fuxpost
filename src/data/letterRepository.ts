@@ -53,6 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: null,
   explanationLanguage: null,
   letterLayout: 'din5008',
+  paper: { size: 'a4', orientation: 'portrait' },
 };
 
 type DataRow = { data: string };
