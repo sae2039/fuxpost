@@ -20,7 +20,7 @@ export const WriteScreen = () => {
   const open = useMemo(() => sortTodo(letters, today).filter((l) => l.status !== 'waiting_for_connection'), [letters, today.getTime()]);
 
   return (
-    <Screen testID="screen-write" title={t('tab.write')}>
+    <Screen testID="screen-write" title={t('tab.write')} fuxi="reply">
       <Button label={t('write.new')} icon="plus" onPress={() => nav.openNewLetter()} />
 
       <SectionTitle>{t('write.reply')}</SectionTitle>

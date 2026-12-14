@@ -4,13 +4,15 @@ import { Pressable, Text, View, StyleSheet } from 'react-native';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import { Icon } from '../icons/Icon';
+import { Fuxi } from '../icons/Fuxi';
+import type { FuxiMood } from '../icons/fuxiArt';
 import { useT } from '../i18n';
 
 /**
  * Page header.
  * @param props Title, back action (stacked pages only), right-hand element.
  */
-export const ScreenHeader = ({ title, onBack, right }: { title: string; onBack?: () => void; right?: React.ReactNode }) => {
+export const ScreenHeader = ({ title, onBack, right, fuxi }: { title: string; onBack?: () => void; right?: React.ReactNode; fuxi?: FuxiMood }) => {
   const c = useTheme();
   const t = useT();
   return (
@@ -21,6 +23,7 @@ export const ScreenHeader = ({ title, onBack, right }: { title: string; onBack?:
         </Pressable>
       ) : null}
       <Text accessibilityRole="header" numberOfLines={2} style={[onBack ? styles.title : styles.bigTitle, { color: c.text }]}>{title}</Text>
+      {fuxi ? <Fuxi mood={fuxi} size={44} /> : null}
       {right}
     </View>
   );

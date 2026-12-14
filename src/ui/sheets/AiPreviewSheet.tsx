@@ -27,7 +27,7 @@ export const AiPreviewSheet = ({ text, resolve }: { text: string; resolve: (ok: 
   };
 
   return (
-    <BottomSheet title="So geht dein Brief an die KI" onClose={() => answer(false)} testID="sheet-aiPreview">
+    <BottomSheet title="So geht dein Brief an die KI" fuxi="help" onClose={() => answer(false)} testID="sheet-aiPreview">
       <View style={styles.lead}>
         <Icon name="shield" color={c.accentText} />
         <View style={styles.leadText}>

@@ -85,7 +85,7 @@ export const NewLetterScreen = ({ route, navigation }: Props) => {
   };
 
   return (
-    <Screen testID="screen-new-letter" title={t('write.new')} onBack={back}>
+    <Screen testID="screen-new-letter" title={t('write.new')} onBack={back} fuxi="reply">
       {!template ? (
         <>
           <TextField label={t('newLetter.what')} value={description} onChangeText={setDescription} multiline placeholder={t('newLetter.placeholder')} />

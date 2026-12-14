@@ -9,6 +9,7 @@ import { Button } from '../components/Button';
 import { Icon, type IconName } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
+import { Fuxi } from '../icons/Fuxi';
 import { useT } from '../i18n';
 import { NetworkScannerPanel } from './NetworkScannerPanel';
 import { fitA4 } from './scanLayout';
@@ -82,7 +83,7 @@ const Viewfinder = ({ granted, onReady, onAllow }: { granted: boolean | null; on
     <View testID="scan-finder-area" style={styles.finderArea} onLayout={(e) => setArea(e.nativeEvent.layout)}>
       {granted === false ? (
         <Card>
-          <Icon name="camera" color={c.accentText} />
+          <Fuxi mood="scan" size={96} />
           <BodyText>{t('scan.permission')}</BodyText>
           <Button label={t('scan.allow')} icon="camera" onPress={onAllow} />
         </Card>
@@ -144,6 +145,7 @@ export const ScanScreen = ({ navigation }: Props) => {
     <Screen
       testID="screen-scan"
       title={t('scan.title')}
+      fuxi="scan"
       scroll={false}
       onBack={() => navigation.goBack()}
       footer={<FooterBar><Button grow label={done} icon="check" disabled={pages.length === 0} onPress={() => navigation.replace('Processing', { imagePaths: pages, source: 'Kamera' })} /></FooterBar>}

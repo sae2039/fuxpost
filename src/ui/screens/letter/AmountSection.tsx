@@ -1,6 +1,7 @@
 /** @file AmountSection.tsx — Amount part of the letter card: value, kind badge, quote, check badge and the transfer data (spec H2, H6, A5). */
 import React from 'react';
 import { Text, View } from 'react-native';
+import { Fuxi } from '../../icons/Fuxi';
 import type { Letter } from '../../../domain/types';
 import { formatEuro, paymentGuard } from '../../../domain/amount';
 import { Badge } from '../../components/Badge';
@@ -30,7 +31,7 @@ const TransferData = ({ letter }: { letter: Letter }) => {
   if (paymentGuard(letter) !== 'pay') return null;
   return (
     <View style={[styles.pay, { backgroundColor: c.bg }]}>
-      <Text style={[styles.small, { color: c.muted }]}>{t('letter.transfer')}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[styles.small, { flex: 1, color: c.muted }]}>{t('letter.transfer')}</Text><Fuxi mood="giro" size={48} /></View>
       {letter.iban ? <Text selectable style={[styles.body, { color: c.text }]}>{`IBAN: ${letter.iban}`}</Text> : null}
       {letter.paymentReference ? <Text selectable style={[styles.body, { color: c.text }]}>{`Verwendungszweck: ${letter.paymentReference}`}</Text> : null}
     </View>

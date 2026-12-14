@@ -61,7 +61,7 @@ export const OriginalSheet = ({ letterId }: { letterId: string }) => {
   if (pos < text.length) parts.push(text.slice(pos));
 
   return (
-    <BottomSheet title="Original-Brief" onClose={close} testID="sheet-original">
+    <BottomSheet title="Original-Brief" fuxi="reading" onClose={close} testID="sheet-original">
       {pages.map((p) => (
         <Image key={p.id} source={{ uri: p.imagePath }} accessibilityLabel={`Seite ${p.number}`} resizeMode="contain" style={[styles.page, { backgroundColor: c.card }]} />
       ))}

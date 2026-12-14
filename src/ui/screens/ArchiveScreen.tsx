@@ -140,7 +140,7 @@ export const ArchiveScreen = () => {
   const count = results.length + sentRows.length;
 
   return (
-    <Screen testID="screen-archive" title={t('tab.archive')}>
+    <Screen testID="screen-archive" title={t('tab.archive')} fuxi="archive">
       <SearchField query={query} onChange={setQuery} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         {folders.map((f) => (

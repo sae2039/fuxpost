@@ -13,7 +13,6 @@ import { Button, IconButton } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { TextField } from '../components/TextField';
 import { Fuxi } from '../icons/Fuxi';
-import { FuxiFamily } from '../icons/FuxiFamily';
 import { Icon, type IconName } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { useErrorText, useT } from '../i18n';
@@ -63,7 +62,7 @@ const ProviderList = ({ onPick }: { onPick: (p: AiProvider) => void }) => {
   return (
     <>
       <View style={styles.intro}>
-        <FuxiFamily size={150} />
+        <Fuxi mood="help" size={150} />
         <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Welche KI soll Fuxi nutzen?</Text>
         <BodyText muted>Du verbindest dein eigenes Konto. Namen, Anschrift, IBAN und Kennnummern ersetzt Fuxpost vorher auf dem Handy durch Platzhalter.</BodyText>
       </View>

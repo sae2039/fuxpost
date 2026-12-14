@@ -23,7 +23,7 @@ export const SenderSheet = ({ senderId }: { senderId: string }) => {
   const own = letters.filter((l) => l.senderId === senderId).sort((a, b) => b.receivedOn.localeCompare(a.receivedOn));
 
   return (
-    <BottomSheet title={sender.name} onClose={close} testID="sheet-sender">
+    <BottomSheet title={sender.name} fuxi="hero" onClose={close} testID="sheet-sender">
       <Card>
         <Text style={[styles.label, { color: c.muted }]}>Anschrift</Text>
         <Text selectable style={[styles.body, { color: c.text }]}>{sender.address || 'Keine Anschrift erkannt'}</Text>

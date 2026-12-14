@@ -39,7 +39,7 @@ export const SendSheet = ({ outgoing, layout }: { outgoing: OutgoingLetter; layo
   };
 
   return (
-    <BottomSheet title={t('send.title')} onClose={close} testID="sheet-send">
+    <BottomSheet title={t('send.title')} fuxi="mailbox" onClose={close} testID="sheet-send">
       <BodyText muted>{t('send.note')}</BodyText>
       {WAYS.map((w) => <Button key={w.way} label={t(w.label)} icon={w.icon} variant={w.way === 'pdf' ? 'primary' : 'secondary'} onPress={() => void go(w.way)} />)}
     </BottomSheet>

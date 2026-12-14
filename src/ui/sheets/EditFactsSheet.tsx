@@ -106,7 +106,7 @@ export const EditFactsSheet = ({ letterId }: { letterId: string }) => {
 
   const inputStyle = [styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.card }];
   return (
-    <BottomSheet title="Frist und Betrag prüfen" onClose={close} testID="sheet-edit-facts">
+    <BottomSheet title="Frist und Betrag prüfen" fuxi="deadline" onClose={close} testID="sheet-edit-facts">
       <Text style={[styles.label, { color: c.muted }]}>Frist</Text>
       <Quote text={letter.dueSource} />
       <TextInput value={due} onChangeText={setDue} placeholder="TT.MM.JJJJ" placeholderTextColor={c.muted} accessibilityLabel="Fristdatum" keyboardType="numbers-and-punctuation" style={inputStyle} />

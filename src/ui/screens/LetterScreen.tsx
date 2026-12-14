@@ -85,6 +85,7 @@ export const LetterScreen = (props: Props) => {
     <Screen
       testID="screen-letter"
       title={folderLabel(letter.folder)}
+      fuxi="reading"
       onBack={() => navigation.goBack()}
       right={<Icon name={folderIcon(letter.folder)} color={c.accentText} />}
       footer={<ActionBar letter={letter} />}

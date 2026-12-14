@@ -73,13 +73,17 @@ export class FakeBiometrics implements BiometricsPort {
 
 /** Output port that records print, PDF, share and mail calls. */
 export class FakeDocumentOutput implements DocumentOutputPort {
-  calls: { kind: 'print' | 'pdf' | 'share' | 'email'; arg: string }[] = [];
+  calls: { kind: 'print' | 'pdf' | 'share' | 'email' | 'copy' | 'svg'; arg: string }[] = [];
   /** Records a print. */
   async printHtml(html: string): Promise<void> { this.calls.push({ kind: 'print', arg: html }); }
   /** Records a PDF creation and returns a fake path. */
   async htmlToPdf(html: string): Promise<string> { this.calls.push({ kind: 'pdf', arg: html }); return 'file://letter.pdf'; }
   /** Records a share. */
   async share(path: string): Promise<void> { this.calls.push({ kind: 'share', arg: path }); }
+  /** Records a clipboard copy. */
+  async copyText(text: string): Promise<void> { this.calls.push({ kind: 'copy', arg: text }); }
+  /** Records a saved SVG as name|svg. */
+  async saveSvg(name: string, svg: string): Promise<void> { this.calls.push({ kind: 'svg', arg: `${name}|${svg}` }); }
   /** Records a mail. */
   async email(_to: string | null, subject: string, attachmentPath: string): Promise<void> { this.calls.push({ kind: 'email', arg: `${subject}|${attachmentPath}` }); }
 }

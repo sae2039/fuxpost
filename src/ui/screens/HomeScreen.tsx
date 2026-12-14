@@ -115,7 +115,7 @@ export const HomeScreen = () => {
       <SectionTitle>{t('home.todo')}</SectionTitle>
       {todo.length === 0 ? (
         <View style={styles.empty}>
-          <Fuxi mood="guard" size={88} />
+          <Fuxi mood="done" size={88} />
           <BodyText>{t('home.empty')}</BodyText>
         </View>
       ) : (

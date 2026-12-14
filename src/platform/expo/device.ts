@@ -3,6 +3,7 @@ import * as Notifications from 'expo-notifications';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import * as Clipboard from 'expo-clipboard';
 import * as MailComposer from 'expo-mail-composer';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
@@ -66,6 +67,18 @@ export const expoDocumentOutput: DocumentOutputPort = {
   /** Opens the share sheet for a PDF. */
   async share(path) {
     await Sharing.shareAsync(path, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
+  },
+  /** Copies text to the clipboard. */
+  async copyText(text) {
+    await Clipboard.setStringAsync(text);
+  },
+  /** Writes the SVG to the cache and opens the share sheet ("Save to Files" etc.). */
+  async saveSvg(name, svg) {
+    const file = new File(Paths.cache, `${name}.svg`);
+    if (file.exists) file.delete();
+    file.create();
+    file.write(svg);
+    await Sharing.shareAsync(file.uri, { mimeType: 'image/svg+xml', UTI: 'public.svg-image', dialogTitle: `${name}.svg` });
   },
   /** Opens the mail app with subject and PDF attachment. */
   async email(to, subject, attachmentPath) {

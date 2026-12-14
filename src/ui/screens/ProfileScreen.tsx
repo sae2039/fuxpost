@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { useRootNavigation } from '../navigation/rootNavigation';
 import { useApp } from '../../state/AppContext';
 import type { ReminderDefaults } from '../../domain/types';
 import { wipeEverything } from '../../services/dataReset';
@@ -63,6 +64,7 @@ export const ProfileScreen = () => {
   const openSheet = useApp((s) => s.openSheet);
   const showToast = useApp((s) => s.showToast);
   const run = useApp((s) => s.run);
+  const nav = useRootNavigation();
   const [pinSetup, setPinSetup] = useState(false);
   const [confirmWipe, setConfirmWipe] = useState(false);
 
@@ -77,7 +79,7 @@ export const ProfileScreen = () => {
   };
 
   return (
-    <Screen testID="screen-profile" title={t('tab.profile')}>
+    <Screen testID="screen-profile" title={t('tab.profile')} fuxi="help">
       <AccountSection />
       <SectionTitle>{t('profile.language')}</SectionTitle>
       <Card>
@@ -126,6 +128,12 @@ export const ProfileScreen = () => {
       <SwitchRow label={t('profile.hideAmounts')} detail={t('profile.hideAmountsHint')} value={settings.hideAmountsOnLockScreen} onChange={(v) => void updateSettings({ hideAmountsOnLockScreen: v })} />
 
       <BackupSection />
+
+      <SectionTitle>Fuxi</SectionTitle>
+      <Card>
+        <BodyText muted>Alle Fuxi-Zeichnungen als SVG: kopieren oder als Datei speichern.</BodyText>
+        <Button label="Fuxi-Galerie" variant="secondary" onPress={nav.openFuxiGallery} />
+      </Card>
 
       <SectionTitle>{t('profile.data')}</SectionTitle>
       <Card>

@@ -24,7 +24,7 @@ export const SignatureSheet = () => {
   };
 
   return (
-    <BottomSheet title="Unterschrift" onClose={close} testID="sheet-signature">
+    <BottomSheet title="Unterschrift" fuxi="reply" onClose={close} testID="sheet-signature">
       <BodyText muted>Unterschreibe mit dem Finger im Feld. Die Unterschrift bleibt auf deinem Handy.</BodyText>
       <SignaturePad onSave={(p) => void save(p)} />
     </BottomSheet>

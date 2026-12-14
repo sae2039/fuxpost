@@ -106,7 +106,7 @@ export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial
   const t = useT();
   const f = useRestoreForm(initial);
   return (
-    <Screen testID="screen-restore" title={t('restore.title')} onBack={onBack}>
+    <Screen testID="screen-restore" title={t('restore.title')} onBack={onBack} fuxi="archive">
       <BodyText muted>{hint ?? t('restore.hintCloud')}</BodyText>
       <View style={styles.chips}>
         {KINDS.map((k) => <Chip key={k} label={t(`restore.${k}`)} selected={f.kind === k} onPress={() => f.choose(k)} />)}

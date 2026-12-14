@@ -33,7 +33,7 @@ export const NotificationsSheet = () => {
   );
 
   return (
-    <BottomSheet title={t('home.notifications')} onClose={close} testID="sheet-notifications">
+    <BottomSheet title={t('home.notifications')} fuxi="horn" onClose={close} testID="sheet-notifications">
       <Card>
         <Text style={[styles.label, { color: c.muted }]}>{t('notifications.summary')}</Text>
         <Text style={[styles.summary, { color: c.text }]}>{dailySummary(letters)}</Text>

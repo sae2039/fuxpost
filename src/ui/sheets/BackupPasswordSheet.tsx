@@ -42,7 +42,7 @@ export const BackupPasswordSheet = ({ config }: { config: ProviderConfig | null 
   };
 
   return (
-    <BottomSheet title={t(config ? 'backup.passwordTitle' : 'backup.fileTitle')} onClose={close} testID="sheet-backupPassword">
+    <BottomSheet title={t(config ? 'backup.passwordTitle' : 'backup.fileTitle')} fuxi="guard" onClose={close} testID="sheet-backupPassword">
       <BodyText muted>{t('backup.passwordHint')}</BodyText>
       <PasswordFields password={password} repeat={repeat} onPassword={setPassword} onRepeat={setRepeat} label={t('backup.password')} repeatLabel={t('backup.passwordRepeat')} />
       {error ? <ErrorText>{error}</ErrorText> : null}
