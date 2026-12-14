@@ -10,7 +10,7 @@ import { TYPE } from '../theme/tokens';
 /** Height of the visible panel below the status bar. */
 const PANEL = 176;
 /** How far the first content card slides up over the panel. */
-export const BANNER_OVERLAP = 30;
+const BANNER_OVERLAP = 30;
 
 /**
  * Big page top with the title and a large Fuxi as part of the background.

@@ -3,8 +3,6 @@ import React from 'react';
 import { SvgXml } from 'react-native-svg';
 import { fuxiSvg, FUXI_LABEL, type FuxiLook, type FuxiMood } from './fuxiArt';
 
-export { FOX_ORANGE, FOX_NAVY } from './fuxiArt';
-
 /**
  * Draws Fuxi.
  * @param props mood, look (plain by default) and size in points.

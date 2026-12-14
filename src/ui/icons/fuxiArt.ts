@@ -10,8 +10,8 @@ export type FuxiLook = 'pure' | 'tile';
 /** The 15 gallery poses in the order of the design sheet. */
 export const FUXI_MOODS: readonly FuxiMood[] = ['hero', 'scan', 'reading', 'deadline', 'reply', 'sort', 'done', 'bike', 'mailbox', 'horn', 'archive', 'express', 'giro', 'help', 'appicon'];
 
-export const FOX_ORANGE = '#F26B1D';
-export const FOX_NAVY = '#1F2A44';
+const FOX_ORANGE = '#F26B1D';
+const FOX_NAVY = '#1F2A44';
 const CREAM = '#FFF4EA';
 const TILE = '#FFE9D6';
 const EAR_INNER = '#FFC7A6';
@@ -51,7 +51,7 @@ export const FUXI_LABEL: Record<FuxiMood, string> = {
 };
 
 /** Short names for the gallery (numbered like the design sheet). */
-export const FUXI_NAME: Record<FuxiMood, string> = {
+const FUXI_NAME: Record<FuxiMood, string> = {
   hero: 'Postbote unterwegs', scan: 'Brief scannen', reading: 'Brief verstehen', deadline: 'Frist im Blick', reply: 'Brief beantworten', sort: 'Post sortieren', done: 'Alles erledigt!',
   bike: 'Auf dem Postrad', mailbox: 'Brief einwerfen', horn: 'Posthorn blasen', archive: 'Im Archiv', express: 'Eilpost fliegen', giro: 'GiroCode prüfen', help: 'Beratung & Hilfe', appicon: 'App-Icon',
   guard: 'Wache', sad: 'Traurig',
@@ -120,6 +120,7 @@ const qr = (x: number, y: number): string => {
 };
 
 /** What Fuxi holds, shows or sits at; drawn over the body. */
+// fallow-ignore-next-line complexity
 const prop = (mood: FuxiMood): string => {
   switch (mood) {
     case 'hero': return `<g transform="rotate(-9 44 142)">${envelope(18, 126, 52, 34)}</g>${paw(24, 152)}${paw(64, 156)}`;
