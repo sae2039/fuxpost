@@ -9,6 +9,7 @@ import { wipeEverything } from '../../services/dataReset';
 import type { MessageKey } from '../../i18n/translate';
 import { Screen, Card, SectionTitle, BodyText } from '../components/Screen';
 import { SwitchRow } from '../components/Switch';
+import { SegmentTabs } from '../components/SegmentTabs';
 import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
 import { SIGNATURE_BOX } from '../components/SignaturePad';
@@ -65,6 +66,7 @@ export const ProfileScreen = () => {
   const showToast = useApp((s) => s.showToast);
   const run = useApp((s) => s.run);
   const nav = useRootNavigation();
+  const [tab, setTab] = useState<'account' | 'app' | 'ai' | 'safety'>('account');
   const [pinSetup, setPinSetup] = useState(false);
   const [confirmWipe, setConfirmWipe] = useState(false);
 
@@ -78,76 +80,90 @@ export const ProfileScreen = () => {
     void updateSettings({ lockEnabled: on });
   };
 
+  const tabs = [
+    { id: 'account', label: t('profile.tabAccount') },
+    { id: 'app', label: t('profile.tabApp') },
+    { id: 'ai', label: t('profile.tabAi') },
+    { id: 'safety', label: t('profile.tabSafety') },
+  ] as const;
+
   return (
     <Screen testID="screen-profile" title={t('tab.profile')} fuxi="help">
-      <AccountSection />
-      <SectionTitle>{t('profile.language')}</SectionTitle>
-      <Card>
-        <BodyText muted>{t('profile.languageHint')}</BodyText>
-        <LanguagePicker />
-      </Card>
-      <SectionTitle>{t('profile.explainLanguage')}</SectionTitle>
-      <Card>
-        <BodyText muted>{t('profile.explainLanguageHint')}</BodyText>
-        <LanguagePicker field="explanationLanguage" />
-      </Card>
+      <SegmentTabs tabs={tabs} value={tab} onChange={setTab} />
 
-      <SectionTitle>{t('editor.layout')}</SectionTitle>
-      <Card>
-        <LayoutPicker layout={settings.letterLayout} onChange={(l) => void updateSettings({ letterLayout: l })} />
-      </Card>
+      {tab === 'account' ? (
+        <>
+          <AccountSection />
+          <SenderForm />
+          <SectionTitle>{t('profile.signature')}</SectionTitle>
+          <Card>
+            {settings.signaturePath ? (
+              <View style={styles.signature}>
+                <Svg width="100%" height="100%" viewBox={`0 0 ${SIGNATURE_BOX.width} ${SIGNATURE_BOX.height}`}>
+                  <Path d={settings.signaturePath} fill="none" stroke="#1F2A44" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />
+                </Svg>
+              </View>
+            ) : <BodyText muted>{t('profile.noSignature')}</BodyText>}
+            <Button label={t('profile.drawSignature')} variant="secondary" icon="signature" onPress={() => openSheet({ kind: 'signature' })} />
+          </Card>
+        </>
+      ) : null}
 
-      <SenderForm />
+      {tab === 'app' ? (
+        <>
+          <SectionTitle>{t('profile.language')}</SectionTitle>
+          <Card>
+            <BodyText muted>{t('profile.languageHint')}</BodyText>
+            <LanguagePicker />
+          </Card>
+          <SectionTitle>{t('profile.explainLanguage')}</SectionTitle>
+          <Card>
+            <BodyText muted>{t('profile.explainLanguageHint')}</BodyText>
+            <LanguagePicker field="explanationLanguage" />
+          </Card>
+          <SectionTitle>{t('editor.layout')}</SectionTitle>
+          <Card>
+            <LayoutPicker layout={settings.letterLayout} onChange={(l) => void updateSettings({ letterLayout: l })} />
+          </Card>
+          <SectionTitle>{t('profile.appearance')}</SectionTitle>
+          <SwitchRow label={t('profile.dark')} value={settings.theme === 'dark'} onChange={(v) => void updateSettings({ theme: v ? 'dark' : 'light' })} />
+          <SectionTitle>{t('profile.reminders')}</SectionTitle>
+          {(Object.keys(REMINDER_LABEL) as (keyof ReminderDefaults)[]).map((k) => (
+            <SwitchRow key={k} label={t(REMINDER_LABEL[k])} detail={t('profile.at8')} value={settings.defaultReminders[k]} onChange={(v) => void updateSettings({ defaultReminders: { ...settings.defaultReminders, [k]: v } })} />
+          ))}
+          <SectionTitle>Fuxi</SectionTitle>
+          <Card>
+            <BodyText muted>Alle Fuxi-Zeichnungen als SVG: kopieren oder als Datei speichern.</BodyText>
+            <Button label="Fuxi-Galerie" variant="secondary" onPress={nav.openFuxiGallery} />
+          </Card>
+        </>
+      ) : null}
 
-      <AiConnectionSection />
+      {tab === 'ai' ? <AiConnectionSection /> : null}
 
-      <SectionTitle>{t('profile.signature')}</SectionTitle>
-      <Card>
-        {settings.signaturePath ? (
-          <View style={styles.signature}>
-            <Svg width="100%" height="100%" viewBox={`0 0 ${SIGNATURE_BOX.width} ${SIGNATURE_BOX.height}`}>
-              <Path d={settings.signaturePath} fill="none" stroke="#1F2A44" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />
-            </Svg>
-          </View>
-        ) : <BodyText muted>{t('profile.noSignature')}</BodyText>}
-        <Button label={t('profile.drawSignature')} variant="secondary" icon="signature" onPress={() => openSheet({ kind: 'signature' })} />
-      </Card>
-
-      <SectionTitle>{t('profile.appearance')}</SectionTitle>
-      <SwitchRow label={t('profile.dark')} value={settings.theme === 'dark'} onChange={(v) => void updateSettings({ theme: v ? 'dark' : 'light' })} />
-
-      <SectionTitle>{t('profile.reminders')}</SectionTitle>
-      {(Object.keys(REMINDER_LABEL) as (keyof ReminderDefaults)[]).map((k) => (
-        <SwitchRow key={k} label={t(REMINDER_LABEL[k])} detail={t('profile.at8')} value={settings.defaultReminders[k]} onChange={(v) => void updateSettings({ defaultReminders: { ...settings.defaultReminders, [k]: v } })} />
-      ))}
-
-      <SectionTitle>{t('profile.security')}</SectionTitle>
-      <SwitchRow label={t('profile.lock')} detail={t('profile.lockHint')} value={pinSetup || settings.lockEnabled} onChange={toggleLock} />
-      {pinSetup ? <PinSetup onDone={() => { setPinSetup(false); showToast(t('profile.pinSaved')); }} /> : null}
-      <SwitchRow label={t('profile.privacy')} detail={t('profile.privacyHint')} value={settings.privacyMode} onChange={(v) => void updateSettings({ privacyMode: v })} />
-      <SwitchRow label={t('profile.hideAmounts')} detail={t('profile.hideAmountsHint')} value={settings.hideAmountsOnLockScreen} onChange={(v) => void updateSettings({ hideAmountsOnLockScreen: v })} />
-
-      <BackupSection />
-
-      <SectionTitle>Fuxi</SectionTitle>
-      <Card>
-        <BodyText muted>Alle Fuxi-Zeichnungen als SVG: kopieren oder als Datei speichern.</BodyText>
-        <Button label="Fuxi-Galerie" variant="secondary" onPress={nav.openFuxiGallery} />
-      </Card>
-
-      <SectionTitle>{t('profile.data')}</SectionTitle>
-      <Card>
-        <BodyText muted>{t('profile.wipeHint')}</BodyText>
-        {!confirmWipe ? (
-          <Button label={t('profile.wipe')} variant="danger" icon="trash" onPress={() => setConfirmWipe(true)} />
-        ) : (
-          <>
-            <Text style={[styles.error, { color: c.traffic.red.fg }]}>{t('profile.wipeConfirm')}</Text>
-            <Button label={t('profile.wipeFinal')} variant="danger" icon="trash" onPress={() => void run(wipeEverything)} />
-            <Button label={t('common.cancel')} variant="ghost" onPress={() => setConfirmWipe(false)} />
-          </>
-        )}
-      </Card>
+      {tab === 'safety' ? (
+        <>
+          <SectionTitle>{t('profile.security')}</SectionTitle>
+          <SwitchRow label={t('profile.lock')} detail={t('profile.lockHint')} value={pinSetup || settings.lockEnabled} onChange={toggleLock} />
+          {pinSetup ? <PinSetup onDone={() => { setPinSetup(false); showToast(t('profile.pinSaved')); }} /> : null}
+          <SwitchRow label={t('profile.privacy')} detail={t('profile.privacyHint')} value={settings.privacyMode} onChange={(v) => void updateSettings({ privacyMode: v })} />
+          <SwitchRow label={t('profile.hideAmounts')} detail={t('profile.hideAmountsHint')} value={settings.hideAmountsOnLockScreen} onChange={(v) => void updateSettings({ hideAmountsOnLockScreen: v })} />
+          <BackupSection />
+          <SectionTitle>{t('profile.data')}</SectionTitle>
+          <Card>
+            <BodyText muted>{t('profile.wipeHint')}</BodyText>
+            {!confirmWipe ? (
+              <Button label={t('profile.wipe')} variant="danger" icon="trash" onPress={() => setConfirmWipe(true)} />
+            ) : (
+              <>
+                <Text style={[styles.error, { color: c.traffic.red.fg }]}>{t('profile.wipeConfirm')}</Text>
+                <Button label={t('profile.wipeFinal')} variant="danger" icon="trash" onPress={() => void run(wipeEverything)} />
+                <Button label={t('common.cancel')} variant="ghost" onPress={() => setConfirmWipe(false)} />
+              </>
+            )}
+          </Card>
+        </>
+      ) : null}
     </Screen>
   );
 };

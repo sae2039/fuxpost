@@ -204,6 +204,10 @@ export const tr: Dictionary = {
   'profile.reminders': 'Varsayılan hatırlatmalar',
   'profile.security': 'Güvenlik ve gizlilik',
   'profile.data': 'Veriler',
+  'profile.tabAccount': 'Hesap',
+  'profile.tabApp': 'Uygulama',
+  'profile.tabAi': 'YZ',
+  'profile.tabSafety': 'Güvenlik',
 
   'backup.title': 'Yedekleme',
   'backup.setUp': 'Otomatik yedeklemeyi kur',

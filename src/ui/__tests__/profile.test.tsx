@@ -10,9 +10,10 @@ import { strokesToPath } from '../components/SignaturePad';
  * Starts the app and opens the profile tab.
  * @param deps Test dependencies.
  */
-const openProfile = async (deps: Awaited<ReturnType<typeof seededDeps>>) => {
+const openProfile = async (deps: Awaited<ReturnType<typeof seededDeps>>, tab: 'Konto' | 'App' | 'KI' | 'Schutz' = 'Konto') => {
   await renderApp(deps);
   await fireEvent.press(await screen.findByLabelText('Profil'));
+  await fireEvent.press(await screen.findByLabelText(tab));
   return within(await screen.findByTestId('screen-profile'));
 };
 
@@ -94,9 +95,10 @@ describe('F1 profile', () => {
 
   it('writes every switch to the settings', async () => {
     const deps = await seededDeps();
-    const p = await openProfile(deps);
+    const p = await openProfile(deps, 'App');
     await fireEvent(p.getByLabelText('Dunkler Modus'), 'valueChange', true);
     await fireEvent(p.getByLabelText('7 Tage vorher'), 'valueChange', false);
+    await fireEvent.press(p.getByLabelText('Schutz'));
     await fireEvent(p.getByLabelText('Datenschutz-Modus'), 'valueChange', false);
     await fireEvent(p.getByLabelText('Beträge auf Sperrbildschirm ausblenden'), 'valueChange', true);
     await waitFor(async () => {
@@ -109,13 +111,13 @@ describe('F1 profile', () => {
   });
 
   it('explains the privacy mode with placeholders', async () => {
-    const p = await openProfile(await seededDeps());
+    const p = await openProfile(await seededDeps(), 'Schutz');
     expect(p.getByText('Name, Anschrift und sensible Nummern vor dem Senden auf dem Handy durch Platzhalter ersetzen')).toBeTruthy();
   });
 
   it('asks for the PIN twice when the lock is switched on without PIN', async () => {
     const deps = await seededDeps();
-    const p = await openProfile(deps);
+    const p = await openProfile(deps, 'Schutz');
     await fireEvent(p.getByLabelText('App-Sperre'), 'valueChange', true);
     await fireEvent.changeText(await p.findByLabelText('Neue PIN'), '1234');
     await fireEvent.changeText(p.getByLabelText('PIN wiederholen'), '1243');
@@ -132,7 +134,7 @@ describe('F1 profile', () => {
 
   it('deletes all data only after the second confirmation', async () => {
     const deps = await seededDeps({ letters: [makeLetter()], senders: [makeSender()] });
-    const p = await openProfile(deps);
+    const p = await openProfile(deps, 'Schutz');
     await fireEvent.press(p.getByText('Alle Daten löschen'));
     expect(await deps.repo.listLetters()).toHaveLength(1);
     await fireEvent.press(await p.findByText('Endgültig löschen'));
@@ -146,6 +148,7 @@ describe('explanation language', () => {
     const deps = await seededDeps();
     await renderApp(deps);
     await fireEvent.press(await screen.findByLabelText('Profil'));
+    await fireEvent.press(await screen.findByLabelText('App'));
     const picker = within(await screen.findByTestId('picker-explanationLanguage'));
     await fireEvent.press(picker.getByLabelText('فارسی'));
     await waitFor(async () => expect((await deps.repo.getSettings()).explanationLanguage).toBe('fa'));
@@ -155,6 +158,7 @@ describe('explanation language', () => {
     const deps = await seededDeps({ settings: { language: 'fa' } });
     await renderApp(deps);
     await fireEvent.press(await screen.findByLabelText(translate('fa', 'tab.profile')));
+    await fireEvent.press(await screen.findByLabelText(translate('fa', 'profile.tabApp')));
     const picker = within(await screen.findByTestId('picker-explanationLanguage'));
     expect(picker.getByLabelText('فارسی').props.accessibilityState?.selected).toBe(true);
   });
@@ -163,7 +167,7 @@ describe('explanation language', () => {
 describe('Fuxi gallery', () => {
   it('opens from the profile, shows 15 variants and copies / saves the SVG', async () => {
     const deps = await seededDeps();
-    const p = await openProfile(deps);
+    const p = await openProfile(deps, 'App');
     await fireEvent.press(p.getByText('Fuxi-Galerie'));
     const g = within(await screen.findByTestId('screen-fuxi-gallery'));
     expect(g.getAllByText('SVG kopieren')).toHaveLength(15);

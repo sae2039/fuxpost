@@ -33,7 +33,7 @@ describe('Fuxi SVG art', () => {
     expect(new Set(FUXI_GALLERY.map((g) => g.id)).size).toBe(15);
     expect(new Set(FUXI_GALLERY.map((g) => g.svg)).size).toBe(15);
   });
-  it.each(FUXI_GALLERY.map((g) => [g.id, g.svg] as const))('%s_ist_eigenstaendiges_svg_im_postboten_stil', (_id, svg) => {
+  it.each(FUXI_GALLERY.map((g) => [g.id, g.svg] as const))('%s_ist_eigenstaendiges_svg_im_modernen_stil', (_id, svg) => {
     expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
     expect(svg.endsWith('</svg>')).toBe(true);
     for (const part of ['#F26B1D', '#2E6BD9', '#FFF4EA']) expect(svg).toContain(part);
@@ -53,7 +53,7 @@ describe('app icon', () => {
   });
   it('adaptives_icon_android', () => {
     expect(app.expo.android?.adaptiveIcon?.foregroundImage).toBe('./assets/adaptive-icon.png');
-    expect(app.expo.android?.adaptiveIcon?.backgroundColor).toBe('#FFF4EA');
+    expect(app.expo.android?.adaptiveIcon?.backgroundColor).toBe('#2A3558');
     expect(pngSize('assets/adaptive-icon.png')).toEqual({ w: 1024, h: 1024 });
   });
   it('quelle_als_svg', () => {

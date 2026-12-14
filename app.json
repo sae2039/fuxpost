@@ -7,7 +7,7 @@
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#FFF4EA"
+      "backgroundColor": "#2A3558"
     },
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
@@ -28,7 +28,7 @@
       "package": "app.fuxpost",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FFF4EA"
+        "backgroundColor": "#2A3558"
       },
       "permissions": [
         "CAMERA",
