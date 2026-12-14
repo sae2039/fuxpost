@@ -53,7 +53,7 @@ describe('app icon', () => {
   });
   it('adaptives_icon_android', () => {
     expect(app.expo.android?.adaptiveIcon?.foregroundImage).toBe('./assets/adaptive-icon.png');
-    expect(app.expo.android?.adaptiveIcon?.backgroundColor).toBe('#FFF4EA');
+    expect(app.expo.android?.adaptiveIcon?.backgroundColor).toBe('#2A3558');
     expect(pngSize('assets/adaptive-icon.png')).toEqual({ w: 1024, h: 1024 });
   });
   it('quelle_als_svg', () => {

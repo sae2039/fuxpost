@@ -24,6 +24,7 @@ const GREEN = '#2BB673';
 const RED = '#E5484D';
 const WOOD = '#B9773E';
 const TEAR = '#7CC4F0';
+const STAMP_BG = '#2A3558';
 const CYAN = '#5AD1FF';
 const FUR_LIGHT = '#FF9A54';
 const FUR_DARK = '#C24A0C';
@@ -75,12 +76,12 @@ const eyes = (mood: FuxiMood): string => {
 
 /** Brows and the thin digital circuit line on the forehead; sad Fuxi gets raised inner brows and a tear. */
 const faceDetails = (mood: FuxiMood): string => {
-  const circuit = `<path d="M 80 46 V 60 L 88 68 H 100" fill="none" stroke="${CYAN}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="102" cy="68" r="2.6" fill="${CYAN}"/>`;
+  const circuit = '';
   if (mood === 'sad') {
     return circuit + `<path d="M 38 86 L 68 76" fill="none" stroke="${FOX_NAVY}" stroke-width="3.4" stroke-linecap="round"/><path d="M 122 86 L 92 76" fill="none" stroke="${FOX_NAVY}" stroke-width="3.4" stroke-linecap="round"/>`
       + `<path d="M 56 104 C 52 110, 52 115, 56 117 C 60 115, 60 110, 56 104 Z" fill="${TEAR}"/>`;
   }
-  return circuit + `<path d="M 36 78 L 70 88" fill="none" stroke="${FOX_NAVY}" stroke-width="3.2" stroke-linecap="round"/><path d="M 124 78 L 90 88" fill="none" stroke="${FOX_NAVY}" stroke-width="3.2" stroke-linecap="round"/>`;
+  return circuit;
 };
 
 const mouth = (mood: FuxiMood): string => {
@@ -149,27 +150,37 @@ const prop = (mood: FuxiMood): string => {
   }
 };
 
-/** Fuxi without background on a 160 × 160 grid: a sleek, angular fox in a dark postal jacket, a thin digital accent on the forehead. */
-const fox = (mood: FuxiMood): string => {
-  const defs = `<defs><linearGradient id="fuxi-fur" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${FUR_LIGHT}"/><stop offset="1" stop-color="${FOX_ORANGE}"/></linearGradient></defs>`;
-  const ears = `<path d="M 20 86 L 26 6 L 70 52 Z" fill="${FOX_ORANGE}"/><path d="M 140 86 L 134 6 L 90 52 Z" fill="${FUR_DARK}"/>`
-    + `<path d="M 31 62 L 32 22 L 56 48 Z" fill="${FOX_NAVY}"/><path d="M 129 62 L 128 22 L 104 48 Z" fill="${FOX_NAVY}"/>`;
-  const body = `<path d="M 10 164 L 26 140 L 62 128 L 80 150 L 98 128 L 134 140 L 150 164 Z" fill="${FOX_NAVY}"/>`
-    + `<path d="M 62 128 L 80 150 L 98 128" fill="none" stroke="${FOX_ORANGE}" stroke-width="3" stroke-linejoin="round"/>`
-    + `<path d="M 66 130 L 80 144 L 94 130 L 80 124 Z" fill="${CREAM}"/>`
-    + `<path d="M 26 140 L 62 128 M 134 140 L 98 128" stroke="${CAP}" stroke-width="3" stroke-linecap="round"/>`
-    + (NO_BAG.includes(mood) ? '' : `<path d="M 40 138 L 58 130 L 132 162 L 112 166 Z" fill="${CAP_DARK}"/>`)
-    + (NO_BAG.includes(mood) ? '' : `<rect x="98" y="138" width="42" height="28" rx="5" fill="${CAP}" stroke="${FOX_ORANGE}" stroke-width="2.5"/><path d="M 98 146 L 119 154 L 140 146" fill="none" stroke="${FOX_ORANGE}" stroke-width="2.5" stroke-linejoin="round"/>`);
-  const head = `<path d="M 22 84 L 40 52 L 80 44 L 120 52 L 138 84 L 112 122 L 80 140 L 48 122 Z" fill="url(#fuxi-fur)"/>`
-    + `<path d="M 80 44 L 120 52 L 138 84 L 112 122 L 80 140 Z" fill="${FUR_DARK}" fill-opacity="0.38"/>`
-    + `<path d="M 22 84 L 58 100 L 80 114 L 102 100 L 138 84 L 112 122 L 80 140 L 48 122 Z" fill="${CREAM}"/>`
-    + `<path d="M 80 114 L 102 100 L 138 84 L 112 122 L 80 140 Z" fill="#E9D6C4"/>`
-    + eyes(mood) + faceDetails(mood)
-    + `<path d="M 72 118 L 88 118 L 80 128 Z" fill="${FOX_NAVY}"/>` + mouth(mood);
-  return defs + ears + body + head + prop(mood);
+/** The low-poly head: ears and face as small triangles in orange shades; shared by the mascot and the stamp icon. */
+const lowPolyHead = (mood: FuxiMood, withDetails: boolean): string =>
+  `<path d="M20 86 L26 6 L70 52Z" fill="#FF8A3D"/><path d="M140 86 L134 6 L90 52Z" fill="#B8420A"/>`
+  + `<path d="M22 84 L40 52 L80 90Z" fill="#FF9A54"/><path d="M40 52 L80 44 L80 90Z" fill="#F77A2B"/><path d="M80 44 L120 52 L80 90Z" fill="#E4601B"/><path d="M120 52 L138 84 L80 90Z" fill="#CC4F10"/>`
+  + `<path d="M22 84 L58 100 L80 90Z" fill="#FFB073"/><path d="M138 84 L102 100 L80 90Z" fill="#D9843F"/><path d="M58 100 L80 114 L80 90Z" fill="#FFE2CC"/><path d="M102 100 L80 114 L80 90Z" fill="#F3CDB1"/>`
+  + `<path d="M22 84 L48 122 L58 100Z" fill="${CREAM}"/><path d="M138 84 L112 122 L102 100Z" fill="#E9D6C4"/><path d="M58 100 L48 122 L80 140 L80 114Z" fill="#FFEBDB"/><path d="M102 100 L112 122 L80 140 L80 114Z" fill="#EBD3BD"/>`
+  + (withDetails ? eyes(mood) + faceDetails(mood) : '')
+  + `<path d="M72 118 L88 118 L80 128Z" fill="${FOX_NAVY}"/>` + (withDetails ? mouth(mood) : '');
+
+/** The app icon: a postage stamp with perforated edge, the fox head and a blue value bar. */
+const stamp = (): string => {
+  let holes = '';
+  for (let i = 0; i < 8; i++) {
+    const p = 22 + i * 16.5;
+    holes += `<circle cx="${p}" cy="8" r="5" fill="${STAMP_BG}"/><circle cx="${p}" cy="152" r="5" fill="${STAMP_BG}"/><circle cx="8" cy="${p}" r="5" fill="${STAMP_BG}"/><circle cx="152" cy="${p}" r="5" fill="${STAMP_BG}"/>`;
+  }
+  return `<rect x="6" y="6" width="148" height="148" fill="${CREAM}"/>${holes}<rect x="20" y="20" width="120" height="120" fill="${FOX_NAVY}"/><rect x="24" y="24" width="112" height="112" fill="none" stroke="${FOX_ORANGE}" stroke-width="1.6"/>`
+    + `<g transform="translate(30 24) scale(.64)">${lowPolyHead('appicon', false)}<path d="M40 84 L69 93 L61 100 L45 95Z M120 84 L91 93 L99 100 L115 95Z" fill="${FOX_NAVY}"/><path d="M52 92 L63 94.5 M108 92 L97 94.5" stroke="${CYAN}" stroke-width="2.6" stroke-linecap="round"/></g>`
+    + `<rect x="40" y="122" width="80" height="7" rx="3.5" fill="${CAP}"/>`;
 };
 
-
+/** Fuxi without background on a 160 × 160 grid: low-poly fox head in a dark postal jacket. */
+const fox = (mood: FuxiMood): string => {
+  const body = `<path d="M10 164 L26 140 L62 128 L80 150 L98 128 L134 140 L150 164 Z" fill="${FOX_NAVY}"/>`
+    + `<path d="M62 128 L80 150 L98 128" fill="none" stroke="${FOX_ORANGE}" stroke-width="3" stroke-linejoin="round"/>`
+    + `<path d="M66 130 L80 144 L94 130 L80 124 Z" fill="${CREAM}"/>`
+    + `<path d="M26 140 L62 128 M134 140 L98 128" stroke="${CAP}" stroke-width="3" stroke-linecap="round"/>`
+    + (NO_BAG.includes(mood) ? '' : `<path d="M40 138 L58 130 L132 162 L112 166 Z" fill="${CAP_DARK}"/>`)
+    + (NO_BAG.includes(mood) ? '' : `<rect x="98" y="138" width="42" height="28" rx="5" fill="${CAP}" stroke="${FOX_ORANGE}" stroke-width="2.5"/><path d="M98 146 L119 154 L140 146" fill="none" stroke="${FOX_ORANGE}" stroke-width="2.5" stroke-linejoin="round"/>`);
+  return body + lowPolyHead(mood, true) + prop(mood);
+};
 
 /**
  * One drawing as SVG text.
@@ -177,10 +188,7 @@ const fox = (mood: FuxiMood): string => {
  */
 export const fuxiSvg = (mood: FuxiMood, look: FuxiLook = 'pure'): string => {
   const open = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="${FUXI_LABEL[mood]}">`;
-  if (mood === 'appicon') {
-    return `${open}<defs><clipPath id="fuxi-clip"><rect width="160" height="160" rx="36"/></clipPath></defs><rect width="160" height="160" rx="36" fill="${CREAM}" stroke="${FOX_ORANGE}" stroke-width="6"/>`
-      + `<g clip-path="url(#fuxi-clip)"><g transform="translate(-12 -6) scale(1.15)">${fox(mood)}</g></g><circle cx="128" cy="128" r="22" fill="${FOX_NAVY}" stroke="#FFFFFF" stroke-width="4"/><g transform="translate(112 118)">${envelope(0, 0, 32, 22).replace(`fill="${CREAM}" stroke="${FOX_NAVY}" stroke-width="2.5"`, 'fill="#FFFFFF" stroke="none"')}</g></svg>`;
-  }
+  if (mood === 'appicon') return `${open}${stamp()}</svg>`;
   if (look === 'tile') {
     return `${open}<defs><clipPath id="fuxi-clip"><rect width="160" height="160" rx="30"/></clipPath></defs><rect width="160" height="160" rx="30" fill="${TILE}"/><g clip-path="url(#fuxi-clip)"><g transform="translate(8 6) scale(0.9)">${fox(mood)}</g></g></svg>`;
   }
@@ -204,11 +212,10 @@ export const FUXI_GALLERY: readonly GalleryItem[] = FUXI_MOODS.map((mood, i) => 
  * @param options background = cream square (false = transparent, for the Android foreground); scale = share of the canvas the fox covers.
  */
 export const appIconSvg = ({ background, scale }: { background: boolean; scale: number }): string => {
-  const k = (1024 * scale) / 160;
-  // The drawing's visible content spans x 4–150 and y 14–166: centre that box on the canvas.
-  const x = 512 - 77 * k;
-  const y = 512 - 90 * k;
+  const k = (1024 * scale) / 148;
+  const x = 512 - 80 * k;
+  const y = 512 - 80 * k;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">`
-    + (background ? `<rect width="1024" height="1024" fill="${CREAM}"/>` : '')
-    + `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(4)})">${fox('hero')}</g></svg>`;
+    + (background ? `<rect width="1024" height="1024" fill="${STAMP_BG}"/>` : '')
+    + `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(4)})">${stamp()}</g></svg>`;
 };
