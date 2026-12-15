@@ -21,8 +21,7 @@ export const buildOriginalPdf = async (deps: ServiceDeps, letterId: string): Pro
   const pages = await deps.repo.listPages(letterId);
   const images: string[] = [];
   for (const p of pages) {
-    const readable = await deps.files.view(p.imagePath);
-    images.push(`<img src="data:image/jpeg;base64,${toBase64(await deps.files.read(readable))}" style="width:100%;page-break-after:always"/>`);
+    images.push(`<img src="data:image/jpeg;base64,${toBase64(await deps.files.read(p.imagePath))}" style="width:100%;page-break-after:always"/>`);
   }
   const html = `<html><head><style>@page{margin:0}body{margin:0}</style></head><body>${images.join('')}</body></html>`;
   return deps.output.htmlToPdf(html, DEFAULT_PAPER);

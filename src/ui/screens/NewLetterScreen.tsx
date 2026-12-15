@@ -48,7 +48,7 @@ const AiWriteButton = ({ description, tone }: { description: string; tone: Tone 
     setBusy(true);
     const draft = await run((d) => writeLetterWithAi(d, description, undefined, tone ?? undefined));
     setBusy(false);
-    if (draft) openEditor({ kind: 'ai', draft });
+    if (draft) openEditor({ kind: 'ai', draft, request: { description, tone: tone ?? undefined } });
   };
 
   return (

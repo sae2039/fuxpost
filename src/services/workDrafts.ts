@@ -53,7 +53,7 @@ export const reopenSentAsDraft = async (deps: ServiceDeps, sentId: string): Prom
  */
 export const regenerateDraft = async (deps: ServiceDeps, d: WorkDraft): Promise<DraftContent> => {
   if (d.source.kind !== 'ai' || !d.source.request) throw new CannotRegenerate();
-  return writeLetterWithAi(deps, d.source.request.description, d.source.request.reply);
+  return writeLetterWithAi(deps, d.source.request.description, d.source.request.reply, d.source.request.tone);
 };
 
 /**

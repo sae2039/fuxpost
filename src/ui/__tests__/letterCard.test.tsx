@@ -250,7 +250,7 @@ describe('S6 original view', () => {
     expect(await sheet.findByLabelText('Seite 1')).toBeTruthy();
     expect(sheet.getByLabelText('Seite 2')).toBeTruthy();
     expect(sheet.getAllByTestId('highlight').map((h) => h.props.children)).toContain('bis zum 18.11.2026 zu entrichten');
-    await fireEvent.press(sheet.getByText('Als PDF teilen'));
+    await fireEvent.press(sheet.getByText('Teilen'));
     await waitFor(() => expect(deps.output.calls.map((c) => c.kind)).toEqual(['pdf', 'share']));
   });
 });

@@ -1,10 +1,11 @@
 /** @file draftSource.ts — What a draft was made from (reply answers, new-letter fields or the AI), so the editor can rewrite it in another style. */
 import type { DraftContent, Letter, Profile, Sender } from '../domain/types';
 import { buildNewDraft, buildReplyDraft, type DraftStyle } from '../domain/draft';
+import type { Tone } from '../domain/tone';
 import type { NewTemplate, ReplyOption } from '../domain/templates';
 
 /** What the user asked the AI for, kept so the letter can be generated again. */
-export type AiRequest = { description: string; reply?: { title: string; text: string } };
+export type AiRequest = { description: string; reply?: { title: string; text: string }; tone?: Tone };
 
 /** Inputs of a reply, a new letter from a template, or a letter written by the AI. */
 export type DraftSource =

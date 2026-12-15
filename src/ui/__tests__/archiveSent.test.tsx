@@ -8,6 +8,7 @@ import type { TestAppDeps } from '../../state/testing/testAppDeps';
 const sendAndGoHome = async () => {
   await fireEvent.press(within(await screen.findByTestId('screen-editor')).getByText('Fertig – drucken oder senden'));
   await fireEvent.press(within(await screen.findByTestId('sheet-send')).getByText('Als PDF teilen'));
+  await fireEvent.press(await screen.findByText('Als gesendet ablegen'));
   await fireEvent.press(within(await screen.findByTestId('screen-sent')).getByText('Zur Startseite'));
 };
 
