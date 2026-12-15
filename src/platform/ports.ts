@@ -140,6 +140,8 @@ export type MirrorPort = {
   list(): Promise<string[]>;
   remove(name: string): Promise<void>;
   clear(): Promise<void>;
+  /** Last change of a file in milliseconds since epoch, or null when unknown; lets two mirrors tell which copy is newer. */
+  modifiedAt?(name: string): Promise<number | null>;
 };
 
 /** Hashing and random values. */

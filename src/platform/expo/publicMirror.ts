@@ -57,9 +57,18 @@ export const expoPublicMirror: MirrorPort = {
     const dir = await grantedFolder();
     if (dir) filesOf(dir).filter((f) => f.name === name).forEach((f) => f.delete());
   },
-  /** Deletes all files. */
+  /** Returns the last change of a file in ms, or null. */
+  async modifiedAt(name) {
+    const dir = await grantedFolder();
+    return (dir && filesOf(dir).find((f) => f.name === name)?.modificationTime) ?? null;
+  },
+  /** Deletes all files and forgets the grant, so a new account asks for the folder again (a revoked permission cannot be cleaned and is let go). */
   async clear() {
     const dir = await grantedFolder();
-    if (dir) filesOf(dir).forEach((f) => f.delete());
+    try {
+      if (dir) filesOf(dir).forEach((f) => f.delete());
+    } finally {
+      await SecureStore.deleteItemAsync(URI_NAME);
+    }
   },
 };

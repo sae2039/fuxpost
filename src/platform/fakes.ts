@@ -200,6 +200,10 @@ export class FakeBackupKey implements BackupKeyPort {
 /** Local mirror folder in memory. */
 export class FakeMirror implements MirrorPort {
   files = new Map<string, Uint8Array>();
+  /** Modification times (ms) a test sets by hand; missing = unknown. */
+  times = new Map<string, number>();
+  /** Returns the preset modification time or null. */
+  async modifiedAt(name: string): Promise<number | null> { return this.times.get(name) ?? null; }
   /** Stores a file. */
   async write(name: string, data: Uint8Array): Promise<void> { this.files.set(name, data); }
   /** Returns a file or null. */

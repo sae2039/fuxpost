@@ -282,6 +282,11 @@ export const expoMirror: MirrorPort = {
   async clear() {
     for (const e of mirrorDirectory().list()) e.delete();
   },
+  /** Returns the last change of a file in ms, or null. */
+  async modifiedAt(name) {
+    const f = new File(mirrorDirectory(), name);
+    return f.exists ? f.modificationTime ?? null : null;
+  },
 };
 
 /** Folder for temporary readable copies of encrypted page images. */

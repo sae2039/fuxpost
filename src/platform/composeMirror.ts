@@ -19,9 +19,13 @@ export const composeMirror = (primary: MirrorPort, secondary: MirrorPort): Mirro
     await primary.write(name, data);
     await optional(() => secondary.write(name, data), undefined);
   },
-  /** Reads from the private folder, else from the public one. */
+  /** Reads the newer copy when both folders have the file and can tell their age (an old system backup must not win over a newer public copy); otherwise the private one first. */
   async read(name) {
-    return (await primary.read(name)) ?? (await optional(() => secondary.read(name), null));
+    const own = await primary.read(name);
+    const other = await optional(() => secondary.read(name), null);
+    if (!own || !other) return own ?? other;
+    const [ownTime, otherTime] = await Promise.all([primary.modifiedAt?.(name) ?? null, optional(async () => secondary.modifiedAt?.(name) ?? null, null)]);
+    return ownTime !== null && otherTime !== null && otherTime > ownTime ? other : own;
   },
   /** Names of the files in either folder. */
   async list() {
@@ -32,9 +36,9 @@ export const composeMirror = (primary: MirrorPort, secondary: MirrorPort): Mirro
     await primary.remove(name);
     await optional(() => secondary.remove(name), undefined);
   },
-  /** Deletes all files in both folders. */
+  /** Deletes all files in both folders; a failure of the public folder is reported (after the private one is empty), because "Konto löschen" promises both are gone. */
   async clear() {
     await primary.clear();
-    await optional(() => secondary.clear(), undefined);
+    await secondary.clear();
   },
 });

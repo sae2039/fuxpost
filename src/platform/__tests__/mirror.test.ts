@@ -45,12 +45,30 @@ describe('composeMirror', () => {
     expect(await a.list()).toEqual([]);
     expect(await b.list()).toEqual([]);
   });
-  it('liest_trotz_ausfall_des_secondary', async () => {
+  it('liest_und_listet_trotz_ausfall_des_secondary', async () => {
     const a = new FakeMirror();
     await a.write('snapshot.fxb', bytes('1'));
     const m = composeMirror(a, brokenMirror());
     expect(await m.list()).toEqual(['snapshot.fxb']);
     expect(await m.read('snapshot.fxb')).not.toBeNull();
-    await expect(m.clear()).resolves.toBeUndefined();
+  });
+  it('clear_meldet_fehler_des_oeffentlichen_ordners_nach_dem_leeren_des_privaten', async () => {
+    const a = new FakeMirror();
+    await a.write('snapshot.fxb', bytes('1'));
+    await expect(composeMirror(a, brokenMirror()).clear()).rejects.toThrow('kein Zugriff');
+    expect(await a.list()).toEqual([]);
+  });
+  it('liest_den_neueren_stand_wenn_beide_ordner_die_datei_haben', async () => {
+    const a = new FakeMirror(); const b = new FakeMirror();
+    await a.write('snapshot.fxb', bytes('alt')); a.times.set('snapshot.fxb', 1000);
+    await b.write('snapshot.fxb', bytes('neu')); b.times.set('snapshot.fxb', 2000);
+    expect(new TextDecoder().decode((await composeMirror(a, b).read('snapshot.fxb'))!)).toBe('neu');
+    a.times.set('snapshot.fxb', 3000);
+    expect(new TextDecoder().decode((await composeMirror(a, b).read('snapshot.fxb'))!)).toBe('alt');
+  });
+  it('ohne_zeitangabe_gewinnt_der_private_ordner', async () => {
+    const a = new FakeMirror(); const b = new FakeMirror();
+    await a.write('snapshot.fxb', bytes('privat')); await b.write('snapshot.fxb', bytes('oeffentlich'));
+    expect(new TextDecoder().decode((await composeMirror(a, b).read('snapshot.fxb'))!)).toBe('privat');
   });
 });
