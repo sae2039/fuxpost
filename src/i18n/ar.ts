@@ -436,6 +436,7 @@ export const ar: Dictionary = {
   'revise.apply': 'اعتماد',
   'revise.discard': 'تجاهل',
   'revise.busy': 'Fuxi يراجع النص …',
+  'revise.working': 'FuxPost يعمل …',
   'revise.result': 'الرسالة بعد المراجعة',
   'tone.polite': 'مهذب',
   'tone.professional': 'احترافي',

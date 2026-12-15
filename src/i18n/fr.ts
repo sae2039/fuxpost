@@ -436,6 +436,7 @@ export const fr: Dictionary = {
   'revise.apply': 'Appliquer',
   'revise.discard': 'Ignorer',
   'revise.busy': 'Fuxi retravaille …',
+  'revise.working': 'FuxPost travaille …',
   'revise.result': 'Lettre retravaillée',
   'tone.polite': 'poli',
   'tone.professional': 'professionnel',

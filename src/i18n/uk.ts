@@ -436,6 +436,7 @@ export const uk: Dictionary = {
   'revise.apply': 'Застосувати',
   'revise.discard': 'Скасувати',
   'revise.busy': 'Fuxi редагує …',
+  'revise.working': 'FuxPost працює …',
   'revise.result': 'Виправлений лист',
   'tone.polite': 'ввічливо',
   'tone.professional': 'професійно',

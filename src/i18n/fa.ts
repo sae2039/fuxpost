@@ -436,6 +436,7 @@ export const fa: Dictionary = {
   'revise.apply': 'اعمال',
   'revise.discard': 'رد کردن',
   'revise.busy': 'فاکسی در حال بازنویسی است …',
+  'revise.working': 'FuxPost در حال کار است …',
   'revise.result': 'نامهٔ بازنویسی‌شده',
   'tone.polite': 'مؤدبانه',
   'tone.professional': 'حرفه‌ای',

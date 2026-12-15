@@ -16,6 +16,10 @@ import { UserError } from '../domain/userError';
 import { translate } from '../i18n/translate';
 import { SignInCancelled } from '../platform/ports';
 import { resolveLanguage, type Language } from '../i18n/languages';
+import type { Tone } from '../domain/tone';
+
+/** The AI's revision of a letter: who runs it (a draft id) and the proposal waiting for "Übernehmen". */
+export type ReviseState = { owner: string | null; result: { owner: string; body: string; tone?: Tone } | null };
 
 /** Quiet time after which the app locks again (spec P6, A5). */
 const RELOCK_AFTER_MS = 5 * 60_000;
@@ -97,6 +101,13 @@ export type AppState = {
   refreshWorkDrafts(): Promise<void>;
   showToast(message: string): void;
   clearToast(): void;
+  /** The running AI revision/regeneration and the proposal it left. */
+  revise: ReviseState;
+  /** Claims the single AI run for a draft; false when one is already running. Clears the old proposal. */
+  startRevise(owner: string): boolean;
+  /** Ends the run; a proposal is kept for the draft that started it. */
+  finishRevise(result?: { body: string; tone?: Tone }): void;
+  clearReviseResult(): void;
   openSheet(sheet: SheetState): void;
   closeSheet(): void;
   confirmSend(text: string): Promise<boolean>;
@@ -212,6 +223,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     locked: false,
     biometricsAvailable: false,
     toast: null,
+    revise: { owner: null, result: null },
     sheet: null,
     startLetterId: null,
     startOnScan: false,
@@ -255,6 +267,24 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     /** Hides the message. */
     clearToast() {
       set({ toast: null });
+    },
+
+    /** Claims the AI run in one step, so two taps before the next render start only one request. */
+    startRevise(owner) {
+      if (get().revise.owner !== null) return false;
+      set({ revise: { owner, result: null } });
+      return true;
+    },
+
+    /** Ends the AI run and keeps its proposal for the draft that asked. */
+    finishRevise(result) {
+      const owner = get().revise.owner;
+      set({ revise: { owner: null, result: owner && result ? { owner, ...result } : null } });
+    },
+
+    /** Drops the proposal (after "Übernehmen" or "Verwerfen"). */
+    clearReviseResult() {
+      set({ revise: { ...get().revise, result: null } });
     },
 
     /** Opens a bottom sheet (replaces an open one). */

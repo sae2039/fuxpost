@@ -93,9 +93,11 @@ const PreviewPane = ({ layout, draft, today, reference }: { layout: LetterLayout
 };
 
 type EditPaneProps = {
+  /** Id of the draft: the AI lock and proposal belong to it. */
+  draftId: string;
   draft: DraftContent; onChange: (d: DraftContent) => void; style: DraftStyle; onRewrite: ((s: DraftStyle) => void) | null;
   /** Writes the AI letter again from the stored request; null when there is none. */
-  onRegenerate: (() => void) | null; busy: boolean;
+  onRegenerate: (() => void) | null; busy: boolean; writing: boolean;
   /** Remembers the tone the AI used last, so "neu generieren" keeps it. */
   onTone: (tone: Tone) => void;
 };
@@ -104,13 +106,14 @@ type EditPaneProps = {
  * Fields An/Betreff/Brieftext, the four rewrite styles of template letters, or the AI tools (tone, new generation) of AI and own letters.
  * @param props Draft, change handler, current style, rewrite and regenerate handlers.
  */
-const EditPane = ({ draft, onChange, style, onRewrite, onRegenerate, busy, onTone }: EditPaneProps) => {
+const EditPane = ({ draftId, draft, onChange, style, onRewrite, onRegenerate, busy, writing, onTone }: EditPaneProps) => {
   const t = useT();
+  const working = useApp((s) => s.revise.owner === draftId);
   return (
     <>
       <TextField label={t('editor.to')} value={draft.to} onChangeText={(v) => onChange({ ...draft, to: v })} multiline />
       <TextField label={t('editor.subject')} value={draft.subject} onChangeText={(v) => onChange({ ...draft, subject: v })} />
-      <TextField label={t('editor.body')} value={draft.body} onChangeText={(v) => onChange({ ...draft, body: v })} multiline />
+      <TextField label={t('editor.body')} value={draft.body} onChangeText={(v) => onChange({ ...draft, body: v })} multiline busyLabel={working ? t('revise.working') : undefined} />
       {onRewrite ? (
         <>
           <SmallText>{t('editor.tone')}</SmallText>
@@ -120,8 +123,8 @@ const EditPane = ({ draft, onChange, style, onRewrite, onRegenerate, busy, onTon
         </>
       ) : (
         <>
-          <ReviseBar draft={draft} onApply={(revised, usedTone) => { onChange(revised); if (usedTone) onTone(usedTone); }} />
-          {onRegenerate ? <Button label={busy ? t('reply.customBusy') : 'Neu generieren (ersetzt den Text)'} icon="sparkle" variant="secondary" disabled={busy} onPress={onRegenerate} /> : null}
+          <ReviseBar owner={draftId} draft={draft} onApply={(revised, usedTone) => { onChange(revised); if (usedTone) onTone(usedTone); }} />
+          {onRegenerate ? <Button label={writing ? t('reply.customBusy') : 'Neu generieren (ersetzt den Text)'} icon="sparkle" variant="secondary" disabled={busy} onPress={onRegenerate} /> : null}
         </>
       )}
       <SmallText>{t('editor.note')}</SmallText>
@@ -231,20 +234,36 @@ const useLayoutChoice = (initial: LetterLayout | undefined) => {
 };
 
 /**
- * "Neu generieren": lets the AI write the letter again from the stored request and replaces the text.
+ * "Neu generieren": lets the AI write the letter again from the stored request and replaces the text; recipient and subject typed while it worked stay.
+ * Shares the one AI lock with "Korrigieren" and "Ton anpassen".
  * @param work The letter in progress. @param setDraft Receives the new text.
  */
 const useRegenerate = (work: WorkDraft, setDraft: (d: DraftContent) => void) => {
   const run = useApp((s) => s.run);
-  const [busy, setBusy] = useState(false);
+  const busy = useApp((s) => s.revise.owner !== null);
+  const startRevise = useApp((s) => s.startRevise);
+  const finishRevise = useApp((s) => s.finishRevise);
+  const [writing, setWriting] = useState(false);
+  const latest = useRef(work.content);
+  latest.current = work.content;
   const available = work.source.kind === 'ai' && Boolean(work.source.request);
   const regenerate = async () => {
-    setBusy(true);
-    const next = await run((d) => regenerateDraft(d, work));
-    setBusy(false);
-    if (next) setDraft(next);
+    if (!startRevise(work.id)) return;
+    const started = work.content;
+    setWriting(true);
+    let next: DraftContent | undefined;
+    try {
+      next = await run((d) => regenerateDraft(d, work));
+    } finally {
+      finishRevise();
+      setWriting(false);
+    }
+    if (next) {
+      const now = latest.current;
+      setDraft({ to: now.to === started.to ? next.to : now.to, subject: now.subject === started.subject ? next.subject : now.subject, body: next.body });
+    }
   };
-  return { busy, regenerate: available ? () => void regenerate() : null };
+  return { busy, writing, regenerate: available ? () => void regenerate() : null };
 };
 
 /**
@@ -291,7 +310,7 @@ export const EditorScreen = ({ route, navigation }: Props) => {
   const { layout, chooseLayout } = useLayoutChoice(startStored?.layout);
   const [preview, setPreview] = useState(false);
   const { ensureSaved, discard } = useDraftAutosave({ id: draftId, letterId, source, draft, layout, paper, style }, source.kind === 'ai');
-  const { busy, regenerate } = useRegenerate({ id: draftId, letterId, content: draft, layout, source, updatedAt: '' }, setDraft);
+  const { busy, writing, regenerate } = useRegenerate({ id: draftId, letterId, content: draft, layout, source, updatedAt: '' }, setDraft);
   useContinuedDraft(draftId, startStored, route.params.draftId, navigation.setParams);
 
   /** Stores the letter, then offers print, PDF and mail. */
@@ -323,7 +342,7 @@ export const EditorScreen = ({ route, navigation }: Props) => {
       <LayoutChips layout={layout} onChange={chooseLayout} />
       {preview
         ? <PreviewPane layout={layout} draft={draft} today={today} reference={reference} />
-        : <EditPane draft={draft} onChange={setDraft} onTone={setTone} style={style} onRewrite={rewrite} onRegenerate={regenerate} busy={busy} />}
+        : <EditPane draftId={draftId} draft={draft} onChange={setDraft} onTone={setTone} style={style} onRewrite={rewrite} onRegenerate={regenerate} busy={busy} writing={writing} />}
       <DeleteButton label="Entwurf löschen" question="Diesen Entwurf endgültig löschen?" onConfirm={() => void removeDraft()} />
     </Screen>
   );
