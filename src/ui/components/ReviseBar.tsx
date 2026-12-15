@@ -29,6 +29,7 @@ export const ReviseBar = ({ draft, onApply }: { draft: DraftContent; onApply: (r
 
   /** Asks the AI; without connection or text it explains what is missing. */
   const revise = async (mode: 'correct' | 'tone', tone?: Tone) => {
+    if (busy) return;
     if (!draft.body.trim()) { showToast(t('letter.emptyText')); return; }
     if (!connected) { setNeedAi(true); return; }
     setNeedAi(false);
@@ -54,7 +55,7 @@ export const ReviseBar = ({ draft, onApply }: { draft: DraftContent; onApply: (r
         <Card>
           <SmallText>{t('revise.result')}</SmallText>
           <BodyText>{result.body}</BodyText>
-          <Button label={t('revise.apply')} icon="check" onPress={() => { onApply(result); setResult(null); }} />
+          <Button label={t('revise.apply')} icon="check" onPress={() => { onApply({ ...draft, body: result.body }); setResult(null); }} />
           <Button label={t('revise.discard')} variant="ghost" onPress={() => setResult(null)} />
         </Card>
       ) : null}

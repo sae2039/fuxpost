@@ -75,6 +75,19 @@ describe('selbst schreiben', () => {
   });
 });
 
+describe('Übernehmen ersetzt nur den gezeigten Text', () => {
+  it('empfaenger_und_betreff_bleiben_wie_getippt', async () => {
+    const deps = await seededDeps({ settings: { profile: sampleProfile, aiConnection: CONNECTION, privacyMode: false } });
+    deps.ai.responses.letter_revision = { to: 'Andere Firma', subject: 'Anderer Betreff', body: 'Neuer Text' };
+    await writeOwn(deps);
+    await fireEvent.press(screen.getByText('Korrigieren'));
+    await fireEvent.press(await screen.findByText('Übernehmen'));
+    expect(screen.getByLabelText('Brieftext').props.value).toBe('Neuer Text');
+    expect(screen.getByLabelText('An (Empfänger)').props.value).toBe('Telefon AG');
+    expect(screen.getByLabelText('Betreff').props.value).toBe('Frage');
+  });
+});
+
 describe('Ton beim KI-Brief', () => {
   it('gewaehlter_ton_geht_an_die_ki', async () => {
     const deps = await seededDeps({ settings: { profile: sampleProfile, aiConnection: CONNECTION, privacyMode: false } });
