@@ -5,15 +5,14 @@ import type { BackupState, Letter, Sender, Settings, TimelineEvent } from '../do
 import type { Page, SentDraft } from '../data/letterRepository';
 import { DEFAULT_SETTINGS } from '../data/letterRepository';
 import { decryptBackup, encryptBackup, keyFromPassword, readBackupSalt } from '../domain/backupCrypto';
-import { keyFromRecoveryWords, unwrapKey, wrapKey } from '../domain/dataKey';
-import { validatePassword, hashPassword } from '../domain/account';
+import { validateBackupPin, hashPassword } from '../domain/account';
 import { UserError } from '../domain/userError';
 import { packBundle, unpackBundle } from '../domain/backupBundle';
 import type { ProviderConfig } from '../platform/ports';
 import { calcDueDate } from '../domain/dueDate';
 import { pushText } from '../domain/reminders';
 import { wipeEverything } from './dataReset';
-import { PAGE_PREFIX, RECOVERY_FILE, SNAPSHOT_FILE, syncMirror } from './mirrorService';
+import { PAGE_PREFIX, SNAPSHOT_FILE, syncMirror } from './mirrorService';
 import type { ServiceDeps } from './deps';
 import { AI_PROVIDERS, type AiConnection } from '../domain/aiConnection';
 
@@ -123,13 +122,14 @@ export const cloudHasBackup = async (deps: ServiceDeps, config: ProviderConfig):
 
 /**
  * Switches the automatic backup on: new salt, key from the password, first run. Replaces a backup in the same cloud.
- * @param deps Services. @param config Provider and target (WebDAV password only here). @param password Backup password (at least 8 characters).
+ * @param deps Services. @param config Provider and target (WebDAV password only here). @param password Backup PIN (four digits).
  */
 export const setupBackup = async (deps: ServiceDeps, config: ProviderConfig, password: string): Promise<BackupResult> => {
-  const invalid = validatePassword(password);
+  const invalid = validateBackupPin(password);
   if (invalid) throw new UserError(invalid);
   selectProvider(deps, config);
   const account = await deps.cloud.signIn();
+  await dropSealedPages(deps);
   const salt = deps.crypto.randomBytes(SALT_LENGTH);
   await deps.backupKey.set(await keyFromPassword(password, salt));
   if (config.provider === 'webdav' && config.webdavPassword) await deps.backupCredentials.setWebDavPassword(config.webdavPassword);
@@ -138,6 +138,15 @@ export const setupBackup = async (deps: ServiceDeps, config: ProviderConfig, pas
     webdavUrl: config.webdavUrl ?? null, webdavUser: config.webdavUser ?? null, lastBackupAt: null, lastError: null,
   });
   return runBackup(deps);
+};
+
+/**
+ * Removes the encrypted page images of the old key from the mirror and the cloud (a new PIN means a new key).
+ * @param deps Services.
+ */
+const dropSealedPages = async (deps: ServiceDeps): Promise<void> => {
+  for (const name of await deps.mirror.list()) await deps.mirror.remove(name);
+  for (const name of await deps.cloud.list()) if (name.startsWith(PAGE_PREFIX)) await deps.cloud.remove(name);
 };
 
 /**
@@ -150,7 +159,7 @@ const sealPage = async (deps: ServiceDeps, keys: KeySet, page: Page): Promise<Ui
 };
 
 /**
- * Writes the local mirror (snapshot, new page images, the backup key wrapped with the recovery key) and returns the sealed snapshot.
+ * Writes the local mirror (snapshot and new page images) and returns the sealed snapshot.
  * @param deps Services. @param keys Key and salt. @param snapshot Current snapshot.
  */
 const writeLocalMirror = async (deps: ServiceDeps, keys: KeySet, snapshot: Snapshot): Promise<Uint8Array> => {
@@ -163,8 +172,6 @@ const writeLocalMirror = async (deps: ServiceDeps, keys: KeySet, snapshot: Snaps
   }
   const snapshotBlob = seal(deps, keys, utf8ToBytes(JSON.stringify(snapshot)));
   files.push({ name: SNAPSHOT_FILE, data: snapshotBlob });
-  const lock = await deps.dataKeyStore.get();
-  if (lock) files.push({ name: RECOVERY_FILE, data: wrapKey(hexToBytes(lock.recoveryKey), keys.key, deps.crypto.randomBytes(NONCE_LENGTH)) });
   await syncMirror(deps, files, new Set(snapshot.pages.map((p) => pageFile(p.id))));
   return snapshotBlob;
 };
@@ -278,37 +285,21 @@ const usableConnection = async (deps: ServiceDeps, conn: AiConnection | null | u
 /** Fresh default settings (no shared object references). */
 const freshDefaultSettings = (): Settings => JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as Settings;
 
-/** What opens a backup: the backup password, or the 24 recovery words (only for the local mirror). */
-export type RestoreSecret = { password?: string; words?: string[] };
-
-/**
- * The backup key for a secret: derived from the password, or taken from the file the recovery key unwraps.
- * @param source Where the files are. @param secret Password or words. @param salt Salt from the snapshot header.
- */
-const backupKeyOf = async (source: FileSource, secret: RestoreSecret, salt: Uint8Array): Promise<Uint8Array> => {
-  if (secret.words) {
-    const wrapped = await source.download(RECOVERY_FILE);
-    if (!wrapped) throw new UserError('lock.wrongSecret');
-    return unwrapKey(keyFromRecoveryWords(secret.words), wrapped);
-  }
-  return keyFromPassword(secret.password ?? '', salt);
-};
-
 /**
  * Decrypts the snapshot and pages of a source, then replaces all local data; a wrong password changes nothing.
- * @param deps Services. @param source Cloud, mirror or bundle. @param secret Backup password or recovery words. @param backup New backup state for this phone.
+ * @param deps Services. @param source Cloud, mirror or bundle. @param password Backup PIN. @param backup New backup state for this phone.
  */
-const restoreFrom = async (deps: ServiceDeps, source: FileSource, secret: RestoreSecret, backup: (snapshot: Snapshot, salt: Uint8Array) => BackupState): Promise<{ letters: number; key: Uint8Array }> => {
+const restoreFrom = async (deps: ServiceDeps, source: FileSource, password: string, backup: (snapshot: Snapshot, salt: Uint8Array) => BackupState): Promise<{ letters: number; key: Uint8Array }> => {
   const blob = await source.download(SNAPSHOT_FILE);
   if (!blob) throw new NoBackupFound();
   const salt = readBackupSalt(blob);
-  const key = await backupKeyOf(source, secret, salt);
+  const key = await keyFromPassword(password, salt);
   const snap = JSON.parse(bytesToUtf8(decryptBackup(key, blob))) as Snapshot;
   const pages = await restorePages(deps, source, key, snap.pages);
 
   await wipeEverything(deps);
   await writeSnapshot(deps, snap, pages, backup(snap, salt));
-  await restoreAccount(deps, snap, secret.password ?? null);
+  await restoreAccount(deps, snap, password);
   await rescheduleReminders(deps, snap);
   return { letters: snap.letters.length, key };
 };
@@ -343,7 +334,7 @@ const saveSignedIn = async (deps: ServiceDeps): Promise<void> => {
 export const restoreBackup = async (deps: ServiceDeps, config: ProviderConfig, password: string): Promise<{ letters: number }> => {
   selectProvider(deps, config);
   const account = await deps.cloud.signIn();
-  const result = await restoreFrom(deps, deps.cloud, { password }, (snap, salt) => ({
+  const result = await restoreFrom(deps, deps.cloud, password, (snap, salt) => ({
     ...DEFAULT_SETTINGS.backup, enabled: true, provider: config.provider, account, salt: bytesToHex(salt), folderUri: config.folderUri ?? null,
     webdavUrl: config.webdavUrl ?? null, webdavUser: config.webdavUser ?? null, lastBackupAt: snap.createdAt,
   }));
@@ -354,10 +345,10 @@ export const restoreBackup = async (deps: ServiceDeps, config: ProviderConfig, p
 
 /**
  * Exports everything as one encrypted file (own salt and key from the password) and returns its path for sharing.
- * @param deps Services. @param password Password that protects the file (at least 8 characters).
+ * @param deps Services. @param password PIN that protects the file (four digits).
  */
 export const exportBackup = async (deps: ServiceDeps, password: string): Promise<string> => {
-  const invalid = validatePassword(password);
+  const invalid = validateBackupPin(password);
   if (invalid) throw new UserError(invalid);
   const salt = deps.crypto.randomBytes(SALT_LENGTH);
   const keys: KeySet = { key: await keyFromPassword(password, salt), salt };
@@ -376,7 +367,7 @@ export const exportBackup = async (deps: ServiceDeps, password: string): Promise
  */
 export const importBackup = async (deps: ServiceDeps, bytes: Uint8Array, password: string): Promise<{ letters: number }> => {
   const files = new Map(unpackBundle(bytes).map((f) => [f.name, f.data]));
-  const { letters } = await restoreFrom(deps, { download: async (name) => files.get(name) ?? null }, { password }, () => ({ ...DEFAULT_SETTINGS.backup }));
+  const { letters } = await restoreFrom(deps, { download: async (name) => files.get(name) ?? null }, password, () => ({ ...DEFAULT_SETTINGS.backup }));
   return { letters };
 };
 
@@ -391,11 +382,11 @@ export const disableBackup = async (deps: ServiceDeps): Promise<void> => {
 };
 
 /**
- * Restores from the local mirror after a reinstall (backup password or 24 words); the cloud backup settings of the snapshot stay off until the user signs in.
- * @param deps Services. @param secret Backup password or recovery words.
+ * Restores from the local mirror after a reinstall (backup PIN); the cloud backup settings of the snapshot stay off until the user signs in.
+ * @param deps Services. @param pin Backup PIN.
  */
-export const restoreFromMirror = async (deps: ServiceDeps, secret: RestoreSecret): Promise<{ letters: number }> => {
-  const { letters } = await restoreFrom(deps, { download: (name) => deps.mirror.read(name) }, secret, () => ({ ...DEFAULT_SETTINGS.backup }));
+export const restoreFromMirror = async (deps: ServiceDeps, pin: string): Promise<{ letters: number }> => {
+  const { letters } = await restoreFrom(deps, { download: (name) => deps.mirror.read(name) }, pin, () => ({ ...DEFAULT_SETTINGS.backup }));
   return { letters };
 };
 

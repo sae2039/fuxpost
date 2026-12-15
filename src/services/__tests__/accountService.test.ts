@@ -4,7 +4,7 @@ import { setupBackup } from '../backupService';
 import { wipeEverything } from '../dataReset';
 import { createServiceTestDeps } from '../testing/testDeps';
 
-const PASSWORD = 'geheim123';
+const PASSWORD = '1234';
 
 describe('Google sign-in', () => {
   it('needs a backup password for a new account without a cloud backup', async () => {
@@ -64,9 +64,9 @@ describe('Google sign-in', () => {
     expect(s.backup).toMatchObject({ enabled: true, provider: 'google', account: 'ali@example.com' });
     expect(deps.cloud.files.has('snapshot.fxb')).toBe(true);
   });
-  it('rejects a short backup password without creating the account', async () => {
+  it('rejects a bad backup PIN without creating the account', async () => {
     const deps = await createServiceTestDeps();
-    await expect(completeGoogleSignUp(deps, 'kurz')).rejects.toMatchObject({ key: 'auth.passwordShort' });
+    await expect(completeGoogleSignUp(deps, 'kurz')).rejects.toMatchObject({ key: 'auth.pinInvalid' });
     expect(deps.account.account).toBeNull();
   });
 });

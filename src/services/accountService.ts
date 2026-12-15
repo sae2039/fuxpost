@@ -1,13 +1,14 @@
 /** @file accountService.ts — The local account (no server): sign in with Google (fills the profile with the Google name), sign out; the Google sign-up also sets up the backup. */
-import { normalizeEmail, validatePassword } from '../domain/account';
+import { normalizeEmail, validateBackupPin } from '../domain/account';
 import { composeProfile } from '../domain/profile';
 import { UserError } from '../domain/userError';
 import type { ServiceDeps } from './deps';
 import { cloudHasBackup, setupBackup } from './backupService';
+import { hasLocalMirror } from './mirrorService';
 import type { ProviderConfig } from '../platform/ports';
 
-/** What the Google button leads to: straight in, a new backup password, or a restore of the existing backup. */
-export type GoogleResult = 'signedIn' | 'needsPassword' | 'needsRestore';
+/** What the Google button leads to: straight in, a new backup PIN, a restore from the cloud, or a restore from the local backup. */
+export type GoogleResult = 'signedIn' | 'needsPassword' | 'needsRestore' | 'needsLocalRestore';
 
 const GOOGLE: ProviderConfig = { provider: 'google' };
 
@@ -50,15 +51,16 @@ export const signInGoogle = async (deps: ServiceDeps): Promise<GoogleResult> => 
     return 'signedIn';
   }
   await prefillProfile(deps, email);
-  return (await cloudHasBackup(deps, GOOGLE)) ? 'needsRestore' : 'needsPassword';
+  if (await cloudHasBackup(deps, GOOGLE)) return 'needsRestore';
+  return (await hasLocalMirror(deps)) ? 'needsLocalRestore' : 'needsPassword';
 };
 
 /**
- * Finishes the first Google sign-in: creates the account, sets the backup password and switches the backup on in Google Drive.
- * @param deps Services. @param backupPassword New backup password.
+ * Finishes the first Google sign-in: creates the account, sets the backup PIN and switches the backup on in Google Drive.
+ * @param deps Services. @param backupPassword New backup PIN.
  */
 export const completeGoogleSignUp = async (deps: ServiceDeps, backupPassword: string): Promise<void> => {
-  const invalid = validatePassword(backupPassword);
+  const invalid = validateBackupPin(backupPassword);
   if (invalid) throw new UserError(invalid);
   deps.cloud.use(GOOGLE);
   const email = normalizeEmail(await deps.cloud.signIn());

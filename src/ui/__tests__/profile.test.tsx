@@ -115,23 +115,6 @@ describe('F1 profile', () => {
     expect(p.getByText('Name, Anschrift und sensible Nummern vor dem Senden auf dem Handy durch Platzhalter ersetzen')).toBeTruthy();
   });
 
-  it('asks for the PIN twice when the lock is switched on without PIN', async () => {
-    const deps = await seededDeps();
-    const p = await openProfile(deps, 'Schutz');
-    await fireEvent(p.getByLabelText('App-Sperre'), 'valueChange', true);
-    await fireEvent.changeText(await p.findByLabelText('Neue PIN'), '1234');
-    await fireEvent.changeText(p.getByLabelText('PIN wiederholen'), '1243');
-    await fireEvent.press(p.getByText('PIN speichern'));
-    expect(await p.findByText('Die PINs stimmen nicht überein.')).toBeTruthy();
-    await fireEvent.changeText(p.getByLabelText('PIN wiederholen'), '1234');
-    await fireEvent.press(p.getByText('PIN speichern'));
-    await waitFor(async () => {
-      const s = await deps.repo.getSettings();
-      expect(s.lockEnabled).toBe(true);
-      expect(s.pinHash).toBe('sha(salt1:1234)');
-    });
-  });
-
   it('deletes all data only after the second confirmation', async () => {
     const deps = await seededDeps({ letters: [makeLetter()], senders: [makeSender()] });
     deps.biometrics.succeeds = true;

@@ -142,8 +142,8 @@ export type Settings = {
   onboardingDone: boolean;
   theme: 'light' | 'dark';
   lockEnabled: boolean;
-  pinHash: string | null;
-  pinSalt: string | null;
+  /** Time of the last touch (ms since 1970); the app locks after five quiet minutes. */
+  lastActiveAt: number | null;
   privacyMode: boolean;
   hideAmountsOnLockScreen: boolean;
   pushEnabled: boolean;

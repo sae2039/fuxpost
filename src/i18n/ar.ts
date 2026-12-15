@@ -411,4 +411,7 @@ export const ar: Dictionary = {
   'restore.localButton': 'استرداد',
   'delete.pin': 'أدخل الرقم السري',
   'delete.pinOk': 'تأكيد',
+  'auth.pinInvalid': 'يجب أن يتكون الرقم السري من 4 أرقام بالضبط.',
+  'pin.notConfirmed': 'لم يتم التأكيد. لم يتغير الرقم السري.',
+  'lock.unlock': 'فتح القفل',
 };

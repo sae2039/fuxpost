@@ -411,4 +411,7 @@ export const tr: Dictionary = {
   'restore.localButton': 'Geri yükle',
   'delete.pin': 'PIN gir',
   'delete.pinOk': 'Onayla',
+  'auth.pinInvalid': 'PIN tam olarak 4 haneli olmalı.',
+  'pin.notConfirmed': 'Onaylanmadı. PIN değiştirilmedi.',
+  'lock.unlock': 'Kilidi aç',
 };

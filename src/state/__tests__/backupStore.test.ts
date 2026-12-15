@@ -3,7 +3,7 @@ import { createAppStore } from '../appStore';
 import { createTestDependencies, type TestAppDeps } from '../testing/testAppDeps';
 import { setupBackup } from '../../services/backupService';
 
-const PASSWORD = 'geheim123';
+const PASSWORD = '1234';
 
 const DELAY = 20;
 
@@ -86,7 +86,7 @@ describe('restoreFromCloud', () => {
   });
   it('restores, ends onboarding, signs in and opens unlocked', async () => {
     const old = await phoneWithBackup();
-    await old.deps.repo.saveSettings({ ...(await old.deps.repo.getSettings()), lockEnabled: true, pinSalt: 's', pinHash: 'sha(s:1234)' });
+    await old.deps.repo.saveSettings({ ...(await old.deps.repo.getSettings()), lockEnabled: true });
     const store0 = createAppStore(old.deps, { backupDelayMs: DELAY });
     await store0.getState().createSample();
     await store0.getState().backupNow();

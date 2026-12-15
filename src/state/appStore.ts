@@ -3,15 +3,13 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Letter, Sender, Settings, SetupStep, TimelineEvent } from '../domain/types';
 import type { SentDraft } from '../data/letterRepository';
 import { DEFAULT_SETTINGS } from '../data/letterRepository';
-import { hashPin, isValidPinFormat } from '../domain/pin';
+import { validateBackupPin } from '../domain/account';
 import { createSampleLetter } from '../domain/sampleLetter';
 import type { AppDeps } from './appDeps';
 import type { OutgoingLetter } from '../services/sendService';
 import type { LetterLayout } from '../domain/letterLayouts';
-import { runBackup, restoreBackup, setupBackup, importBackup, exportBackup, restoreFromMirror as restoreFromMirrorService, type RestoreSecret, type BackupResult } from '../services/backupService';
+import { runBackup, restoreBackup, setupBackup, importBackup, exportBackup, restoreFromMirror as restoreFromMirrorService, deleteCloudBackup, type BackupResult } from '../services/backupService';
 import { deleteAccountEverywhere } from '../services/accountDeletion';
-import { setupLock, resetPin, remainingLockSeconds, unlockWithPin as unlockKeyWithPin } from '../services/keyService';
-import { hasLocalMirror } from '../services/mirrorService';
 import { signInGoogle, completeGoogleSignUp, signOut, type GoogleResult } from '../services/accountService';
 import type { ProviderConfig, StoredAccount } from '../platform/ports';
 import { UserError } from '../domain/userError';
@@ -19,8 +17,11 @@ import { translate } from '../i18n/translate';
 import { SignInCancelled } from '../platform/ports';
 import { resolveLanguage, type Language } from '../i18n/languages';
 
-/** Time in the background after which the app locks again (spec P6). */
+/** Quiet time after which the app locks again (spec P6, A5). */
 const RELOCK_AFTER_MS = 5 * 60_000;
+
+/** The last touch is written at most this often. */
+const TOUCH_WRITE_MS = 10_000;
 
 /** Quiet time after the last change before the automatic backup runs. */
 const BACKUP_DELAY_MS = 5_000;
@@ -85,13 +86,6 @@ export type AppState = {
   startLetterId: string | null;
   /** True after the setup: the app opens on the scan page. */
   startOnScan: boolean;
-  backgroundSince: number | null;
-  /** The 24 recovery words to show once after a PIN was set; null when there is nothing to show. */
-  recoveryWords: string[] | null;
-  /** True when the wrapped data keys exist, i.e. a PIN is set (also when the settings hold no PIN hash). */
-  hasLockKeys: boolean;
-  /** True on a fresh install that still has a local backup in the app folder. */
-  localMirror: boolean;
   load(): Promise<void>;
   refresh(): Promise<void>;
   showToast(message: string): void;
@@ -105,19 +99,15 @@ export type AppState = {
   updateSettings(patch: Partial<Settings>): Promise<void>;
   finishOnboarding(startLetterId?: string | null, scan?: boolean): Promise<void>;
   createSample(): Promise<string>;
-  setPin(pin: string): Promise<boolean>;
-  unlockWithPin(pin: string): Promise<boolean>;
   unlockWithBiometrics(): Promise<boolean>;
-  /** Checks a PIN without unlocking (confirmations). */
-  verifyPin(pin: string): Promise<boolean>;
-  /** Seconds the PIN pad is locked after too many wrong tries. */
-  lockSeconds(): Promise<number>;
-  /** Hides the recovery words after the user saved them. */
-  dismissRecovery(): void;
-  /** Sets a new PIN after the 24 words (or the backup password) proved the owner; returns an error text or null. */
-  resetPinWith(secret: string, newPin: string): Promise<string | null>;
-  /** Leaves the local-restore page for the normal sign-in. */
-  skipLocalRestore(): void;
+  /** Notes a touch of the user; the time is written at most every 10 seconds. */
+  touch(): void;
+  /** Locks when more than five minutes passed since the last touch. */
+  checkIdleLock(): void;
+  /** Sets a new backup PIN after the system confirmation (fingerprint, Face ID or device lock); the backup is written again. */
+  changeBackupPin(pin: string): Promise<string | null>;
+  /** Forgotten PIN on a phone without data: deletes the old backup, then sets the new PIN. */
+  startOverWithNewPin(pin: string): Promise<string | null>;
   handleAppState(state: string): void;
   /** Runs a form action and returns its error text, or null. */
   form(action: () => Promise<void>): Promise<string | null>;
@@ -130,9 +120,9 @@ export type AppState = {
   finishGoogleSignUp(backupPassword: string): Promise<string | null>;
   signOutAccount(): Promise<void>;
   /** Deletes the account and all data (cloud, mirror, phone) after the owner confirmed; returns an error text, 'cancelled' or null on success. */
-  deleteAccount(confirm: () => Promise<boolean>): Promise<string | 'cancelled' | null>;
+  deleteAccount(): Promise<string | 'cancelled' | null>;
   /** Restores from the local mirror with the backup password or the 24 words; returns an error text or null on success. */
-  restoreFromMirror(secret: RestoreSecret): Promise<string | null>;
+  restoreFromMirror(pin: string): Promise<string | null>;
   /** Restores the backup of the chosen cloud with the backup password; returns an error text or null on success. */
   restoreFromCloud(config: ProviderConfig, password: string): Promise<string | null>;
   /** Restores from an exported file the user picked; returns an error text or null on success. */
@@ -147,10 +137,10 @@ export type AppState = {
 export type AppStore = StoreApi<AppState>;
 
 /**
- * Tells whether a lock can be shown at all: lock on, onboarding done, and a PIN or biometrics present.
- * @param s Settings. @param biometrics Biometrics available on the device.
+ * Tells whether a lock can be shown at all: lock on, onboarding done, and a system authentication (biometrics or device lock) present.
+ * @param s Settings. @param authAvailable System authentication available on the device.
  */
-const canLock = (s: Settings, biometrics: boolean, lockKeys = false): boolean => s.onboardingDone && s.lockEnabled && (Boolean(s.pinHash) || lockKeys || biometrics);
+const canLock = (s: Settings, authAvailable: boolean): boolean => s.onboardingDone && s.lockEnabled && authAvailable;
 
 /**
  * Creates the app store for the given dependencies.
@@ -161,6 +151,30 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     const delay = options.backupDelayMs ?? BACKUP_DELAY_MS;
     let backupTimer: ReturnType<typeof setTimeout> | null = null;
     let backupRunning: Promise<void> | null = null;
+    /** Time of the last touch (kept in memory; written to the settings every 10 seconds at most). */
+    let lastActive: number | null = null;
+    let lastWrite: number | null = null;
+
+    /** Locks the app and drops open sheets and readable copies of page images. */
+    const lockNow = (): void => {
+      set({ locked: true, sheet: null });
+      void deps.files.clearViews();
+    };
+
+    /** Remembers the touch time in memory and, when due, in the settings. */
+    const markActive = (force = false): void => {
+      const now = deps.clock.now().getTime();
+      lastActive = now;
+      if (!force && lastWrite !== null && now - lastWrite < TOUCH_WRITE_MS) return;
+      lastWrite = now;
+      void deps.repo.getSettings().then((cur) => deps.repo.saveSettings({ ...cur, lastActiveAt: now }));
+    };
+
+    /** True when the user has to unlock: more than five quiet minutes since the last touch. */
+    const idleTooLong = (): boolean => lastActive !== null && deps.clock.now().getTime() - lastActive > RELOCK_AFTER_MS;
+
+    /** The system confirmation (fingerprint, Face ID or device lock); a phone without one needs none. */
+    const confirmOwner = async (): Promise<boolean> => !(await deps.biometrics.isAvailable()) || deps.biometrics.authenticate();
 
     /** Stops a planned backup. */
     const cancelPlannedBackup = (): void => {
@@ -189,10 +203,6 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     sheet: null,
     startLetterId: null,
     startOnScan: false,
-    backgroundSince: null,
-    recoveryWords: null,
-    hasLockKeys: false,
-    localMirror: false,
 
     /** Loads everything at start and decides whether to lock. */
     async load() {
@@ -201,9 +211,11 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       // Phones that were set up before accounts existed stay signed in without an account.
       const { onboardingDone, signedIn } = get().settings;
       if (onboardingDone && !signedIn && !get().account) await get().updateSettings({ signedIn: true });
-      const fresh = !get().settings.onboardingDone && !get().settings.signedIn;
-      const hasLockKeys = Boolean(await deps.dataKeyStore.get());
-      set({ ready: true, biometricsAvailable, hasLockKeys, locked: canLock(get().settings, biometricsAvailable, hasLockKeys), localMirror: fresh ? await hasLocalMirror(deps) : false });
+      lastActive = get().settings.lastActiveAt;
+      lastWrite = lastActive;
+      const mustLock = canLock(get().settings, biometricsAvailable) && idleTooLong();
+      set({ ready: true, biometricsAvailable, locked: mustLock });
+      if (!mustLock) markActive();
       if (get().settings.backup.enabled) void get().backupNow(true);
     },
 
@@ -288,84 +300,53 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       return letter.id;
     },
 
-    /** Sets a new 4-digit PIN and switches the lock on; returns false for an invalid format. */
-    async setPin(pin) {
-      if (!isValidPinFormat(pin)) return false;
-      const salt = deps.crypto.randomSalt();
-      await get().updateSettings({ pinSalt: salt, pinHash: await hashPin(pin, salt, deps.crypto.sha256), lockEnabled: true });
-      set({ recoveryWords: (await setupLock(deps, pin, deps.dataKey)).recoveryWords, hasLockKeys: true });
-      return true;
-    },
-
-    /** Unlocks when the PIN opens the wrapped data key (or, on a phone without lock keys, matches the stored hash). */
-    async unlockWithPin(pin) {
-      const ok = await get().verifyPin(pin);
-      if (ok) set({ locked: false });
+    /** Unlocks with fingerprint, Face ID or the device lock. */
+    async unlockWithBiometrics() {
+      const ok = await deps.biometrics.authenticate();
+      if (ok) {
+        set({ locked: false });
+        markActive(true);
+      }
       return ok;
     },
 
-    /** Checks a PIN without unlocking. */
-    async verifyPin(pin) {
-      if (!isValidPinFormat(pin)) return false;
-      if (await deps.dataKeyStore.get()) return (await unlockKeyWithPin(deps, pin)) !== null;
-      const { pinHash, pinSalt } = get().settings;
-      if (!pinHash || !pinSalt) return false;
-      return (await hashPin(pin, pinSalt, deps.crypto.sha256)) === pinHash;
+    touch() {
+      markActive();
     },
 
-    async lockSeconds() {
-      return remainingLockSeconds(deps);
+    checkIdleLock() {
+      if (!get().locked && canLock(get().settings, get().biometricsAvailable) && idleTooLong()) lockNow();
     },
 
-    dismissRecovery() {
-      set({ recoveryWords: null });
+    async changeBackupPin(pin) {
+      const invalid = validateBackupPin(pin);
+      if (invalid) return translate(get().language(), invalid);
+      if (!(await confirmOwner())) return translate(get().language(), 'pin.notConfirmed');
+      const b = get().settings.backup;
+      const config: ProviderConfig = { provider: b.provider, folderUri: b.folderUri, webdavUrl: b.webdavUrl, webdavUser: b.webdavUser, webdavPassword: await deps.backupCredentials.getWebDavPassword() };
+      cancelPlannedBackup();
+      return get().form(async () => { await setupBackup(deps, config, pin); });
     },
 
-    skipLocalRestore() {
-      set({ localMirror: false });
-    },
-
-    async resetPinWith(secret, newPin) {
-      if (!isValidPinFormat(newPin)) return translate(get().language(), 'profile.pinFormat');
-      const words = secret.trim().split(/\s+/);
+    async startOverWithNewPin(pin) {
+      const invalid = validateBackupPin(pin);
+      if (invalid) return translate(get().language(), invalid);
       return get().form(async () => {
-        if (words.length === 24) {
-          const setup = await resetPin(deps, { words }, newPin);
-          const salt = deps.crypto.randomSalt();
-          await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), pinSalt: salt, pinHash: await hashPin(newPin, salt, deps.crypto.sha256), lockEnabled: true });
-          set({ recoveryWords: setup.recoveryWords, locked: false });
-          return;
-        }
-        if (await hasLocalMirror(deps)) await restoreFromMirrorService(deps, { password: secret });
-        else await restoreBackup(deps, { provider: 'google' }, secret);
-        await get().setPin(newPin);
-        set({ locked: false });
+        await deleteCloudBackup(deps);
+        await deps.mirror.clear();
+        await completeGoogleSignUp(deps, pin);
       });
     },
 
-    /** Unlocks with Face ID / fingerprint. */
-    async unlockWithBiometrics() {
-      const ok = await deps.biometrics.authenticate();
-      if (ok) set({ locked: false });
-      return ok;
-    },
-
-    /** Locks again after more than 5 minutes in the background. */
+    /** Saves the touch time and the latest changes when the app goes to the background; checks the idle time when it returns. */
     handleAppState(state) {
-      const now = deps.clock.now().getTime();
       if (state === 'background') {
-        set({ backgroundSince: now });
+        markActive(true);
         // The app may be closed for good now: save the latest changes at once.
         if (get().settings.backup.enabled) void get().backupNow(true);
         return;
       }
-      if (state !== 'active') return;
-      const since = get().backgroundSince;
-      set({ backgroundSince: null });
-      if (since !== null && now - since > RELOCK_AFTER_MS && canLock(get().settings, get().biometricsAvailable, get().hasLockKeys)) {
-        set({ locked: true, sheet: null });
-        void deps.files.clearViews();
-      }
+      if (state === 'active') get().checkIdleLock();
     },
 
     /** Backs up now (one run at a time); a planned backup is no longer needed. */
@@ -412,19 +393,19 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       return get().form(() => completeGoogleSignUp(deps, backupPassword));
     },
 
-    async deleteAccount(confirm) {
+    async deleteAccount() {
       cancelPlannedBackup();
       if (backupRunning) await backupRunning;
       const result: { outcome: 'deleted' | 'cancelled' } = { outcome: 'cancelled' };
-      const error = await get().form(async () => { result.outcome = await deleteAccountEverywhere(deps, confirm); });
+      const error = await get().form(async () => { result.outcome = await deleteAccountEverywhere(deps, confirmOwner); });
       if (error) return error;
       if (result.outcome === 'deleted') set({ locked: false, sheet: null, startLetterId: null, startOnScan: false });
       return result.outcome === 'cancelled' ? 'cancelled' : null;
     },
 
-    async restoreFromMirror(secret) {
+    async restoreFromMirror(pin) {
       return get().form(async () => {
-        const { letters } = await restoreFromMirrorService(deps, secret);
+        const { letters } = await restoreFromMirrorService(deps, pin);
         set({ startLetterId: null, startOnScan: false, locked: false });
         get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
       });

@@ -411,4 +411,7 @@ export const fr: Dictionary = {
   'restore.localButton': 'Restaurer',
   'delete.pin': 'Saisir le PIN',
   'delete.pinOk': 'Confirmer',
+  'auth.pinInvalid': 'Le PIN doit comporter exactement 4 chiffres.',
+  'pin.notConfirmed': 'Non confirmé. Le PIN n’a pas été modifié.',
+  'lock.unlock': 'Déverrouiller',
 };

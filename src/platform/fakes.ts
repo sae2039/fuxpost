@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import type {
   ScannerPort, DocumentPickerPort, OcrPort, NotificationPort, BiometricsPort, DocumentOutputPort,
   FilePort, NetworkPort, AiClient, AiKeyPort, CryptoPort, Clock, IdGenerator, BackupCloudPort, BackupKeyPort,
-  NetworkScannerPort, FoundScanner, CameraPort, SwitchableCloud, ProviderConfig, AccountStorePort, StoredAccount, BackupCredentialPort, DataKeyStorePort, WrappedKeys, MirrorPort,
+  NetworkScannerPort, FoundScanner, CameraPort, SwitchableCloud, ProviderConfig, AccountStorePort, StoredAccount, BackupCredentialPort, MirrorPort,
 } from './ports';
 import { SignInCancelled } from './ports';
 import type { AiTask } from '../domain/aiTasks';
@@ -187,17 +187,6 @@ export class FakeBackupKey implements BackupKeyPort {
   async set(key: Uint8Array): Promise<void> { this.key = key; }
   /** Removes the key. */
   async clear(): Promise<void> { this.key = null; }
-}
-
-/** Wrapped data keys in memory. */
-export class FakeDataKeyStore implements DataKeyStorePort {
-  value: WrappedKeys | null = null;
-  /** Returns the keys. */
-  async get(): Promise<WrappedKeys | null> { return this.value ? { ...this.value } : null; }
-  /** Stores the keys. */
-  async set(keys: WrappedKeys): Promise<void> { this.value = { ...keys }; }
-  /** Removes the keys. */
-  async clear(): Promise<void> { this.value = null; }
 }
 
 /** Local mirror folder in memory. */

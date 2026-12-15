@@ -1,17 +1,30 @@
-/** @file LockScreen.tsx — App lock with 4-digit PIN keypad and biometrics; a wrong PIN never unlocks, five wrong tries wait 30 seconds; "PIN vergessen?" resets with the 24 words (spec P6, S2). */
+/** @file LockScreen.tsx — App lock: opens only with the system authentication (fingerprint, Face ID or device lock); no PIN keypad (spec P6, S2). */
 import React from 'react';
+import { Text, View, StyleSheet } from 'react-native';
 import { useApp } from '../../state/AppContext';
-import { PinLockView } from '../components/PinLockView';
+import { Button } from '../components/Button';
+import { Fuxi } from '../icons/Fuxi';
+import { useTheme } from '../theme/useTheme';
+import { TYPE } from '../theme/tokens';
+import { useT } from '../i18n';
 
 /**
- * Lock screen; unlocks only with the stored PIN or a successful biometric check.
+ * Lock screen with one button.
  */
 export const LockScreen = () => {
-  const hasPin = useApp((s) => Boolean(s.settings.pinHash) || s.hasLockKeys);
-  const biometrics = useApp((s) => s.biometricsAvailable);
-  const unlockWithPin = useApp((s) => s.unlockWithPin);
-  const unlockWithBiometrics = useApp((s) => s.unlockWithBiometrics);
-  const lockSeconds = useApp((s) => s.lockSeconds);
-  const resetPinWith = useApp((s) => s.resetPinWith);
-  return <PinLockView testID="screen-lock" hasPin={hasPin} check={unlockWithPin} waitSeconds={lockSeconds} reset={resetPinWith} biometrics={biometrics ? unlockWithBiometrics : null} />;
+  const c = useTheme();
+  const t = useT();
+  const unlock = useApp((s) => s.unlockWithBiometrics);
+  return (
+    <View testID="screen-lock" style={[styles.root, { backgroundColor: c.bg }]}>
+      <Fuxi mood="guard" size={96} />
+      <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('lock.title')}</Text>
+      <Button label={t('lock.unlock')} icon="fingerprint" onPress={() => void unlock()} />
+    </View>
+  );
 };
+
+const styles = StyleSheet.create({
+  root: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24, padding: 24 },
+  title: { fontSize: TYPE.title, fontWeight: '800' },
+});

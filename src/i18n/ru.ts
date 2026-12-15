@@ -411,4 +411,7 @@ export const ru: Dictionary = {
   'restore.localButton': 'Восстановить',
   'delete.pin': 'Введи PIN',
   'delete.pinOk': 'Подтвердить',
+  'auth.pinInvalid': 'PIN должен состоять ровно из 4 цифр.',
+  'pin.notConfirmed': 'Не подтверждено. PIN не изменён.',
+  'lock.unlock': 'Разблокировать',
 };

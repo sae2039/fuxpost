@@ -2,8 +2,8 @@
 import { scryptAsync } from '@noble/hashes/scrypt.js';
 import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils.js';
 import type { MessageKey } from '../i18n/translate';
+import { isValidPinFormat } from './pin';
 
-const MIN_PASSWORD_LENGTH = 8;
 const SCRYPT = { N: 2 ** 14, r: 8, p: 1, dkLen: 32 };
 
 /**
@@ -13,10 +13,10 @@ const SCRYPT = { N: 2 ** 14, r: 8, p: 1, dkLen: 32 };
 export const normalizeEmail = (email: string): string => email.trim().toLowerCase();
 
 /**
- * Checks the password length (characters, not bytes).
- * @param password Password as typed. @returns Error key or null.
+ * Checks the backup PIN: exactly four digits.
+ * @param pin PIN as typed. @returns Error key or null.
  */
-export const validatePassword = (password: string): MessageKey | null => ([...password].length >= MIN_PASSWORD_LENGTH ? null : 'auth.passwordShort');
+export const validateBackupPin = (pin: string): MessageKey | null => (isValidPinFormat(pin) ? null : 'auth.pinInvalid');
 
 /**
  * Scrypt hash of a password as hex.

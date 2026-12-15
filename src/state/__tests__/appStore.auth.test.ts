@@ -2,7 +2,7 @@
 import { createAppStore } from '../appStore';
 import { createTestDependencies } from '../testing/testAppDeps';
 
-const PASSWORD = 'geheim123';
+const PASSWORD = '1234';
 
 describe('signed-in state', () => {
   it('a fresh app is signed out and not set up', async () => {
@@ -69,7 +69,7 @@ describe('account actions', () => {
     expect(await store.getState().signInWithGoogle()).toEqual({ result: 'cancelled' });
     deps.cloud.cancelSignIn = false;
     expect(await store.getState().signInWithGoogle()).toEqual({ result: 'needsPassword' });
-    expect(await store.getState().finishGoogleSignUp('kurz')).toBe('Das Passwort braucht mindestens 8 Zeichen.');
+    expect(await store.getState().finishGoogleSignUp('abc')).toBe('Der PIN muss aus genau 4 Ziffern bestehen.');
     expect(await store.getState().finishGoogleSignUp(PASSWORD)).toBeNull();
     expect(store.getState().settings).toMatchObject({ signedIn: true });
     expect(store.getState().settings.backup.enabled).toBe(true);

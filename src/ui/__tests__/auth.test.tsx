@@ -5,7 +5,7 @@ import { createTestDependencies } from '../../state/testing/testAppDeps';
 import { setupBackup, exportBackup } from '../../services/backupService';
 import { makeLetter, makeSender } from '../../domain/__tests__/fixtures';
 
-const PASSWORD = 'geheim123';
+const PASSWORD = '1234';
 
 describe('sign-in page', () => {
   it('shows_only_google_and_the_restore_link', async () => {

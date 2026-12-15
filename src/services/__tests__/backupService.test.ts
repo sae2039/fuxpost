@@ -19,7 +19,7 @@ const phoneWithData = async () => {
   return deps;
 };
 
-const PASSWORD = 'geheim123';
+const PASSWORD = '1234';
 const GOOGLE: ProviderConfig = { provider: 'google' };
 
 /** Sets up the backup on a phone (Google Drive) and returns the password. */
@@ -48,9 +48,9 @@ describe('signed out', () => {
 });
 
 describe('backup setup', () => {
-  it('rejects a short password before touching the cloud', async () => {
+  it('rejects a PIN that is not four digits before touching the cloud', async () => {
     const deps = await phoneWithData();
-    await expect(setupBackup(deps, GOOGLE, '1234567')).rejects.toMatchObject({ key: 'auth.passwordShort' });
+    await expect(setupBackup(deps, GOOGLE, '123')).rejects.toMatchObject({ key: 'auth.pinInvalid' });
     expect(deps.cloud.signedIn).toBe(false);
     expect((await deps.repo.getSettings()).backup.enabled).toBe(false);
   });
@@ -249,8 +249,8 @@ describe('export and import', () => {
     await expect(importBackup(phone, bytes, 'falsch12345')).rejects.toBeInstanceOf(WrongBackupPassword);
     await expect(importBackup(phone, new Uint8Array([1, 2, 3]), PASSWORD)).rejects.toMatchObject({ key: 'backup.bundleInvalid' });
   });
-  it('needs a password of 8 characters', async () => {
-    await expect(exportBackup(await phoneWithData(), 'kurz')).rejects.toMatchObject({ key: 'auth.passwordShort' });
+  it('needs a PIN of 4 digits', async () => {
+    await expect(exportBackup(await phoneWithData(), 'kurz')).rejects.toMatchObject({ key: 'auth.pinInvalid' });
   });
 });
 

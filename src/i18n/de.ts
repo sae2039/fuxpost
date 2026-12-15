@@ -410,4 +410,7 @@ export const de = {
   'restore.localButton': 'Wiederherstellen',
   'delete.pin': 'PIN eingeben',
   'delete.pinOk': 'Bestätigen',
+  'auth.pinInvalid': 'Der PIN muss aus genau 4 Ziffern bestehen.',
+  'pin.notConfirmed': 'Nicht bestätigt. Der PIN wurde nicht geändert.',
+  'lock.unlock': 'Entsperren',
 };

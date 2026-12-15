@@ -1,6 +1,6 @@
 /** @file backup.test.tsx — Automatic Google Drive backup in the profile (set up with the backup password, back up now, switch off) and restore during onboarding. */
 
-const PASSWORD = 'geheim123';
+const PASSWORD = '1234';
 import { screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { renderApp, seededDeps } from '../testing/renderApp';
 import { createTestDependencies, type TestAppDeps } from '../../state/testing/testAppDeps';

@@ -411,4 +411,7 @@ export const zh: Dictionary = {
   'restore.localButton': '恢复',
   'delete.pin': '输入 PIN',
   'delete.pinOk': '确认',
+  'auth.pinInvalid': 'PIN 必须正好是 4 位数字。',
+  'pin.notConfirmed': '未确认，PIN 没有更改。',
+  'lock.unlock': '解锁',
 };

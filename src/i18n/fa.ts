@@ -411,4 +411,7 @@ export const fa: Dictionary = {
   'restore.localButton': 'بازیابی',
   'delete.pin': 'پین را وارد کنید',
   'delete.pinOk': 'تأیید',
+  'auth.pinInvalid': 'پین باید دقیقاً ۴ رقم باشد.',
+  'pin.notConfirmed': 'تأیید نشد. پین تغییر نکرد.',
+  'lock.unlock': 'باز کردن قفل',
 };

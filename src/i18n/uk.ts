@@ -411,4 +411,7 @@ export const uk: Dictionary = {
   'restore.localButton': 'Відновити',
   'delete.pin': 'Введи PIN',
   'delete.pinOk': 'Підтвердити',
+  'auth.pinInvalid': 'PIN має складатися рівно з 4 цифр.',
+  'pin.notConfirmed': 'Не підтверджено. PIN не змінено.',
+  'lock.unlock': 'Розблокувати',
 };
