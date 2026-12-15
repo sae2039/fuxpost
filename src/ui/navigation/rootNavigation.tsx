@@ -38,9 +38,9 @@ export const useRootNavigation = () => {
     /** Opens a new letter, optionally with a template chosen. */
     openNewLetter: (template?: NewTemplate) => { if (ref.isReady()) ref.dispatch(StackActions.push('NewLetter', { template })); },
     /** Opens the editor for a draft. */
-    openEditor: (source: DraftSource) => { if (ref.isReady()) ref.dispatch(StackActions.push('Editor', { source })); },
-    /** Shows the send log of a sent letter. */
-    showSent: (sentId: string) => { if (ref.isReady()) ref.dispatch(StackActions.push('Sent', { sentId })); },
+    openEditor: (source: DraftSource, draftId?: string) => { if (ref.isReady()) ref.dispatch(StackActions.push('Editor', { source, draftId })); },
+    /** Shows the send log of a letter just logged as sent; it takes the place of the editor. */
+    showSent: (sentId: string) => { if (ref.isReady()) ref.dispatch(StackActions.replace('Sent', { sentId })); },
     /** Opens the scan screen (camera, page strip, Wi-Fi scanner). */
     openScan: () => { if (ref.isReady()) ref.dispatch(StackActions.push('Scan')); },
     /** Shows a sent letter from the archive. */

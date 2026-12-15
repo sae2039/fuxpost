@@ -136,8 +136,38 @@ export const assignFolder = async (deps: ServiceDeps, id: string, folder: string
   }
 };
 
+/** Thrown when the title or the sender of a letter is saved empty. */
+class InvalidLetterDetails extends Error {
+  /** Creates the error with a user-facing message. */
+  constructor() {
+    super('Titel und Absender dürfen nicht leer sein.');
+    this.name = 'InvalidLetterDetails';
+  }
+}
+
+/** Title, sender name and todo of a letter as the user corrects them. */
+type DetailsForm = { title: string; todo: string; senderName: string };
+
 /**
- * Deletes a letter with its page images and reminders.
+ * Changes title, todo and sender of a letter; a known sender name (any case) is reused, otherwise a new sender is created.
+ * @param deps Services. @param id Letter. @param f New values.
+ */
+export const editLetterDetails = async (deps: ServiceDeps, id: string, f: DetailsForm): Promise<void> => {
+  const title = f.title.trim();
+  const name = f.senderName.trim();
+  if (!title || !name) throw new InvalidLetterDetails();
+  const l = await requireLetter(deps, id);
+  const current = await deps.repo.getSender(l.senderId);
+  const known = current?.name === name ? current : await deps.repo.findSenderByName(name);
+  const sender = known ?? { id: deps.ids.next(), name, shortName: name.split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 3).toUpperCase(), address: '', reference: null, defaultFolder: null };
+  if (!known) await deps.repo.saveSender(sender);
+  const todo = f.todo.trim();
+  await deps.repo.saveLetter({ ...l, title, todo, todoNative: todo === l.todo ? l.todoNative : null, senderId: sender.id });
+  await logEvent(deps, id, 'verified', 'Angaben geändert');
+};
+
+/**
+ * Deletes a letter with its page images, reminders, replies and unsent drafts.
  * @param deps Services. @param id Letter.
  */
 export const deleteLetter = async (deps: ServiceDeps, id: string): Promise<void> => {

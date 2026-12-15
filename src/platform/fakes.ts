@@ -91,6 +91,10 @@ export class FakeDocumentOutput implements DocumentOutputPort {
   async htmlToPdf(html: string, paper: PaperFormat): Promise<string> { this.calls.push({ kind: 'pdf', arg: html }); this.papers.push(paper); return 'file://letter.pdf'; }
   /** Records a share. */
   async share(path: string): Promise<void> { this.calls.push({ kind: 'share', arg: path }); }
+  /** Folder saves of PDFs, in order. */
+  saved: { dirUri: string; name: string; pdfPath: string }[] = [];
+  /** Records the save into a folder. */
+  async savePdf(dirUri: string, name: string, pdfPath: string): Promise<void> { this.saved.push({ dirUri, name, pdfPath }); }
   /** Records a clipboard copy. */
   async copyText(text: string): Promise<void> { this.calls.push({ kind: 'copy', arg: text }); }
   /** Records a saved SVG as name|svg. */

@@ -43,13 +43,13 @@ export const useLetter = (id: string): Letter | undefined => useApp((s) => s.let
 /**
  * Returns a function that opens the editor; asks once for the sender data first when the profile is empty (lazy profiling).
  */
-export const useOpenEditor = (): ((source: DraftSource) => void) => {
+export const useOpenEditor = (): ((source: DraftSource, draftId?: string) => void) => {
   const profile = useApp((s) => s.settings.profile);
   const openSheet = useApp((s) => s.openSheet);
   const nav = useRootNavigation();
-  return (source) => {
-    if (hasSenderData(profile)) nav.openEditor(source);
-    else openSheet({ kind: 'senderProfile', onDone: () => nav.openEditor(source) });
+  return (source, draftId) => {
+    if (hasSenderData(profile)) nav.openEditor(source, draftId);
+    else openSheet({ kind: 'senderProfile', onDone: () => nav.openEditor(source, draftId) });
   };
 };
 

@@ -43,6 +43,8 @@ export type DocumentOutputPort = {
   /** Renders the HTML to a PDF page of the given paper. */
   htmlToPdf(html: string, paper: PaperFormat): Promise<string>;
   share(path: string): Promise<void>;
+  /** Copies a PDF file into a folder the user picked (Android folder access) under the given name. */
+  savePdf(dirUri: string, name: string, pdfPath: string): Promise<void>;
   /** Puts text on the clipboard. */
   copyText(text: string): Promise<void>;
   /** Writes an SVG file and opens the share sheet so it can be saved (name without extension). */

@@ -167,6 +167,7 @@ describe('paper format', () => {
     await waitFor(async () => expect((await deps.repo.getSettings()).paper).toEqual({ size: 'a3', orientation: 'landscape' }));
     await fireEvent.press(editor.getByText('Fertig – drucken oder senden'));
     await fireEvent.press(within(await screen.findByTestId('sheet-send')).getByText('Als PDF teilen'));
+    await fireEvent.press(await screen.findByText('Als gesendet ablegen'));
     await screen.findByTestId('screen-sent');
     expect(deps.output.calls[0].arg).toContain('size: A3 landscape');
   });
@@ -213,6 +214,7 @@ describe('F1 letter layouts', () => {
     expect(editor.getByTestId('preview-modern')).toBeTruthy();
     await fireEvent.press(editor.getByText('Fertig – drucken oder senden'));
     await fireEvent.press(within(await screen.findByTestId('sheet-send')).getByText('Als PDF teilen'));
+    await fireEvent.press(await screen.findByText('Als gesendet ablegen'));
     await screen.findByTestId('screen-sent');
     expect((await deps.repo.listSentDrafts())[0].layout).toBe('modern');
     expect(deps.output.calls[0].arg).toContain('#1F4E79');
@@ -239,9 +241,10 @@ describe('K9 preview and sending', () => {
     const sheet = within(await screen.findByTestId('sheet-send'));
     ['Drucken', 'Als PDF teilen', 'Als E-Mail senden'].forEach((w) => expect(sheet.getByText(w)).toBeTruthy());
     await fireEvent.press(sheet.getByText('Als PDF teilen'));
+    await fireEvent.press(await screen.findByText('Als gesendet ablegen'));
     const sent = within(await screen.findByTestId('screen-sent'));
     expect(sent.getByText('Als DIN-5008-PDF geteilt')).toBeTruthy();
-    expect(sent.getByText('Hauptzollamt Düsseldorf')).toBeTruthy();
+    expect(sent.getByText(/^Hauptzollamt Düsseldorf/)).toBeTruthy();
     expect(sent.getByText('15.11.2026 · 09:00')).toBeTruthy();
     expect(sent.getByText('Antrag auf Ratenzahlung – KFZ 4711-26')).toBeTruthy();
     expect(deps.output.calls.map((c) => c.kind)).toEqual(['pdf', 'share']);

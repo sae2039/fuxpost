@@ -255,6 +255,8 @@ export const retryWaiting = async (deps: ServiceDeps): Promise<number> => {
     const analysis = await analyzeSafely(deps, l.originalText, settings);
     if (!analysis) continue;
     if (!analysis.result.isLetter) {
+      // Replies the user already wrote stay: the letter is not removed behind their back.
+      if (await deps.repo.hasReplies(l.id)) continue;
       for (const p of await deps.repo.listPages(l.id)) await deps.files.delete(p.imagePath);
       await deps.repo.deleteLetter(l.id);
     } else {

@@ -16,7 +16,7 @@ import { useT } from '../i18n';
  * Revision tools of the own-letter page.
  * @param props The letter as typed and what to do with an accepted result.
  */
-export const ReviseBar = ({ draft, onApply }: { draft: DraftContent; onApply: (revised: DraftContent) => void }) => {
+export const ReviseBar = ({ draft, onApply }: { draft: DraftContent; onApply: (revised: DraftContent, tone?: Tone) => void }) => {
   const t = useT();
   const connected = useApp((s) => Boolean(s.settings.aiConnection));
   const run = useApp((s) => s.run);
@@ -26,6 +26,7 @@ export const ReviseBar = ({ draft, onApply }: { draft: DraftContent; onApply: (r
   const [needAi, setNeedAi] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DraftContent | null>(null);
+  const [resultTone, setResultTone] = useState<Tone | undefined>(undefined);
 
   /** Asks the AI; without connection or text it explains what is missing. */
   const revise = async (mode: 'correct' | 'tone', tone?: Tone) => {
@@ -35,6 +36,7 @@ export const ReviseBar = ({ draft, onApply }: { draft: DraftContent; onApply: (r
     setNeedAi(false);
     setBusy(true);
     setResult((await run((d) => reviseLetterWithAi(d, draft, mode, tone))) ?? null);
+    setResultTone(mode === 'tone' ? tone : undefined);
     setBusy(false);
   };
 
@@ -55,7 +57,7 @@ export const ReviseBar = ({ draft, onApply }: { draft: DraftContent; onApply: (r
         <Card>
           <SmallText>{t('revise.result')}</SmallText>
           <BodyText>{result.body}</BodyText>
-          <Button label={t('revise.apply')} icon="check" onPress={() => { onApply({ ...draft, body: result.body }); setResult(null); }} />
+          <Button label={t('revise.apply')} icon="check" onPress={() => { onApply({ ...draft, body: result.body }, resultTone); setResult(null); }} />
           <Button label={t('revise.discard')} variant="ghost" onPress={() => setResult(null)} />
         </Card>
       ) : null}

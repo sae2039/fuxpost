@@ -14,7 +14,7 @@ export type RootStackParamList = {
   Processing: { imagePaths: string[]; source: string };
   Reply: { letterId: string };
   NewLetter: { template?: NewTemplate };
-  Editor: { source: DraftSource };
+  Editor: { source: DraftSource; draftId?: string };
   Sent: { sentId: string };
   SentLetter: { sentId: string };
   AiConnect: undefined;

@@ -6,6 +6,7 @@ import { NotificationsSheet } from './NotificationsSheet';
 import { FolderSheet } from './FolderSheet';
 import { EditFactsSheet } from './EditFactsSheet';
 import { OriginalSheet } from './OriginalSheet';
+import { EditDetailsSheet } from './EditDetailsSheet';
 import { RemindSheet } from './RemindSheet';
 import { DoneSheet } from './DoneSheet';
 import { AdvertisingSheet } from './AdvertisingSheet';
@@ -32,7 +33,8 @@ export const SheetHost = () => {
     case 'done': return <DoneSheet letterId={sheet.letterId} />;
     case 'advertising': return <AdvertisingSheet letterId={sheet.letterId} />;
     case 'sender': return <SenderSheet senderId={sheet.senderId} />;
-    case 'send': return <SendSheet outgoing={sheet.outgoing} layout={sheet.layout} />;
+    case 'send': return <SendSheet outgoing={sheet.outgoing} layout={sheet.layout} onSent={sheet.onSent} />;
+    case 'editDetails': return <EditDetailsSheet letterId={sheet.letterId} />;
     case 'signature': return <SignatureSheet />;
     case 'senderProfile': return <SenderProfileSheet onDone={sheet.onDone} />;
     case 'backupPassword': return <BackupPasswordSheet config={sheet.config} />;

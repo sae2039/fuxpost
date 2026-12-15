@@ -88,7 +88,7 @@ const SentRows = ({ rows }: { rows: SentDraft[] }) => {
           key={d.id}
           icon="send"
           title={d.subject}
-          subtitle={`${t('archive.sentTo', { to: d.to })} · ${formatGerman(new Date(d.sentAt))} · ${SEND_WAY_LABEL[d.way]}`}
+          subtitle={`${t('archive.sentTo', { to: d.to.split('\n')[0] })} · ${formatGerman(new Date(d.sentAt))} · ${SEND_WAY_LABEL[d.way]}`}
           onPress={() => nav.openSentLetter(d.id)}
         />
       ))}

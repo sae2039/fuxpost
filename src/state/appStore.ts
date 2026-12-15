@@ -1,7 +1,7 @@
 /** @file appStore.ts — App state (zustand): loaded data, lock state, open sheet, toast, and the bridge from UI actions to services. */
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Letter, Sender, Settings, SetupStep, TimelineEvent } from '../domain/types';
-import type { SentDraft } from '../data/letterRepository';
+import type { SentDraft, WorkDraft } from '../data/letterRepository';
 import { DEFAULT_SETTINGS } from '../data/letterRepository';
 import { validateBackupPin } from '../domain/account';
 import { createSampleLetter } from '../domain/sampleLetter';
@@ -60,7 +60,8 @@ type SheetState =
   | { kind: 'done'; letterId: string }
   | { kind: 'advertising'; letterId: string }
   | { kind: 'sender'; senderId: string }
-  | { kind: 'send'; outgoing: OutgoingLetter; layout: LetterLayout }
+  | { kind: 'editDetails'; letterId: string }
+  | { kind: 'send'; outgoing: OutgoingLetter; layout: LetterLayout; onSent?: () => void }
   | { kind: 'signature' }
   | { kind: 'senderProfile'; onDone: () => void }
   | { kind: 'backupPassword'; config: ProviderConfig | null }
@@ -80,6 +81,8 @@ export type AppState = {
   senders: Sender[];
   settings: Settings;
   sent: SentDraft[];
+  /** Letters in progress that are not sent yet, most recently changed first. */
+  workDrafts: WorkDraft[];
   events: Record<string, TimelineEvent[]>;
   locked: boolean;
   biometricsAvailable: boolean;
@@ -90,6 +93,8 @@ export type AppState = {
   startOnScan: boolean;
   load(): Promise<void>;
   refresh(): Promise<void>;
+  /** Reloads only the letters in progress (used by the editor's autosave). */
+  refreshWorkDrafts(): Promise<void>;
   showToast(message: string): void;
   clearToast(): void;
   openSheet(sheet: SheetState): void;
@@ -202,6 +207,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     senders: [],
     settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as Settings,
     sent: [],
+    workDrafts: [],
     events: {},
     locked: false,
     biometricsAvailable: false,
@@ -227,13 +233,18 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
 
     /** Reloads letters, senders, settings, send log and timelines from the database. */
     async refresh() {
-      const [letters, senders, settings, sent] = await Promise.all([
-        deps.repo.listLetters(), deps.repo.listSenders(), deps.repo.getSettings(), deps.repo.listSentDrafts(),
+      const [letters, senders, settings, sent, workDrafts] = await Promise.all([
+        deps.repo.listLetters(), deps.repo.listSenders(), deps.repo.getSettings(), deps.repo.listSentDrafts(), deps.repo.listWorkDrafts(),
       ]);
       const events: Record<string, TimelineEvent[]> = {};
       for (const l of letters) events[l.id] = await deps.repo.listEvents(l.id);
       const stored = await deps.account.get();
-      set({ letters, senders, settings, sent, events, account: stored ? { email: stored.email, provider: stored.provider } : null });
+      set({ letters, senders, settings, sent, workDrafts, events, account: stored ? { email: stored.email, provider: stored.provider } : null });
+    },
+
+    /** Reloads the letters in progress. */
+    async refreshWorkDrafts() {
+      set({ workDrafts: await deps.repo.listWorkDrafts() });
     },
 
     /** Shows a short message at the bottom. */

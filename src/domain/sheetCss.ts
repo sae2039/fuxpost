@@ -1,6 +1,9 @@
 /** @file sheetCss.ts — Shared sheet rules of the printable letter HTML: page size, viewport, full-width body and the smaller type and margins of A5. */
 import { pageSizeCss, paperMm, type PaperFormat } from './paper';
 
+/** Margin at the top and bottom of every printed page in millimetres. */
+export const PAGE_MARGIN_MM = 12;
+
 /** CSS pixels per millimetre (96 dpi), the unit the print WebView lays out in. */
 const PX_PER_MM = 96 / 25.4;
 
@@ -30,9 +33,9 @@ export const scaleUnits = (css: string, factor: number): string =>
 export const viewportMeta = (paper: PaperFormat): string => `<meta name="viewport" content="width=${Math.round(paperMm(paper).width * PX_PER_MM)}">`;
 
 /**
- * CSS that makes the page exactly one sheet: page size without browser margin, body as wide as the sheet, border-box sizing.
+ * CSS that makes the page exactly one sheet: page size with a top and bottom margin on every page, body as wide as the sheet, border-box sizing.
  * @param paper Paper format.
  */
-export const sheetCss = (paper: PaperFormat): string => `@page { size: ${pageSizeCss(paper)}; margin: 0; }
+export const sheetCss = (paper: PaperFormat): string => `@page { size: ${pageSizeCss(paper)}; margin: ${PAGE_MARGIN_MM}mm 0 ${PAGE_MARGIN_MM}mm 0; }
 html, body { width: ${paperMm(paper).width}mm; }
 *, *::before, *::after { box-sizing: border-box; }`;
