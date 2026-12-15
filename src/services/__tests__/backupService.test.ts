@@ -311,3 +311,23 @@ describe('KI-Verbindung im Backup', () => {
     expect(fresh.aiKey.value).toBeNull();
   });
 });
+
+describe('Fortschritt der Wiederherstellung', () => {
+  it('meldet_dateien_dann_datenbank', async () => {
+    const old = await phoneWithData();
+    await setUp(old);
+    const fresh = await newPhoneSharing(old);
+    const stages: string[] = [];
+    await restoreBackup(fresh, GOOGLE, PASSWORD, (stage) => stages.push(stage));
+    expect(stages).toEqual(['files', 'database']);
+  });
+  it('mirror_und_datei_melden_ebenfalls', async () => {
+    const old = await phoneWithData();
+    await setUp(old);
+    const fresh = await createServiceTestDeps();
+    fresh.mirror.files = new Map(old.mirror.files);
+    const stages: string[] = [];
+    await restoreFromMirror(fresh, PASSWORD, (stage) => stages.push(stage));
+    expect(stages).toEqual(['files', 'database']);
+  });
+});

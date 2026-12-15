@@ -15,6 +15,12 @@ export type DocumentPickerPort = {
   pickBackupFile(): Promise<Uint8Array | null>;
   /** Lets the user pick a sync folder once (Android); returns its persistent URI, or null when cancelled. */
   pickBackupFolder(): Promise<string | null>;
+  /** True where the phone can keep a backup copy in the public folder Documents/FuxPost (Android). */
+  publicFolderSupported: boolean;
+  /** Asks once for access to the public backup folder; true when granted. */
+  grantPublicBackupFolder(): Promise<boolean>;
+  /** True when access to the public backup folder was granted. */
+  hasPublicBackupFolder(): Promise<boolean>;
 };
 
 /** On-device text recognition of one page image. */

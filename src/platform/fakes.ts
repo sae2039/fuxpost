@@ -22,6 +22,12 @@ export class FakeDocumentPicker implements DocumentPickerPort {
   result: string[] | null = ['file://import1.jpg'];
   backupFile: Uint8Array | null = null;
   backupFolder: string | null = 'content://sync-folder';
+  publicFolderSupported = false;
+  publicFolderGranted = false;
+  /** Pretends the user granted the public folder. */
+  async grantPublicBackupFolder(): Promise<boolean> { this.publicFolderGranted = true; return true; }
+  /** Returns whether the public folder was granted. */
+  async hasPublicBackupFolder(): Promise<boolean> { return this.publicFolderGranted; }
   /** Returns the preset backup file. */
   async pickBackupFile(): Promise<Uint8Array | null> { return this.backupFile; }
   /** Returns the preset folder. */

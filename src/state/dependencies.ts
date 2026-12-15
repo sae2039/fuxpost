@@ -1,5 +1,7 @@
 /** @file dependencies.ts — Wires the real device adapters, the encrypted database and the user's own AI connection for the app. */
 import { openExpoDatabase } from '../data/expoSqlDatabase';
+import { composeMirror } from '../platform/composeMirror';
+import { expoPublicMirror } from '../platform/expo/publicMirror';
 import { migrate } from '../data/migrations';
 import { LetterRepository } from '../data/letterRepository';
 import { expoScanner, expoDocumentPicker, expoOcr } from '../platform/expo/capture';
@@ -46,7 +48,7 @@ export const createDependencies = async (): Promise<AppDeps> => {
     backupKey: expoBackupKey,
     account: expoAccountStore,
     backupCredentials: expoBackupCredentials,
-    mirror: expoMirror,
+    mirror: composeMirror(expoMirror, expoPublicMirror),
     clock: systemClock,
     ids: uuidIds,
     locale: Intl.DateTimeFormat().resolvedOptions().locale,

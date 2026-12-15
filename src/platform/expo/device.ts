@@ -232,7 +232,7 @@ export const expoBackupCredentials: BackupCredentialPort = {
 
 const AI_KEY_NAME = 'fuxpost-ai-key';
 
-/** API key of the user's AI connection in the Keychain / Keystore (never synced, never in the backup). */
+/** API key of the user's AI connection in the Keychain / Keystore (never synced; it goes into the backup only inside the encrypted snapshot). */
 export const expoAiKey: AiKeyPort = {
   /** Returns the stored key or null. */
   async get() {
@@ -248,7 +248,7 @@ export const expoAiKey: AiKeyPort = {
   },
 };
 
-/** Folder for the local copy of the encrypted backup files (the system backup brings it back after a reinstall). */
+/** Folder for the local copy of the encrypted backup files (the system backup brings it back after a reinstall; a second copy may live in the public folder, see composeMirror). */
 const mirrorDirectory = (): Directory => {
   const dir = new Directory(Paths.document, 'fuxpost-mirror');
   dir.create({ intermediates: true, idempotent: true });

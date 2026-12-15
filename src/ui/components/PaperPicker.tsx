@@ -1,4 +1,4 @@
-/** @file PaperPicker.tsx — Two small switches for the sheet of a letter: A4 or A3, upright or across. */
+/** @file PaperPicker.tsx — Two small switches for the sheet of a letter: A4, A5 or A3, upright or across. */
 import React from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
 import type { PaperFormat } from '../../domain/paper';
@@ -12,6 +12,7 @@ type Choice = { key: MessageKey; next: Partial<PaperFormat>; on: (p: PaperFormat
 const CHOICES: readonly (readonly Choice[])[] = [
   [
     { key: 'paper.a4', next: { size: 'a4' }, on: (p) => p.size === 'a4' },
+    { key: 'paper.a5', next: { size: 'a5' }, on: (p) => p.size === 'a5' },
     { key: 'paper.a3', next: { size: 'a3' }, on: (p) => p.size === 'a3' },
   ],
   [

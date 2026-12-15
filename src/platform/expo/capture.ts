@@ -8,6 +8,7 @@ import type { ScannerPort, DocumentPickerPort, OcrPort } from '../ports';
 import { estimateOcrConfidence } from '../../domain/ocrQuality';
 import { File } from 'expo-file-system';
 import { pickSyncFolder } from './safAccess';
+import { grantPublicMirror, hasPublicMirror, publicMirrorSupported } from './publicMirror';
 
 const MAX_PAGES = 20;
 const JPEG_QUALITY = 85;
@@ -37,7 +38,13 @@ export const expoDocumentPicker: DocumentPickerPort = {
     return new File(res.assets[0].uri).bytes();
   },
   /** Lets the user pick the sync folder (Android). */
-  pickBackupFolder: pickSyncFolder,
+  pickBackupFolder: () => pickSyncFolder(),
+  /** True on Android, where the public backup folder works. */
+  publicFolderSupported: publicMirrorSupported,
+  /** Asks once for the public backup folder. */
+  grantPublicBackupFolder: grantPublicMirror,
+  /** True when the public backup folder was granted. */
+  hasPublicBackupFolder: hasPublicMirror,
   /** Picks one or more photos from the gallery. */
   async pickImage() {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, quality: 0.85 });

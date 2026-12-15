@@ -42,6 +42,9 @@ type Snapshot = {
   aiKey?: string | null;
 };
 
+/** Step of a restore that the restore page shows. */
+export type RestoreStage = 'files' | 'database';
+
 /** Outcome of one backup run. */
 export type BackupResult = 'done' | 'off' | 'offline' | 'failed';
 
@@ -291,15 +294,18 @@ const freshDefaultSettings = (): Settings => JSON.parse(JSON.stringify(DEFAULT_S
 /**
  * Decrypts the snapshot and pages of a source, then replaces all local data; a wrong password changes nothing.
  * @param deps Services. @param source Cloud, mirror or bundle. @param password Backup PIN. @param backup New backup state for this phone.
+ * @param onStage Told when the page images ('files') and then the data ('database') are restored.
  */
-const restoreFrom = async (deps: ServiceDeps, source: FileSource, password: string, backup: (snapshot: Snapshot, salt: Uint8Array) => BackupState): Promise<{ letters: number; key: Uint8Array }> => {
+const restoreFrom = async (deps: ServiceDeps, source: FileSource, password: string, backup: (snapshot: Snapshot, salt: Uint8Array) => BackupState, onStage?: (stage: RestoreStage) => void): Promise<{ letters: number; key: Uint8Array }> => {
   const blob = await source.download(SNAPSHOT_FILE);
   if (!blob) throw new NoBackupFound();
   const salt = readBackupSalt(blob);
   const key = await keyFromPassword(password, salt);
   const snap = JSON.parse(bytesToUtf8(decryptBackup(key, blob))) as Snapshot;
+  onStage?.('files');
   const pages = await restorePages(deps, source, key, snap.pages);
 
+  onStage?.('database');
   await wipeEverything(deps);
   if (snap.aiKey) await deps.aiKey.set(snap.aiKey);
   await writeSnapshot(deps, snap, pages, backup(snap, salt));
@@ -335,13 +341,13 @@ const saveSignedIn = async (deps: ServiceDeps): Promise<void> => {
  * Restores the backup from the chosen cloud on this phone and keeps backing up there with the same password.
  * @param deps Services. @param config Provider and target. @param password Backup password.
  */
-export const restoreBackup = async (deps: ServiceDeps, config: ProviderConfig, password: string): Promise<{ letters: number }> => {
+export const restoreBackup = async (deps: ServiceDeps, config: ProviderConfig, password: string, onStage?: (stage: RestoreStage) => void): Promise<{ letters: number }> => {
   selectProvider(deps, config);
   const account = await deps.cloud.signIn();
   const result = await restoreFrom(deps, deps.cloud, password, (snap, salt) => ({
     ...DEFAULT_SETTINGS.backup, enabled: true, provider: config.provider, account, salt: bytesToHex(salt), folderUri: config.folderUri ?? null,
     webdavUrl: config.webdavUrl ?? null, webdavUser: config.webdavUser ?? null, lastBackupAt: snap.createdAt,
-  }));
+  }), onStage);
   await deps.backupKey.set(result.key);
   if (config.provider === 'webdav' && config.webdavPassword) await deps.backupCredentials.setWebDavPassword(config.webdavPassword);
   return { letters: result.letters };
@@ -369,9 +375,9 @@ export const exportBackup = async (deps: ServiceDeps, password: string): Promise
  * Restores from an exported file; the automatic backup stays off on this phone until the user switches it on.
  * @param deps Services. @param bytes Content of the exported file. @param password Password of the file.
  */
-export const importBackup = async (deps: ServiceDeps, bytes: Uint8Array, password: string): Promise<{ letters: number }> => {
+export const importBackup = async (deps: ServiceDeps, bytes: Uint8Array, password: string, onStage?: (stage: RestoreStage) => void): Promise<{ letters: number }> => {
   const files = new Map(unpackBundle(bytes).map((f) => [f.name, f.data]));
-  const { letters } = await restoreFrom(deps, { download: async (name) => files.get(name) ?? null }, password, () => ({ ...DEFAULT_SETTINGS.backup }));
+  const { letters } = await restoreFrom(deps, { download: async (name) => files.get(name) ?? null }, password, () => ({ ...DEFAULT_SETTINGS.backup }), onStage);
   return { letters };
 };
 
@@ -387,10 +393,10 @@ export const disableBackup = async (deps: ServiceDeps): Promise<void> => {
 
 /**
  * Restores from the local mirror after a reinstall (backup PIN); the cloud backup settings of the snapshot stay off until the user signs in.
- * @param deps Services. @param pin Backup PIN.
+ * @param deps Services. @param pin Backup PIN. @param onStage Progress callback.
  */
-export const restoreFromMirror = async (deps: ServiceDeps, pin: string): Promise<{ letters: number }> => {
-  const { letters } = await restoreFrom(deps, { download: (name) => deps.mirror.read(name) }, pin, () => ({ ...DEFAULT_SETTINGS.backup }));
+export const restoreFromMirror = async (deps: ServiceDeps, pin: string, onStage?: (stage: RestoreStage) => void): Promise<{ letters: number }> => {
+  const { letters } = await restoreFrom(deps, { download: (name) => deps.mirror.read(name) }, pin, () => ({ ...DEFAULT_SETTINGS.backup }), onStage);
   return { letters };
 };
 
