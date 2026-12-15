@@ -3,7 +3,7 @@ import type { DraftContent, Profile } from './types';
 import { escapeHtml, renderDin5008Html } from './din5008';
 import { formatGerman } from './dates';
 import { DEFAULT_PAPER, paperMm, paperPoints, type PaperFormat } from './paper';
-import { scaleUnits, sheetCss, sheetScale, viewportMeta } from './sheetCss';
+import { PAGE_MARGIN_MM, scaleUnits, sheetCss, sheetScale, viewportMeta } from './sheetCss';
 
 export { DEFAULT_PAPER, paperMm, paperPoints, type PaperFormat };
 
@@ -126,7 +126,7 @@ const styleSheet = (s: LayoutStyle, paper: PaperFormat): string => {
   const side = s.header === 'side';
   return `
 ${sheetCss(paper)}
-body { margin: 0; font-family: ${s.font}; color: ${s.ink}; background: #FFFFFF; font-size: ${u(s.size)}; position: relative; ${side ? `min-height: ${sheet.height}mm;` : ''} }
+body { margin: 0; font-family: ${s.font}; color: ${s.ink}; background: #FFFFFF; font-size: ${u(s.size)}; position: relative; ${side ? `min-height: ${sheet.height - 2 * PAGE_MARGIN_MM}mm;` : ''} }
 ${side ? `body::before { content: ''; position: absolute; top: 0; bottom: 0; left: ${u('12mm')}; border-left: 3pt solid ${s.accent}; }` : ''}
 .bar { background: ${s.accent}; color: #FFFFFF; padding: ${u('12mm 20mm 8mm 25mm')}; }
 .bar .name { font-size: ${u('20pt')}; font-weight: bold; }

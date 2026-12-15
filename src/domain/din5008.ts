@@ -2,7 +2,7 @@
 import type { DraftContent, Profile } from './types';
 import { formatGerman } from './dates';
 import { DEFAULT_PAPER, paperMm, type PaperFormat } from './paper';
-import { isNarrowSheet, scaleUnits, sheetCss, sheetScale, viewportMeta } from './sheetCss';
+import { PAGE_MARGIN_MM, isNarrowSheet, scaleUnits, sheetCss, sheetScale, viewportMeta } from './sheetCss';
 
 /**
  * Escapes text for safe use inside HTML.
@@ -42,11 +42,11 @@ export const renderDin5008Html = (d: DraftContent, p: Profile, signaturePath: st
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">${viewportMeta(paper)}<style>
 ${sheetCss(paper)}
 body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #1F2A44; background: #FFFFFF; font-size: ${scaleUnits('11pt', k)}; }
-.page { position: relative; width: ${sheet.width}mm; min-height: ${sheet.height}mm; padding: ${pad}; box-sizing: border-box; }
-.return { position: absolute; top: ${45 * top}mm; left: ${left}; width: ${blockWidth}; font-size: 7pt; text-decoration: underline; }
-.address { position: absolute; top: ${50 * top}mm; left: ${left}; width: ${blockWidth}; height: ${40 * top}mm; }
-.info { position: absolute; top: ${50 * top}mm; right: ${infoRight}; width: ${infoWidth}; font-size: ${narrow ? 8 : 9}pt; line-height: 1.5; }
-.content { padding-top: ${contentTop}mm; }
+.page { position: relative; width: ${sheet.width}mm; min-height: ${sheet.height - 2 * PAGE_MARGIN_MM}mm; padding: ${pad}; box-sizing: border-box; }
+.return { position: absolute; top: ${45 * top - PAGE_MARGIN_MM}mm; left: ${left}; width: ${blockWidth}; font-size: 7pt; text-decoration: underline; }
+.address { position: absolute; top: ${50 * top - PAGE_MARGIN_MM}mm; left: ${left}; width: ${blockWidth}; height: ${40 * top}mm; }
+.info { position: absolute; top: ${50 * top - PAGE_MARGIN_MM}mm; right: ${infoRight}; width: ${infoWidth}; font-size: ${narrow ? 8 : 9}pt; line-height: 1.5; }
+.content { padding-top: ${contentTop - PAGE_MARGIN_MM}mm; }
 .subject { font-weight: bold; margin-bottom: 8mm; }
 .body { line-height: 1.45; }
 </style></head><body><div class="page">

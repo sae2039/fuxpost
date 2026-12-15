@@ -1,12 +1,12 @@
-/** @file sendService.ts — Prints, shares or mails a DIN 5008 letter and writes the send log (spec W9, W10). */
+/** @file sendService.ts — Prints, shares or mails a letter (deliverLetter) and, on the user's explicit step, writes the send log (recordSent) (spec W9, W10). */
 import type { DraftContent } from '../domain/types';
 import { renderLetterHtml, type LetterLayout } from '../domain/letterLayouts';
 import type { PaperFormat } from '../domain/paper';
 import type { SendWay, SentDraft } from '../data/letterRepository';
 import { logEvent, type ServiceDeps } from './deps';
 
-/** Letter to send; letterId links a reply to its received letter. */
-export type OutgoingLetter = DraftContent & { letterId: string | null };
+/** Letter to send; letterId links a reply to its received letter, draftId the stored work draft. */
+export type OutgoingLetter = DraftContent & { letterId: string | null; draftId?: string };
 
 /** German past tense of each way, used in the timeline ("Antwort als PDF geteilt"). */
 export const SEND_WAY_PAST: Record<SendWay, string> = { print: 'gedruckt', pdf: 'als PDF geteilt', email: 'per E-Mail gesendet' };
@@ -35,21 +35,37 @@ const deliver = async (deps: ServiceDeps, html: string, subject: string, way: Se
 };
 
 /**
- * Sends the letter, then logs it, files it under "Gesendet" and moves an open reply letter to "In Arbeit".
+ * Hands the letter to print, PDF share or mail without logging it; the user decides afterwards whether it counts as sent.
  * @param deps Services. @param draft Letter content. @param way Print, PDF or e-mail. @param layout Look of the letter.
  */
-export const send = async (deps: ServiceDeps, draft: OutgoingLetter, way: SendWay, layout: LetterLayout = 'din5008'): Promise<SentDraft> => {
+export const deliverLetter = async (deps: ServiceDeps, draft: OutgoingLetter, way: SendWay, layout: LetterLayout = 'din5008'): Promise<void> => {
   const settings = await deps.repo.getSettings();
   const letter = draft.letterId ? await deps.repo.getLetter(draft.letterId) : null;
-  const now = deps.clock.now();
-  const html = renderLetterHtml(layout, draft, settings.profile, settings.signaturePath, now, letter?.reference ?? null, settings.paper);
+  const html = renderLetterHtml(layout, draft, settings.profile, settings.signaturePath, deps.clock.now(), letter?.reference ?? null, settings.paper);
   await deliver(deps, html, draft.subject, way, settings.paper);
+};
 
-  const record: SentDraft = { id: deps.ids.next(), letterId: letter?.id ?? null, way, to: draft.to.split('\n')[0], subject: draft.subject, body: draft.body, sentAt: now.toISOString(), layout };
+/**
+ * Logs the letter as sent, files it under "Gesendet", moves an open reply letter to "In Arbeit" and drops its work draft.
+ * @param deps Services. @param draft Letter content (full address). @param way How it left. @param layout Look. @param workDraftId Work draft to remove.
+ */
+export const recordSent = async (deps: ServiceDeps, draft: OutgoingLetter, way: SendWay, layout: LetterLayout = 'din5008', workDraftId?: string): Promise<SentDraft> => {
+  const letter = draft.letterId ? await deps.repo.getLetter(draft.letterId) : null;
+  const record: SentDraft = { id: deps.ids.next(), letterId: letter?.id ?? null, way, to: draft.to, subject: draft.subject, body: draft.body, sentAt: deps.clock.now().toISOString(), layout };
   await deps.repo.saveSentDraft(record);
+  if (workDraftId) await deps.repo.deleteWorkDraft(workDraftId);
   if (letter) {
     if (letter.status === 'open') await deps.repo.saveLetter({ ...letter, status: 'in_progress' });
     await logEvent(deps, letter.id, 'reply', `Antwort ${SEND_WAY_PAST[way]}: ${draft.subject}`);
   }
   return record;
+};
+
+/**
+ * Delivers and logs in one go (used where no second step is wanted).
+ * @param deps Services. @param draft Letter content. @param way Print, PDF or e-mail. @param layout Look of the letter.
+ */
+export const send = async (deps: ServiceDeps, draft: OutgoingLetter, way: SendWay, layout: LetterLayout = 'din5008'): Promise<SentDraft> => {
+  await deliverLetter(deps, draft, way, layout);
+  return recordSent(deps, draft, way, layout);
 };

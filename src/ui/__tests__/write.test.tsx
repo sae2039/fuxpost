@@ -241,7 +241,7 @@ describe('K9 preview and sending', () => {
     await fireEvent.press(sheet.getByText('Als PDF teilen'));
     const sent = within(await screen.findByTestId('screen-sent'));
     expect(sent.getByText('Als DIN-5008-PDF geteilt')).toBeTruthy();
-    expect(sent.getByText('Hauptzollamt Düsseldorf')).toBeTruthy();
+    expect(sent.getByText(/^Hauptzollamt Düsseldorf/)).toBeTruthy();
     expect(sent.getByText('15.11.2026 · 09:00')).toBeTruthy();
     expect(sent.getByText('Antrag auf Ratenzahlung – KFZ 4711-26')).toBeTruthy();
     expect(deps.output.calls.map((c) => c.kind)).toEqual(['pdf', 'share']);

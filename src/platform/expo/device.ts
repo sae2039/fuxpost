@@ -69,6 +69,11 @@ export const expoDocumentOutput: DocumentOutputPort = {
   async share(path) {
     await Sharing.shareAsync(path, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
   },
+  /** Writes the PDF as a new file into the folder the user picked. */
+  async savePdf(dirUri, name, pdfPath) {
+    const target = new Directory(dirUri).createFile(name, 'application/pdf');
+    await target.write(await new File(pdfPath).bytes());
+  },
   /** Copies text to the clipboard. */
   async copyText(text) {
     await Clipboard.setStringAsync(text);

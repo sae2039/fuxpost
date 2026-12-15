@@ -8,6 +8,7 @@ const STATEMENTS = [
   'CREATE TABLE IF NOT EXISTS events (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL, letter_id TEXT NOT NULL, date TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS reminders (id TEXT PRIMARY KEY, letter_id TEXT NOT NULL, at TEXT NOT NULL, channel TEXT NOT NULL, notification_id TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS drafts (id TEXT PRIMARY KEY, letter_id TEXT, way TEXT NOT NULL, recipient TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, sent_at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS work_drafts (id TEXT PRIMARY KEY, letter_id TEXT, data TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL)',
   'CREATE INDEX IF NOT EXISTS idx_pages_letter ON pages (letter_id)',
   'CREATE INDEX IF NOT EXISTS idx_events_letter ON events (letter_id)',

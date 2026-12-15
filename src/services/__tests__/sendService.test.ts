@@ -50,7 +50,7 @@ describe('send', () => {
     expect((await deps.repo.getLetter('l1'))?.status).toBe('in_progress');
     const events = await deps.repo.listEvents('l1');
     expect(events[events.length - 1]).toMatchObject({ kind: 'reply', text: 'Antwort als PDF geteilt: Antrag auf Ratenzahlung' });
-    expect(rec).toMatchObject({ way: 'pdf', to: 'Hauptzollamt Düsseldorf', subject: 'Antrag auf Ratenzahlung' });
+    expect(rec).toMatchObject({ way: 'pdf', to: 'Hauptzollamt Düsseldorf\nPostfach 10 12 51', subject: 'Antrag auf Ratenzahlung' });
     expect((await deps.repo.listSentDrafts()).map((d) => d.subject)).toEqual(['Antrag auf Ratenzahlung']);
   });
   it('keeps a done letter done', async () => {

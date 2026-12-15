@@ -1,0 +1,64 @@
+/** @file originalExport.ts — The scanned original as one PDF (page images only, no OCR text) to share or to save in a folder (K1, K2, A1). */
+import type { ServiceDeps } from './deps';
+import { requireLetter } from './deps';
+import { DEFAULT_PAPER } from '../domain/paper';
+
+/**
+ * Base64 text of bytes.
+ * @param bytes Raw bytes.
+ */
+const toBase64 = (bytes: Uint8Array): string => {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+};
+
+/**
+ * Builds a temporary PDF with one scanned page per sheet; the caller deletes it.
+ * @param deps Services. @param letterId Letter.
+ */
+export const buildOriginalPdf = async (deps: ServiceDeps, letterId: string): Promise<string> => {
+  const pages = await deps.repo.listPages(letterId);
+  const images: string[] = [];
+  for (const p of pages) {
+    const readable = await deps.files.view(p.imagePath);
+    images.push(`<img src="data:image/jpeg;base64,${toBase64(await deps.files.read(readable))}" style="width:100%;page-break-after:always"/>`);
+  }
+  const html = `<html><head><style>@page{margin:0}body{margin:0}</style></head><body>${images.join('')}</body></html>`;
+  return deps.output.htmlToPdf(html, DEFAULT_PAPER);
+};
+
+/**
+ * Opens the share sheet with the original; the temporary PDF is deleted afterwards, also on failure.
+ * @param deps Services. @param letterId Letter.
+ */
+export const shareOriginal = async (deps: ServiceDeps, letterId: string): Promise<void> => {
+  const pdf = await buildOriginalPdf(deps, letterId);
+  try {
+    await deps.output.share(pdf);
+  } finally {
+    await deps.files.delete(pdf);
+  }
+};
+
+/**
+ * File name of the saved original.
+ * @param title Letter title.
+ */
+const originalFileName = (title: string): string => `Original-${title.replace(/[\\/:*?"<>|]/g, '_').trim() || 'Brief'}.pdf`;
+
+/**
+ * Saves the original as PDF in the chosen folder and returns the file name; the temporary PDF is deleted afterwards.
+ * @param deps Services. @param letterId Letter. @param dirUri Folder the user picked.
+ */
+export const saveOriginal = async (deps: ServiceDeps, letterId: string, dirUri: string): Promise<string> => {
+  const letter = await requireLetter(deps, letterId);
+  const pdf = await buildOriginalPdf(deps, letterId);
+  const name = originalFileName(letter.title);
+  try {
+    await deps.output.savePdf(dirUri, name, pdf);
+  } finally {
+    await deps.files.delete(pdf);
+  }
+  return name;
+};
