@@ -1,7 +1,7 @@
 /** @file originalExport.ts — The scanned original as one PDF (page images only, no OCR text) to share or to save in a folder (K1, K2, A1). */
 import type { ServiceDeps } from './deps';
 import { requireLetter } from './deps';
-import { DEFAULT_PAPER } from '../domain/paper';
+import { DEFAULT_PAPER, pageSizeCss, paperMm } from '../domain/paper';
 
 /**
  * Base64 text of bytes.
@@ -21,9 +21,15 @@ export const buildOriginalPdf = async (deps: ServiceDeps, letterId: string): Pro
   const pages = await deps.repo.listPages(letterId);
   const images: string[] = [];
   for (const p of pages) {
-    images.push(`<img src="data:image/jpeg;base64,${toBase64(await deps.files.read(p.imagePath))}" style="width:100%;page-break-after:always"/>`);
+    images.push(`<div class="sheet"><img src="data:image/jpeg;base64,${toBase64(await deps.files.read(p.imagePath))}"/></div>`);
   }
-  const html = `<html><head><style>@page{margin:0}body{margin:0}</style></head><body>${images.join('')}</body></html>`;
+  const { width, height } = paperMm(DEFAULT_PAPER);
+  const css = `@page { size: ${pageSizeCss(DEFAULT_PAPER)}; margin: 0; }
+body { margin: 0; }
+.sheet { width: ${width}mm; height: ${height}mm; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.sheet:not(:last-child) { page-break-after: always; break-after: page; }
+img { max-width: 100%; max-height: 100%; object-fit: contain; }`;
+  const html = `<html><head><style>${css}</style></head><body>${images.join('')}</body></html>`;
   return deps.output.htmlToPdf(html, DEFAULT_PAPER);
 };
 

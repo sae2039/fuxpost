@@ -40,7 +40,7 @@ const CustomReply = ({ letter }: { letter: Letter }) => {
     setBusy(true);
     const draft = await run((d) => writeLetterWithAi(d, text, { title: letter.title, text: letter.originalText }));
     setBusy(false);
-    if (draft) openEditor({ kind: 'ai', draft, request: { description: text, reply: { title: letter.title, text: letter.originalText } } });
+    if (draft) openEditor({ kind: 'ai', draft, letterId: letter.id, request: { description: text, reply: { title: letter.title, text: letter.originalText } } });
   };
 
   return (

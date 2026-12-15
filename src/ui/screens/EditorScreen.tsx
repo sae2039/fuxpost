@@ -1,10 +1,11 @@
 /** @file EditorScreen.tsx — Letter editor: AI-draft badge, recipient/subject/text fields, rewrite styles or AI tone and "neu generieren", twenty layouts and paper format with preview, autosaved draft, send button (spec W6–W8, K6–K9, F1). */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useApp, useDeps } from '../../state/AppContext';
 import type { DraftContent } from '../../domain/types';
 import type { DraftStyle } from '../../domain/draft';
+import type { Tone } from '../../domain/tone';
 import type { WorkDraft } from '../../data/letterRepository';
 import { saveDraft, deleteWorkDraft, regenerateDraft } from '../../services/workDrafts';
 import type { LetterLayout } from '../../domain/letterLayouts';
@@ -95,13 +96,15 @@ type EditPaneProps = {
   draft: DraftContent; onChange: (d: DraftContent) => void; style: DraftStyle; onRewrite: ((s: DraftStyle) => void) | null;
   /** Writes the AI letter again from the stored request; null when there is none. */
   onRegenerate: (() => void) | null; busy: boolean;
+  /** Remembers the tone the AI used last, so "neu generieren" keeps it. */
+  onTone: (tone: Tone) => void;
 };
 
 /**
  * Fields An/Betreff/Brieftext, the four rewrite styles of template letters, or the AI tools (tone, new generation) of AI and own letters.
  * @param props Draft, change handler, current style, rewrite and regenerate handlers.
  */
-const EditPane = ({ draft, onChange, style, onRewrite, onRegenerate, busy }: EditPaneProps) => {
+const EditPane = ({ draft, onChange, style, onRewrite, onRegenerate, busy, onTone }: EditPaneProps) => {
   const t = useT();
   return (
     <>
@@ -117,7 +120,7 @@ const EditPane = ({ draft, onChange, style, onRewrite, onRegenerate, busy }: Edi
         </>
       ) : (
         <>
-          <ReviseBar draft={draft} onApply={onChange} />
+          <ReviseBar draft={draft} onApply={(revised, usedTone) => { onChange(revised); if (usedTone) onTone(usedTone); }} />
           {onRegenerate ? <Button label={busy ? t('reply.customBusy') : 'Neu generieren (ersetzt den Text)'} icon="sparkle" variant="secondary" disabled={busy} onPress={onRegenerate} /> : null}
         </>
       )}
@@ -133,9 +136,9 @@ const EditPane = ({ draft, onChange, style, onRewrite, onRegenerate, busy }: Edi
 const useEditorDraft = (source: DraftSource, stored: WorkDraft | undefined) => {
   const { today, letters, senders } = useLetterData();
   const profile = useApp((s) => s.settings.profile);
-  const [style, setStyle] = useState<DraftStyle>('standard');
+  const [style, setStyle] = useState<DraftStyle>(stored?.style ?? 'standard');
   const [draft, setDraft] = useState<DraftContent>(() => stored?.content ?? buildDraft(source, 'standard', letters, senders, profile) ?? EMPTY_DRAFT);
-  const letterId = stored ? stored.letterId : source.kind === 'reply' ? source.letterId : null;
+  const letterId = stored ? stored.letterId : source.kind === 'reply' ? source.letterId : source.kind === 'ai' ? source.letterId ?? null : null;
 
   /**
    * Rewrites the text in another style (manual edits of the text are replaced).
@@ -159,7 +162,7 @@ const useEditorDraft = (source: DraftSource, stored: WorkDraft | undefined) => {
  * Saves the letter in progress after every change (after 400 ms of quiet) and when the editor closes, so nothing typed is lost.
  * @param work What to store: id, letter, source, text and layout. Returns ensureSaved (before sending) and discard (after sending or deleting).
  */
-const useDraftAutosave = (work: { id: string; letterId: string | null; source: DraftSource; draft: DraftContent; layout: LetterLayout }) => {
+const useDraftAutosave = (work: { id: string; letterId: string | null; source: DraftSource; draft: DraftContent; layout: LetterLayout; paper: PaperFormat; style: DraftStyle }, saveOnOpen: boolean) => {
   const deps = useDeps();
   const refresh = useApp((s) => s.refreshWorkDrafts);
   const latest = useRef(work);
@@ -175,7 +178,7 @@ const useDraftAutosave = (work: { id: string; letterId: string | null; source: D
     timer.current = null;
     if (discarded.current) return;
     const w = latest.current;
-    await saveDraft(deps, { id: w.id, letterId: w.letterId, content: w.draft, layout: w.layout, source: w.source, updatedAt: '' });
+    await saveDraft(deps, { id: w.id, letterId: w.letterId, content: w.draft, layout: w.layout, source: w.source, updatedAt: '', paper: w.paper, style: w.style });
     await refresh();
   }, [deps, refresh]);
 
@@ -184,7 +187,9 @@ const useDraftAutosave = (work: { id: string; letterId: string | null; source: D
     changed.current = true;
     timer.current = setTimeout(() => void flush(), 400);
     return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [work.draft, work.layout, flush]);
+  }, [work.draft, work.layout, work.paper.size, work.paper.orientation, work.style, work.source, flush]);
+  // A finished letter (written by the AI or by hand) is stored at once, so leaving the editor never loses it.
+  useEffect(() => { if (saveOnOpen) { changed.current = true; void flush(); } }, []);
   useEffect(() => () => { if (changed.current) void flush(); }, [flush]);
 
   return {
@@ -244,12 +249,24 @@ export const EditorScreen = ({ route, navigation }: Props) => {
   const draftId = useRef(route.params.draftId ?? deps.ids.next()).current;
   const stored = useApp((s) => s.workDrafts.find((d) => d.id === draftId));
   const startStored = useRef(stored).current;
-  const source = startStored?.source ?? route.params.source;
+  const base = startStored?.source ?? route.params.source;
+  const [tone, setTone] = useState<Tone | undefined>(base.kind === 'ai' ? base.request?.tone : undefined);
+  const source = useMemo<DraftSource>(() => (base.kind === 'ai' && base.request ? { ...base, request: { ...base.request, tone } } : base), [base, tone]);
+  const paper = useApp((s) => s.settings.paper);
+  const updateSettings = useApp((s) => s.updateSettings);
   const { today, draft, setDraft, style, letterId, rewrite, reference, canSend } = useEditorDraft(source, startStored);
   const { layout, chooseLayout } = useLayoutChoice(startStored?.layout);
   const [preview, setPreview] = useState(false);
-  const { ensureSaved, discard } = useDraftAutosave({ id: draftId, letterId, source, draft, layout });
+  const { ensureSaved, discard } = useDraftAutosave({ id: draftId, letterId, source, draft, layout, paper, style }, source.kind === 'ai');
   const { busy, regenerate } = useRegenerate({ id: draftId, letterId, content: draft, layout, source, updatedAt: '' }, setDraft);
+
+  useEffect(() => {
+    // The draft's id travels with the route, so a restored screen (after the app lock) finds its draft again.
+    if (!route.params.draftId) navigation.setParams({ draftId });
+    // A continued draft brings back the paper it was written for.
+    const kept = startStored?.paper;
+    if (kept && (kept.size !== paper.size || kept.orientation !== paper.orientation)) void updateSettings({ paper: kept });
+  }, []);
 
   /** Stores the letter, then offers print, PDF and mail. */
   const openSend = async () => {
@@ -280,7 +297,7 @@ export const EditorScreen = ({ route, navigation }: Props) => {
       <LayoutChips layout={layout} onChange={chooseLayout} />
       {preview
         ? <PreviewPane layout={layout} draft={draft} today={today} reference={reference} />
-        : <EditPane draft={draft} onChange={setDraft} style={style} onRewrite={rewrite} onRegenerate={regenerate} busy={busy} />}
+        : <EditPane draft={draft} onChange={setDraft} onTone={setTone} style={style} onRewrite={rewrite} onRegenerate={regenerate} busy={busy} />}
       <DeleteButton label="Entwurf löschen" question="Diesen Entwurf endgültig löschen?" onConfirm={() => void removeDraft()} />
     </Screen>
   );

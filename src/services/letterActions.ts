@@ -161,7 +161,8 @@ export const editLetterDetails = async (deps: ServiceDeps, id: string, f: Detail
   const known = current?.name === name ? current : await deps.repo.findSenderByName(name);
   const sender = known ?? { id: deps.ids.next(), name, shortName: name.split(/\s+/).map((w) => w[0] ?? '').join('').slice(0, 3).toUpperCase(), address: '', reference: null, defaultFolder: null };
   if (!known) await deps.repo.saveSender(sender);
-  await deps.repo.saveLetter({ ...l, title, todo: f.todo.trim(), senderId: sender.id });
+  const todo = f.todo.trim();
+  await deps.repo.saveLetter({ ...l, title, todo, todoNative: todo === l.todo ? l.todoNative : null, senderId: sender.id });
   await logEvent(deps, id, 'verified', 'Angaben geändert');
 };
 

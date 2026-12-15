@@ -11,7 +11,7 @@ export type AiRequest = { description: string; reply?: { title: string; text: st
 export type DraftSource =
   | { kind: 'reply'; letterId: string; option: ReplyOption; answers: Record<string, string> }
   | { kind: 'new'; template: NewTemplate; description: string; answers: Record<string, string> }
-  | { kind: 'ai'; draft: DraftContent; request?: AiRequest };
+  | { kind: 'ai'; draft: DraftContent; request?: AiRequest; letterId?: string };
 
 /**
  * Builds the draft for a source in the given style; null when the replied letter is gone. An AI letter has no styles.

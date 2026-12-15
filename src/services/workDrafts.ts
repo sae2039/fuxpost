@@ -42,7 +42,7 @@ export const reopenSentAsDraft = async (deps: ServiceDeps, sentId: string): Prom
   const sent = (await deps.repo.listSentDrafts()).find((d) => d.id === sentId);
   if (!sent) throw new CannotRegenerate();
   const content: DraftContent = { to: sent.to, subject: sent.subject, body: sent.body };
-  const draft: WorkDraft = { id: deps.ids.next(), letterId: sent.letterId, content, layout: sent.layout, source: { kind: 'ai', draft: content }, updatedAt: '' };
+  const draft: WorkDraft = { id: deps.ids.next(), letterId: sent.letterId, content, layout: sent.layout, source: { kind: 'ai', draft: content, ...(sent.letterId ? { letterId: sent.letterId } : {}) }, updatedAt: '', ...(sent.paper ? { paper: sent.paper } : {}) };
   await saveDraft(deps, draft);
   return (await deps.repo.getWorkDraft(draft.id)) ?? draft;
 };

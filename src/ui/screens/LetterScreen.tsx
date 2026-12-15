@@ -48,7 +48,7 @@ const SampleNote = ({ letter, onRemoved }: { letter: Letter; onRemoved: () => vo
   const run = useApp((s) => s.run);
   if (!letter.isSample) return null;
 
-  /** Removes the sample letter. */
+  /** Removes the sample letter (after the confirmation). */
   const remove = async () => {
     await run((d) => deleteLetter(d, letter.id), 'Musterbrief entfernt');
     onRemoved();
@@ -57,7 +57,7 @@ const SampleNote = ({ letter, onRemoved }: { letter: Letter; onRemoved: () => vo
   return (
     <Card style={{ backgroundColor: c.tint }}>
       <BodyText>Das ist ein Musterbrief zum Ausprobieren.</BodyText>
-      <Button label="Musterbrief entfernen" variant="ghost" icon="trash" onPress={() => void remove()} />
+      <DeleteButton label="Musterbrief entfernen" question="Den Musterbrief mit allen Antworten, die du dazu geschrieben hast, endgültig entfernen?" onConfirm={() => void remove()} />
     </Card>
   );
 };

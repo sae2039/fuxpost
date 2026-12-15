@@ -51,13 +51,17 @@ export const deliverLetter = async (deps: ServiceDeps, draft: OutgoingLetter, wa
  */
 export const recordSent = async (deps: ServiceDeps, draft: OutgoingLetter, way: SendWay, layout: LetterLayout = 'din5008', workDraftId?: string): Promise<SentDraft> => {
   const letter = draft.letterId ? await deps.repo.getLetter(draft.letterId) : null;
-  const record: SentDraft = { id: deps.ids.next(), letterId: letter?.id ?? null, way, to: draft.to, subject: draft.subject, body: draft.body, sentAt: deps.clock.now().toISOString(), layout };
-  await deps.repo.saveSentDraft(record);
-  if (workDraftId) await deps.repo.deleteWorkDraft(workDraftId);
-  if (letter) {
-    if (letter.status === 'open') await deps.repo.saveLetter({ ...letter, status: 'in_progress' });
-    await logEvent(deps, letter.id, 'reply', `Antwort ${SEND_WAY_PAST[way]}: ${draft.subject}`);
-  }
+  const settings = await deps.repo.getSettings();
+  const record: SentDraft = { id: deps.ids.next(), letterId: letter?.id ?? null, way, to: draft.to, subject: draft.subject, body: draft.body, sentAt: deps.clock.now().toISOString(), layout, paper: settings.paper };
+  // All writes happen together or not at all, so a failed step never leaves a half-logged letter.
+  await deps.repo.transaction(async () => {
+    await deps.repo.saveSentDraft(record);
+    if (workDraftId) await deps.repo.deleteWorkDraft(workDraftId);
+    if (letter) {
+      if (letter.status === 'open') await deps.repo.saveLetter({ ...letter, status: 'in_progress' });
+      await logEvent(deps, letter.id, 'reply', `Antwort ${SEND_WAY_PAST[way]}: ${draft.subject}`);
+    }
+  });
   return record;
 };
 

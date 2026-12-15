@@ -25,10 +25,20 @@ const addDraftLayout = async (db: SqlDatabase): Promise<void> => {
 };
 
 /**
+ * Adds the paper column to sent letters stored before the paper was kept with them.
+ * @param db Open database.
+ */
+const addDraftPaper = async (db: SqlDatabase): Promise<void> => {
+  const columns = await db.query<{ name: string }>('PRAGMA table_info(drafts)');
+  if (!columns.some((c) => c.name === 'paper')) await db.execute('ALTER TABLE drafts ADD COLUMN paper TEXT');
+};
+
+/**
  * Creates all tables and indexes if they do not exist yet, then adds newer columns.
  * @param db Open database.
  */
 export const migrate = async (db: SqlDatabase): Promise<void> => {
   for (const sql of STATEMENTS) await db.execute(sql);
   await addDraftLayout(db);
+  await addDraftPaper(db);
 };
