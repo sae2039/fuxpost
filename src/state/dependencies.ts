@@ -4,7 +4,7 @@ import { migrate } from '../data/migrations';
 import { LetterRepository } from '../data/letterRepository';
 import { expoScanner, expoDocumentPicker, expoOcr } from '../platform/expo/capture';
 import {
-  expoNotifications, expoBiometrics, expoDocumentOutput, expoFiles, expoNetwork, expoCrypto, expoBackupKey, expoAiKey, expoAccountStore, expoBackupCredentials, expoDataKeyStore, expoMirror, expoViewCache, systemClock, uuidIds, wifiIpAddress,
+  expoNotifications, expoBiometrics, expoDocumentOutput, expoFiles, expoNetwork, expoCrypto, expoBackupKey, expoAiKey, expoAccountStore, expoBackupCredentials, expoKeyStore, expoMirror, expoViewCache, systemClock, uuidIds, wifiIpAddress,
 } from '../platform/expo/device';
 import { createNetworkScanner } from '../platform/expo/networkScanner';
 import { expoCamera } from '../platform/expo/camera';
@@ -19,11 +19,12 @@ import { googleAuth } from '../platform/expo/googleAuth';
 import type { AppDeps } from './appDeps';
 
 /**
- * Opens the encrypted database with the data key and returns the real dependency set.
- * @param dataKey The data key K, opened by the PIN or the biometric check.
+ * Opens the encrypted database with the key from the Keystore and returns the real dependency set.
  */
-export const createDependencies = async (dataKey: Uint8Array): Promise<AppDeps> => {
-  const db = await openExpoDatabase(Array.from(dataKey, (b) => b.toString(16).padStart(2, '0')).join(''));
+export const createDependencies = async (): Promise<AppDeps> => {
+  const dbKey = await expoKeyStore.getOrCreateDbKey();
+  const dataKey = Uint8Array.from(dbKey.match(/../g) ?? [], (h) => parseInt(h, 16));
+  const db = await openExpoDatabase(dbKey);
   await migrate(db);
   const repo = new LetterRepository(db);
   return {
@@ -45,7 +46,6 @@ export const createDependencies = async (dataKey: Uint8Array): Promise<AppDeps> 
     backupKey: expoBackupKey,
     account: expoAccountStore,
     backupCredentials: expoBackupCredentials,
-    dataKeyStore: expoDataKeyStore,
     mirror: expoMirror,
     clock: systemClock,
     ids: uuidIds,

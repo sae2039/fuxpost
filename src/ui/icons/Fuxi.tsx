@@ -8,5 +8,5 @@ import { fuxiSvg, FUXI_LABEL, type FuxiLook, type FuxiMood } from './fuxiArt';
  * @param props mood, look (plain by default) and size in points.
  */
 export const Fuxi = ({ mood, look = 'pure', size = 64 }: { mood: FuxiMood; look?: FuxiLook; size?: number }) => (
-  <SvgXml xml={fuxiSvg(mood, look)} width={size} height={size} accessibilityLabel={FUXI_LABEL[mood]} accessibilityRole="image" />
+  <SvgXml xml={fuxiSvg(mood, look)} width={size} height={size} testID={`fuxi-${mood}`} accessibilityLabel={FUXI_LABEL[mood]} accessibilityRole="image" />
 );

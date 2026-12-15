@@ -1,17 +1,27 @@
-/** @file LockScreen.tsx — App lock with 4-digit PIN keypad and biometrics; a wrong PIN never unlocks, five wrong tries wait 30 seconds; "PIN vergessen?" resets with the 24 words (spec P6, S2). */
-import React from 'react';
+/** @file LockScreen.tsx — App lock in the normal app style: the system authentication (fingerprint, Face ID or device lock) starts by itself; the button asks again; no PIN pad (spec A6, S3). */
+import React, { useEffect } from 'react';
 import { useApp } from '../../state/AppContext';
-import { PinLockView } from '../components/PinLockView';
+import { Screen, Card, BodyText } from '../components/Screen';
+import { Button } from '../components/Button';
+import { Fuxi } from '../icons/Fuxi';
+import { useT } from '../i18n';
 
 /**
- * Lock screen; unlocks only with the stored PIN or a successful biometric check.
+ * Lock page.
  */
 export const LockScreen = () => {
-  const hasPin = useApp((s) => Boolean(s.settings.pinHash) || s.hasLockKeys);
-  const biometrics = useApp((s) => s.biometricsAvailable);
-  const unlockWithPin = useApp((s) => s.unlockWithPin);
-  const unlockWithBiometrics = useApp((s) => s.unlockWithBiometrics);
-  const lockSeconds = useApp((s) => s.lockSeconds);
-  const resetPinWith = useApp((s) => s.resetPinWith);
-  return <PinLockView testID="screen-lock" hasPin={hasPin} check={unlockWithPin} waitSeconds={lockSeconds} reset={resetPinWith} biometrics={biometrics ? unlockWithBiometrics : null} />;
+  const t = useT();
+  const unlock = useApp((s) => s.unlockWithBiometrics);
+
+  useEffect(() => { void unlock(); }, [unlock]);
+
+  return (
+    <Screen testID="screen-lock" title={t('lock.title')}>
+      <Card>
+        <Fuxi mood="guard" size={96} />
+        <BodyText>{t('lock.text')}</BodyText>
+        <Button label={t('lock.unlock')} icon="fingerprint" onPress={() => void unlock()} />
+      </Card>
+    </Screen>
+  );
 };

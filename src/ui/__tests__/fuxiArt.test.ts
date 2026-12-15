@@ -11,6 +11,9 @@ describe('fuxiArt round style', () => {
     expect(svg.endsWith('</svg>')).toBe(true);
     expect(svg).not.toMatch(/NaN|undefined/);
   });
+  it('reading_has_no_question_mark', () => {
+    expect(fuxiSvg('reading')).not.toContain('?');
+  });
   it('moods_differ', () => {
     expect(new Set(ALL.map((m) => fuxiSvg(m))).size).toBe(ALL.length);
   });

@@ -16,8 +16,8 @@ describe('S1 start', () => {
     deps.biometrics.available = false;
     await renderApp(deps);
     await fireEvent.press(await screen.findByText('Mit Google anmelden'));
-    await fireEvent.changeText(await screen.findByLabelText('Sicherungspasswort'), 'geheim123');
-    await fireEvent.changeText(screen.getByLabelText('Passwort wiederholen'), 'geheim123');
+    await fireEvent.changeText(await screen.findByLabelText('PIN'), '1234');
+    await fireEvent.changeText(screen.getByLabelText('PIN wiederholen'), '1234');
     await fireEvent.press(screen.getByText('Weiter'));
     expect(await screen.findByTestId('screen-setup')).toBeTruthy();
     await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, lockEnabled: false });
@@ -29,48 +29,24 @@ describe('S1 start', () => {
 });
 
 describe('S2 app lock', () => {
-  const withPin = async () => {
-    const deps = await seededDeps({ settings: { lockEnabled: true, pinSalt: 's', pinHash: 'sha(s:1234)' } });
+  /** Phone whose last activity was six minutes ago, so it starts locked. */
+  const locked = async () => {
+    const deps = await seededDeps({ settings: { lockEnabled: true, lastActiveAt: new Date(2026, 10, 15, 9, 0, 0).getTime() - 6 * 60_000 } });
     deps.biometrics.succeeds = false;
     return deps;
   };
-  const typePin = async (pin: string) => {
-    for (const d of pin.split('')) await fireEvent.press(screen.getByLabelText(`Ziffer ${d}`));
-  };
-  it('stays locked with a wrong PIN', async () => {
-    await renderApp(await withPin());
+  it('has no PIN keypad and stays locked when the system authentication fails', async () => {
+    await renderApp(await locked());
     expect(await screen.findByText('Fuxpost ist gesperrt')).toBeTruthy();
-    await typePin('0000');
-    expect(await screen.findByText('Falsche PIN')).toBeTruthy();
+    expect(screen.queryByLabelText('Ziffer 1')).toBeNull();
+    await fireEvent.press(screen.getByText('Entsperren'));
     expect(screen.queryByText('Heute zu tun')).toBeNull();
   });
-  it('unlocks with the right PIN', async () => {
-    await renderApp(await withPin());
-    await screen.findByText('Fuxpost ist gesperrt');
-    await typePin('1234');
-    expect(await screen.findByText('Heute zu tun')).toBeTruthy();
-  });
-  it('unlocks with biometrics', async () => {
-    const deps = await withPin();
+  it('unlocks with the system authentication', async () => {
+    const deps = await locked();
     deps.biometrics.succeeds = true;
     await renderApp(deps);
-    await fireEvent.press(await screen.findByText('Mit Face ID / Fingerabdruck entsperren'));
     expect(await screen.findByText('Heute zu tun')).toBeTruthy();
-  });
-  it('locks again after more than 5 minutes in the background', async () => {
-    const deps = await withPin();
-    const store = createAppStore(deps);
-    await store.getState().load();
-    expect(store.getState().locked).toBe(true);
-    expect(await store.getState().unlockWithPin('1234')).toBe(true);
-    store.getState().handleAppState('background');
-    deps.clock.current = new Date(deps.clock.current.getTime() + 4 * 60_000);
-    store.getState().handleAppState('active');
-    expect(store.getState().locked).toBe(false);
-    store.getState().handleAppState('background');
-    deps.clock.current = new Date(deps.clock.current.getTime() + 6 * 60_000);
-    store.getState().handleAppState('active');
-    expect(store.getState().locked).toBe(true);
   });
   it('is not locked when the lock is off', async () => {
     const store = createAppStore(await seededDeps());

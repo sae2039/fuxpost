@@ -6,7 +6,7 @@ import type { ServiceDeps } from './deps';
 
 /**
  * Deletes the account and all data everywhere.
- * @param deps Services. @param confirm Asks the owner (fingerprint, Face ID or PIN); false cancels.
+ * @param deps Services. @param confirm Asks the owner (fingerprint, Face ID or device lock); false cancels.
  */
 export const deleteAccountEverywhere = async (deps: ServiceDeps, confirm: () => Promise<boolean>): Promise<'deleted' | 'cancelled'> => {
   const backup = (await deps.repo.getSettings()).backup;
@@ -21,7 +21,6 @@ export const deleteAccountEverywhere = async (deps: ServiceDeps, confirm: () => 
   }
   await deps.mirror.clear();
   await wipeEverything(deps);
-  await deps.dataKeyStore.clear();
   await deps.cloud.signOut().catch(() => undefined);
   return 'deleted';
 };

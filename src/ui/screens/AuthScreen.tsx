@@ -35,13 +35,14 @@ export const AuthScreen = () => {
    */
   const go = (next: Mode) => { setMode(next); setError(null); };
 
-  /** Google sign-in; a new account sets a backup password, an existing backup is restored. */
+  /** Google sign-in; a new account sets the backup PIN, an existing backup (cloud or on this phone) is restored with it. */
   const submitGoogle = async () => {
     setError(null);
     setBusy(true);
     const outcome = await signInWithGoogle();
     setBusy(false);
     if (outcome.result === 'needsPassword') go('googlePassword');
+    else if (outcome.result === 'needsLocalRestore') { setRestoreFrom({ kind: 'local', hint: t('restore.localHint') }); go('restore'); }
     else if (outcome.result === 'needsRestore') { setRestoreFrom({ kind: 'google', hint: t('auth.restoreFound') }); go('restore'); }
     else if (outcome.result === 'error') setError(outcome.error ?? null);
   };

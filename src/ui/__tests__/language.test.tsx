@@ -39,7 +39,7 @@ describe('language', () => {
     expect(screen.getByText('Welcome to Fuxpost')).toBeTruthy();
     first.unmount();
 
-    const locked = await seededDeps({ settings: { lockEnabled: true, pinHash: 'x' } });
+    const locked = await seededDeps({ settings: { lockEnabled: true, lastActiveAt: new Date(2026, 10, 15, 9, 0, 0).getTime() - 6 * 60_000 } });
     locked.locale = 'en-US';
     const lock = await renderApp(locked);
     expect(await screen.findByText('Fuxpost is locked')).toBeTruthy();

@@ -5,7 +5,7 @@ import { createTestDependencies } from '../../state/testing/testAppDeps';
 import { setupBackup, exportBackup } from '../../services/backupService';
 import { makeLetter, makeSender } from '../../domain/__tests__/fixtures';
 
-const PASSWORD = 'geheim123';
+const PASSWORD = '1234';
 
 describe('sign-in page', () => {
   it('shows_only_google_and_the_restore_link', async () => {
@@ -39,9 +39,9 @@ describe('Google', () => {
     const deps = await createTestDependencies();
     await renderApp(deps);
     await fireEvent.press(await screen.findByText('Mit Google anmelden'));
-    expect(await screen.findByText('Sicherungspasswort vergeben')).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('Sicherungspasswort'), PASSWORD);
-    await fireEvent.changeText(screen.getByLabelText('Passwort wiederholen'), PASSWORD);
+    expect(await screen.findByText('PIN festlegen')).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('PIN'), PASSWORD);
+    await fireEvent.changeText(screen.getByLabelText('PIN wiederholen'), PASSWORD);
     await fireEvent.press(screen.getByText('Weiter'));
     expect(await screen.findByText('Wie heißt du?')).toBeTruthy();
     expect(screen.getByLabelText('Vorname').props.value).toBe('Ali');
@@ -67,7 +67,7 @@ describe('Google', () => {
     await renderApp(phone);
     await fireEvent.press(await screen.findByText('Mit Google anmelden'));
     expect(await screen.findByText(/liegt eine Fuxpost-Sicherung/)).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('Sicherungspasswort'), PASSWORD);
+    await fireEvent.changeText(screen.getByLabelText('PIN'), PASSWORD);
     await fireEvent.press(screen.getByText('Wiederherstellen'));
     expect(await screen.findByText('Heute zu tun')).toBeTruthy();
     expect(await phone.repo.listLetters()).toHaveLength(1);
@@ -86,7 +86,7 @@ describe('restore from a file', () => {
     await fireEvent.press(await screen.findByText('Backup wiederherstellen'));
     const page = within(await screen.findByTestId('screen-restore'));
     await fireEvent.press(page.getByText('Datei'));
-    await fireEvent.changeText(page.getByLabelText('Sicherungspasswort'), PASSWORD);
+    await fireEvent.changeText(page.getByLabelText('PIN'), PASSWORD);
     await fireEvent.press(page.getByText('Wiederherstellen'));
     expect(await page.findByText('Bitte erst Ordner, Datei oder WebDAV-Angaben wählen.')).toBeTruthy();
     await fireEvent.press(page.getByText('Sicherungsdatei wählen'));

@@ -1,10 +1,11 @@
-/** @file profile.test.tsx — Profile tab (F1): profile data, signature pad, switches, app lock PIN, delete all data. */
+/** @file profile.test.tsx — Profile tab (F1): profile data, signature pad, switches, app lock without PIN, backup PIN change, delete all data. */
 import { translate } from '../../i18n/translate';
 import '../../i18n';
 import { screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { renderApp, seededDeps } from '../testing/renderApp';
 import { makeLetter, makeSender } from '../../domain/__tests__/fixtures';
 import { strokesToPath } from '../components/SignaturePad';
+import { setupBackup } from '../../services/backupService';
 
 /**
  * Starts the app and opens the profile tab.
@@ -115,23 +116,30 @@ describe('F1 profile', () => {
     expect(p.getByText('Name, Anschrift und sensible Nummern vor dem Senden auf dem Handy durch Platzhalter ersetzen')).toBeTruthy();
   });
 
-  it('asks for the PIN twice when the lock is switched on without PIN', async () => {
+  it('head_shows_fuxi_reading_without_question_mark', async () => {
+    await openProfile(await seededDeps());
+    expect(screen.getAllByTestId('fuxi-reading').length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('fuxi-help')).toBeNull();
+  });
+  it('lock_switch_needs_no_pin', async () => {
     const deps = await seededDeps();
     const p = await openProfile(deps, 'Schutz');
     await fireEvent(p.getByLabelText('App-Sperre'), 'valueChange', true);
-    await fireEvent.changeText(await p.findByLabelText('Neue PIN'), '1234');
-    await fireEvent.changeText(p.getByLabelText('PIN wiederholen'), '1243');
-    await fireEvent.press(p.getByText('PIN speichern'));
-    expect(await p.findByText('Die PINs stimmen nicht überein.')).toBeTruthy();
-    await fireEvent.changeText(p.getByLabelText('PIN wiederholen'), '1234');
-    await fireEvent.press(p.getByText('PIN speichern'));
-    await waitFor(async () => {
-      const s = await deps.repo.getSettings();
-      expect(s.lockEnabled).toBe(true);
-      expect(s.pinHash).toBe('sha(salt1:1234)');
-    });
+    await waitFor(async () => expect((await deps.repo.getSettings()).lockEnabled).toBe(true));
+    expect(p.queryByLabelText('PIN')).toBeNull();
+    expect(p.queryByLabelText('Neue PIN')).toBeNull();
   });
-
+  it('backup_section_offers_to_change_the_pin', async () => {
+    const deps = await seededDeps();
+    await setupBackup(deps, { provider: 'google' }, '1234');
+    deps.biometrics.succeeds = true;
+    const p = await openProfile(deps, 'Schutz');
+    await fireEvent.press(p.getByText('PIN ändern'));
+    await fireEvent.changeText(await p.findByLabelText('PIN'), '4321');
+    await fireEvent.changeText(p.getByLabelText('PIN wiederholen'), '4321');
+    await fireEvent.press(p.getByText('PIN neu setzen'));
+    expect(await screen.findByText('PIN ist geändert')).toBeTruthy();
+  });
   it('deletes all data only after the second confirmation', async () => {
     const deps = await seededDeps({ letters: [makeLetter()], senders: [makeSender()] });
     deps.biometrics.succeeds = true;

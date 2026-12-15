@@ -1,4 +1,4 @@
-/** @file BackupSection.tsx — "Sicherung" in the profile: choose where to back up (Google Drive, sync folder, WebDAV), switch the automatic encrypted backup on with a password, see its state, back up now, switch it off, export a file; setup errors stay visible in plain words (A1). */
+/** @file BackupSection.tsx — "Sicherung" in the profile: choose where to back up (Google Drive, sync folder, WebDAV), switch the automatic encrypted backup on with the backup PIN, change that PIN, see its state, back up now, switch it off, export a file; setup errors stay visible in plain words (A1). */
 import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useApp, useDeps } from '../../state/AppContext';
@@ -12,6 +12,7 @@ import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { WebDavFields, type WebDavForm } from '../components/WebDavFields';
 import { useErrorText, useT } from '../i18n';
+import { ForgotPinFlow } from './ForgotPinFlow';
 
 const PROVIDERS: { id: BackupProvider; label: 'backup.providerGoogle' | 'backup.providerFolder' | 'backup.providerWebdav' }[] = [
   { id: 'google', label: 'backup.providerGoogle' },
@@ -75,7 +76,7 @@ const BackupSetup = () => {
     <>
       <SectionTitle>{t('backup.title')}</SectionTitle>
       <Card>
-        <BodyText muted>Ohne Sicherung sind deine Briefe weg, wenn dein Handy verloren geht oder kaputtgeht. Fuxpost kann alles verschlüsselt sichern – automatisch nach jeder Änderung. Nur du kannst es mit deinem Sicherungspasswort lesen.</BodyText>
+        <BodyText muted>Ohne Sicherung sind deine Briefe weg, wenn dein Handy verloren geht oder kaputtgeht. Fuxpost kann alles verschlüsselt sichern – automatisch nach jeder Änderung. Nur du kannst es mit deinem PIN lesen.</BodyText>
         <BodyText>{t('backup.provider')}</BodyText>
         <View style={styles.chips}>
           {PROVIDERS.map((p) => <Chip key={p.id} label={t(p.label)} selected={provider === p.id} onPress={() => { setProvider(p.id); setSetupError(null); }} />)}
@@ -92,6 +93,15 @@ const BackupSetup = () => {
       </Card>
     </>
   );
+};
+
+/** Button that opens the form for a new backup PIN (after the system confirmation). */
+const ChangePin = () => {
+  const t = useT();
+  const showToast = useApp((s) => s.showToast);
+  const [open, setOpen] = useState(false);
+  if (!open) return <Button label={t('backup.changePin')} variant="secondary" icon="cloud" onPress={() => setOpen(true)} />;
+  return <ForgotPinFlow hasLocalData onDone={() => { setOpen(false); showToast(t('backup.pinChanged')); }} />;
 };
 
 /** Status of the running backup (backup is on). */
@@ -115,6 +125,7 @@ const BackupStatus = () => {
         {backup.lastError ? <ErrorText>{`Fehler: ${backup.lastError}`}</ErrorText> : null}
         <Button label={t('backup.now')} variant="secondary" icon="cloud" onPress={() => void backupNow()} />
       </Card>
+      <ChangePin />
     </>
   );
 };

@@ -24,35 +24,6 @@ import { TYPE } from '../theme/tokens';
 
 const REMINDER_LABEL: Record<keyof ReminderDefaults, MessageKey> = { d7: 'profile.d7', d2: 'profile.d2', d0: 'profile.d0' };
 
-/**
- * PIN setup shown when the lock is switched on without a PIN: enter twice.
- * @param props onDone after saving or cancelling.
- */
-const PinSetup = ({ onDone }: { onDone: () => void }) => {
-  const c = useTheme();
-  const t = useT();
-  const setPin = useApp((s) => s.setPin);
-  const [pin, setPinText] = useState('');
-  const [repeat, setRepeat] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  /** Checks both inputs and stores the PIN. */
-  const save = async () => {
-    if (!/^\d{4}$/.test(pin)) { setError(t('profile.pinFormat')); return; }
-    if (pin !== repeat) { setError(t('profile.pinMismatch')); return; }
-    if (await setPin(pin)) onDone();
-  };
-
-  return (
-    <Card>
-      <TextField label={t('profile.newPin')} value={pin} onChangeText={setPinText} keyboardType="number-pad" secureTextEntry maxLength={4} />
-      <TextField label={t('profile.repeatPin')} value={repeat} onChangeText={setRepeat} keyboardType="number-pad" secureTextEntry maxLength={4} />
-      {error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : null}
-      <Button label={t('profile.savePin')} onPress={() => void save()} />
-    </Card>
-  );
-};
-
 /** Profile tab "Konto": account, sender, signature. */
 const AccountTab = () => {
   const t = useT();
@@ -114,25 +85,12 @@ const SafetyTab = () => {
   const t = useT();
   const settings = useApp((s) => s.settings);
   const updateSettings = useApp((s) => s.updateSettings);
-  const showToast = useApp((s) => s.showToast);
   const account = useApp((s) => s.account);
-  const [pinSetup, setPinSetup] = useState(false);
-
-  /**
-   * Switches the lock; without a PIN the PIN setup opens first.
-   * @param on New state.
-   */
-  const toggleLock = (on: boolean) => {
-    if (on && !settings.pinHash) { setPinSetup(true); return; }
-    setPinSetup(false);
-    void updateSettings({ lockEnabled: on });
-  };
 
   return (
     <>
       <SectionTitle>{t('profile.security')}</SectionTitle>
-      <SwitchRow label={t('profile.lock')} detail={t('profile.lockHint')} value={pinSetup || settings.lockEnabled} onChange={toggleLock} />
-      {pinSetup ? <PinSetup onDone={() => { setPinSetup(false); showToast(t('profile.pinSaved')); }} /> : null}
+      <SwitchRow label={t('profile.lock')} detail={t('profile.lockHint')} value={settings.lockEnabled} onChange={(v) => void updateSettings({ lockEnabled: v })} />
       <SwitchRow label={t('profile.privacy')} detail={t('profile.privacyHint')} value={settings.privacyMode} onChange={(v) => void updateSettings({ privacyMode: v })} />
       <SwitchRow label={t('profile.hideAmounts')} detail={t('profile.hideAmountsHint')} value={settings.hideAmountsOnLockScreen} onChange={(v) => void updateSettings({ hideAmountsOnLockScreen: v })} />
       <BackupSection />
@@ -167,7 +125,7 @@ export const ProfileScreen = () => {
   ] as const;
 
   return (
-    <Screen testID="screen-profile" title={t('tab.profile')} fuxi="help">
+    <Screen testID="screen-profile" title={t('tab.profile')} fuxi="reading">
       <SegmentTabs tabs={tabs} value={tab} onChange={setTab} />
       <Body />
     </Screen>

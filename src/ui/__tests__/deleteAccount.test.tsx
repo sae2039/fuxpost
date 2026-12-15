@@ -1,8 +1,7 @@
-/** @file deleteAccount.test.tsx — "Konto löschen": warning, confirmation with finger, Face ID or PIN, and nothing deleted without it. */
+/** @file deleteAccount.test.tsx — "Konto löschen": warning, confirmation with finger, Face ID or device lock, and nothing deleted without it. */
 import { screen, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { renderApp, seededDeps } from '../testing/renderApp';
 import { makeLetter, makeSender } from '../../domain/__tests__/fixtures';
-import { setupLock } from '../../services/keyService';
 
 /** Signed-in phone with a Google account and one letter; opens the profile tab "Konto". */
 const openAccount = async (setup?: (deps: Awaited<ReturnType<typeof seededDeps>>) => Promise<void>) => {
@@ -44,18 +43,10 @@ describe('K1 K2 account deletion', () => {
     expect(await deps.repo.listLetters()).toHaveLength(1);
     expect(deps.account.account).not.toBeNull();
   });
-  it('confirm_with_pin_deletes', async () => {
-    const { deps, p } = await openAccount(async (d) => {
-      d.biometrics.available = false;
-      await setupLock(d, '1234', d.dataKey);
-    });
+  it('phone_without_system_authentication_deletes_after_the_tap', async () => {
+    const { deps, p } = await openAccount(async (d) => { d.biometrics.available = false; });
     await fireEvent.press(p.getByText('Konto löschen'));
     await fireEvent.press(await p.findByText('Für immer löschen'));
-    await fireEvent.changeText(await p.findByLabelText('PIN eingeben'), '0000');
-    await fireEvent.press(p.getByText('Bestätigen'));
-    expect(await deps.repo.listLetters()).toHaveLength(1);
-    await fireEvent.changeText(p.getByLabelText('PIN eingeben'), '1234');
-    await fireEvent.press(p.getByText('Bestätigen'));
     expect(await screen.findByText('Willkommen bei Fuxpost')).toBeTruthy();
     expect(await deps.repo.listLetters()).toEqual([]);
   });

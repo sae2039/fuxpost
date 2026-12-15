@@ -3,7 +3,7 @@ import { createAppStore } from '../appStore';
 import { createTestDependencies, type TestAppDeps } from '../testing/testAppDeps';
 import { setupBackup } from '../../services/backupService';
 
-const PASSWORD = 'geheim123';
+const PASSWORD = '1234';
 
 const DELAY = 20;
 
@@ -81,12 +81,12 @@ describe('restoreFromCloud', () => {
     const phone = await createTestDependencies();
     phone.cloud.files = old.deps.cloud.files;
     const store = await loadedStore(phone);
-    expect(await store.getState().restoreFromCloud({ provider: 'google' }, 'falsch12345')).toBe('Das Sicherungspasswort passt nicht zu dieser Sicherung.');
+    expect(await store.getState().restoreFromCloud({ provider: 'google' }, 'falsch12345')).toBe('Der PIN passt nicht zu dieser Sicherung.');
     expect(store.getState().settings.onboardingDone).toBe(false);
   });
   it('restores, ends onboarding, signs in and opens unlocked', async () => {
     const old = await phoneWithBackup();
-    await old.deps.repo.saveSettings({ ...(await old.deps.repo.getSettings()), lockEnabled: true, pinSalt: 's', pinHash: 'sha(s:1234)' });
+    await old.deps.repo.saveSettings({ ...(await old.deps.repo.getSettings()), lockEnabled: true });
     const store0 = createAppStore(old.deps, { backupDelayMs: DELAY });
     await store0.getState().createSample();
     await store0.getState().backupNow();

@@ -2,7 +2,7 @@
 import type { LetterRepository } from '../data/letterRepository';
 import type {
   OcrPort, AiClient, AiKeyPort, NetworkPort, NotificationPort, FilePort, DocumentOutputPort, CryptoPort, Clock, IdGenerator, SwitchableCloud, BackupKeyPort,
-  NetworkScannerPort, AccountStorePort, BackupCredentialPort, DataKeyStorePort, MirrorPort,
+  NetworkScannerPort, AccountStorePort, BackupCredentialPort, MirrorPort,
 } from '../platform/ports';
 import type { TimelineEvent } from '../domain/types';
 import { toIsoDate } from '../domain/dates';
@@ -25,7 +25,6 @@ export type ServiceDeps = {
   account: AccountStorePort;
   backupCredentials: BackupCredentialPort;
   /** Wrapped data keys (PIN and recovery key). */
-  dataKeyStore: DataKeyStorePort;
   /** Local copy of the encrypted backup files. */
   mirror: MirrorPort;
   clock: Clock;

@@ -13,11 +13,12 @@ import type { RootStackParamList } from './navigation/types';
 import { AuthScreen } from './screens/AuthScreen';
 import { SetupAssistant } from './screens/SetupAssistant';
 import { LockScreen } from './screens/LockScreen';
-import { RecoveryKeyScreen } from './screens/RecoveryKeyScreen';
-import { LocalRestoreScreen } from './screens/LocalRestoreScreen';
 import { SheetHost } from './sheets/SheetHost';
 import { Toast } from './components/Toast';
 import { useTheme } from './theme/useTheme';
+
+/** How often the app checks the idle time while it is in the foreground. */
+const IDLE_CHECK_MS = 15_000;
 
 /** Safe-area values used when the device does not report any (tests, first frame). */
 const FALLBACK_METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
@@ -35,13 +36,9 @@ const startState = (letterId: string | null, scan: boolean): InitialState | unde
  * The page before the app itself: recovery key, sign-in, local restore or setup; null when the app can start.
  */
 const useEntryScreen = (): React.ReactElement | null => {
-  const recoveryWords = useApp((s) => s.recoveryWords);
-  const dismissRecovery = useApp((s) => s.dismissRecovery);
   const signedIn = useApp((s) => s.settings.signedIn);
   const onboardingDone = useApp((s) => s.settings.onboardingDone);
-  const localMirror = useApp((s) => s.localMirror);
-  if (recoveryWords) return <RecoveryKeyScreen words={recoveryWords} onDone={dismissRecovery} />;
-  if (!signedIn) return localMirror ? <LocalRestoreScreen /> : <AuthScreen />;
+  if (!signedIn) return <AuthScreen />;
   return onboardingDone ? null : <SetupAssistant />;
 };
 
@@ -84,16 +81,20 @@ const Gate = ({ navRef }: { navRef: RootNavigationRef }) => {
 
 /**
  * Root component; gets real dependencies in App.tsx and fakes in tests.
- * @param props deps; backupDelayMs only for tests; preUnlocked = the start lock was already passed (no second PIN).
+ * @param props deps; backupDelayMs only for tests.
  */
-export const AppRoot = ({ deps, backupDelayMs, preUnlocked = false }: { deps: AppDeps; backupDelayMs?: number; preUnlocked?: boolean }) => {
+export const AppRoot = ({ deps, backupDelayMs }: { deps: AppDeps; backupDelayMs?: number }) => {
   const [store] = useState(() => createAppStore(deps, { backupDelayMs }));
   const [navRef] = useState(() => createNavigationContainerRef<RootStackParamList>());
 
-  useEffect(() => { void store.getState().load().then(() => { if (preUnlocked) store.setState({ locked: false }); }); }, [store, preUnlocked]);
+  useEffect(() => { void store.getState().load(); }, [store]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => store.getState().handleAppState(s));
     return () => sub.remove();
+  }, [store]);
+  useEffect(() => {
+    const timer = setInterval(() => store.getState().checkIdleLock(), IDLE_CHECK_MS);
+    return () => clearInterval(timer);
   }, [store]);
   useEffect(() => deps.network.onOnline(() => {
     void store.getState().run((d) => retryWaiting({ ...d, confirmSend: store.getState().confirmSend }), (n) => (n > 0 ? `Fuxi hat ${n} wartende${n === 1 ? 'n Brief' : ' Briefe'} erklärt` : null));
@@ -103,7 +104,9 @@ export const AppRoot = ({ deps, backupDelayMs, preUnlocked = false }: { deps: Ap
   return (
     <AppProvider store={store} deps={deps}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics ?? FALLBACK_METRICS}>
-        <Gate navRef={navRef} />
+        <View style={{ flex: 1 }} onStartShouldSetResponderCapture={() => { store.getState().touch(); return false; }}>
+          <Gate navRef={navRef} />
+        </View>
       </SafeAreaProvider>
     </AppProvider>
   );

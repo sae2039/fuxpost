@@ -4,7 +4,7 @@ import { migrate } from '../../data/migrations';
 import { LetterRepository } from '../../data/letterRepository';
 import {
   FakeOcr, FakeAiClient, FakeNetwork, FakeNotifications, FakeFiles, FakeDocumentOutput, FakeCrypto, FakeClock, SequentialIds,
-  FakeBackupCloud, FakeBackupKey, FakeDataKeyStore, FakeMirror, FakeAiKey, FakeNetworkScanner, FakeAccountStore, FakeBackupCredentials, offlineFetch,
+  FakeBackupCloud, FakeBackupKey, FakeMirror, FakeAiKey, FakeNetworkScanner, FakeAccountStore, FakeBackupCredentials, offlineFetch,
 } from '../../platform/fakes';
 import type { ServiceDeps } from '../deps';
 
@@ -12,7 +12,7 @@ import type { ServiceDeps } from '../deps';
 export type TestServiceDeps = ServiceDeps & {
   ocr: FakeOcr; ai: FakeAiClient; network: FakeNetwork; notifications: FakeNotifications;
   files: FakeFiles; output: FakeDocumentOutput; clock: FakeClock; cloud: FakeBackupCloud; backupKey: FakeBackupKey; aiKey: FakeAiKey;
-  networkScanner: FakeNetworkScanner; account: FakeAccountStore; backupCredentials: FakeBackupCredentials; dataKeyStore: FakeDataKeyStore; mirror: FakeMirror;
+  networkScanner: FakeNetworkScanner; account: FakeAccountStore; backupCredentials: FakeBackupCredentials; mirror: FakeMirror;
 };
 
 /**
@@ -36,7 +36,6 @@ export const createServiceTestDeps = async (): Promise<TestServiceDeps> => {
     backupKey: new FakeBackupKey(),
     account: new FakeAccountStore(),
     backupCredentials: new FakeBackupCredentials(),
-    dataKeyStore: new FakeDataKeyStore(),
     mirror: new FakeMirror(),
     clock: new FakeClock(),
     ids: new SequentialIds(),

@@ -3,8 +3,6 @@ import type { ServiceDeps } from './deps';
 
 /** Name of the snapshot file (same in cloud, mirror and export). */
 export const SNAPSHOT_FILE = 'snapshot.fxb';
-/** The backup key wrapped with the recovery key (so the 24 words can open the mirror). */
-export const RECOVERY_FILE = 'recovery.fxk';
 /** Prefix of the page image files. */
 export const PAGE_PREFIX = 'page-';
 
