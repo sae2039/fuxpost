@@ -30,6 +30,25 @@ const BusyOverlay = ({ text }: { text: string }) => {
 };
 
 /**
+ * Red error text under a field.
+ * @param props The text.
+ */
+const ErrorLine = ({ text }: { text: string }) => (
+  <Text accessibilityLiveRegion="polite" style={[styles.error, { color: useTheme().traffic.red.fg }]}>{text}</Text>
+);
+
+/**
+ * Style of the input: base, multi-line look, height limit and frame colour.
+ * @param c Theme colours. @param opts Multi-line, height limit (or undefined) and whether an error shows.
+ */
+const inputStyle = (c: ReturnType<typeof useTheme>, opts: { multiline: boolean; limit: number | undefined; hasError: boolean }) => [
+  styles.input,
+  opts.multiline ? styles.multi : null,
+  opts.limit === undefined ? null : { maxHeight: opts.limit },
+  { color: c.text, borderColor: opts.hasError ? c.traffic.red.fg : c.border, backgroundColor: c.card },
+];
+
+/**
  * Input with a visible label above it.
  * @param props label, value, change handler, optional error text (red frame and text below), optional busy text (locks the field and shows a spinner with it) and further TextInput props.
  */
@@ -54,12 +73,12 @@ export const TextField = ({ label, value, onChangeText, multiline = false, error
           scrollEnabled={limit === undefined ? undefined : true}
           onFocus={(e) => { reveal.onFocus(); onFocus?.(e); }}
           onBlur={(e) => { reveal.onBlur(); onBlur?.(e); }}
-          style={[styles.input, multiline ? styles.multi : null, limit === undefined ? null : { maxHeight: limit }, { color: c.text, borderColor: error ? c.traffic.red.fg : c.border, backgroundColor: c.card }]}
+          style={inputStyle(c, { multiline, limit, hasError: Boolean(error) })}
           {...rest}
         />
         {busyLabel ? <BusyOverlay text={busyLabel} /> : null}
       </View>
-      {error ? <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : null}
+      {error ? <ErrorLine text={error} /> : null}
     </View>
   );
 };
