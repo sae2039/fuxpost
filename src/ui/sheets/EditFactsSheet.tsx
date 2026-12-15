@@ -1,6 +1,7 @@
 /** @file EditFactsSheet.tsx — Correct deadline, amount, amount kind and payment way with the original quote in view; saving marks them checked (spec H2, H6, K2). */
 import React, { useState } from 'react';
-import { Text, TextInput, View, StyleSheet } from 'react-native';
+import { Text, View, StyleSheet } from 'react-native';
+import { RevealTextInput } from '../components/RevealTextInput';
 import { useApp } from '../../state/AppContext';
 import type { AmountKind, Letter, PaymentMethod } from '../../domain/types';
 import { calcDueDate } from '../../domain/dueDate';
@@ -109,12 +110,12 @@ export const EditFactsSheet = ({ letterId }: { letterId: string }) => {
     <BottomSheet title="Frist und Betrag prüfen" fuxi="deadline" onClose={close} testID="sheet-edit-facts">
       <Text style={[styles.label, { color: c.muted }]}>Frist</Text>
       <Quote text={letter.dueSource} />
-      <TextInput value={due} onChangeText={setDue} placeholder="TT.MM.JJJJ" placeholderTextColor={c.muted} accessibilityLabel="Fristdatum" keyboardType="numbers-and-punctuation" style={inputStyle} />
+      <RevealTextInput value={due} onChangeText={setDue} placeholder="TT.MM.JJJJ" placeholderTextColor={c.muted} accessibilityLabel="Fristdatum" keyboardType="numbers-and-punctuation" style={inputStyle} />
       <View style={styles.chips}><Chip label="Keine Frist" selected={!due.trim()} onPress={() => setDue('')} /></View>
 
       <Text style={[styles.label, { color: c.muted }]}>Betrag in € (leer = kein Betrag)</Text>
       <Quote text={letter.amountSource} />
-      <TextInput value={amount} onChangeText={setAmount} placeholder="0,00" placeholderTextColor={c.muted} accessibilityLabel="Betrag" keyboardType="decimal-pad" style={inputStyle} />
+      <RevealTextInput value={amount} onChangeText={setAmount} placeholder="0,00" placeholderTextColor={c.muted} accessibilityLabel="Betrag" keyboardType="decimal-pad" style={inputStyle} />
       <Text style={[styles.label, { color: c.muted }]}>Was bedeutet der Betrag?</Text>
       <View style={styles.chips}>
         {KINDS.map((k) => <Chip key={k} label={AMOUNT_KIND_LABEL[k]} selected={kind === k} onPress={() => setKind(k)} />)}

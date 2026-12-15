@@ -1,6 +1,7 @@
 /** @file FolderSheet.tsx — Folder question after a scan: "Vorschlag: X – stimmt das?", standard and own folders, new folder; the choice is learned per sender (spec A1, K5). */
 import React, { useState } from 'react';
-import { TextInput, View, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import { RevealTextInput } from '../components/RevealTextInput';
 import { useApp } from '../../state/AppContext';
 import { STANDARD_FOLDERS } from '../../domain/folders';
 import { assignFolder } from '../../services/letterActions';
@@ -48,7 +49,7 @@ export const FolderSheet = ({ letterId }: { letterId: string }) => {
           <Chip key={f} label={folderLabel(f)} icon={folderIcon(f)} onPress={() => void choose(f)} />
         ))}
       </View>
-      <TextInput
+      <RevealTextInput
         value={newFolder}
         onChangeText={setNewFolder}
         placeholder={t('folders.new')}
