@@ -6,45 +6,66 @@ import { TYPE } from '../theme/tokens';
 import { useRevealOnFocus } from '../keyboard';
 
 /**
+ * Ref for an input that gives up the focus (and the keyboard) as soon as the field is locked.
+ * @param busy Whether the field is locked.
+ */
+const useBlurWhenBusy = (busy: boolean) => {
+  const input = useRef<ElementRef<typeof TextInput>>(null);
+  useEffect(() => { if (busy) input.current?.blur(); }, [busy]);
+  return input;
+};
+
+/**
+ * Lock overlay of a field the AI is working on: spinner and text.
+ * @param props The text.
+ */
+const BusyOverlay = ({ text }: { text: string }) => {
+  const c = useTheme();
+  return (
+    <View pointerEvents="none" style={[styles.busy, { backgroundColor: c.card }]}>
+      <ActivityIndicator testID="field-busy" color={c.accent} />
+      <Text style={[styles.busyText, { color: c.text }]}>{text}</Text>
+    </View>
+  );
+};
+
+/**
  * Input with a visible label above it.
  * @param props label, value, change handler, optional error text (red frame and text below), optional busy text (locks the field and shows a spinner with it) and further TextInput props.
  */
 export const TextField = ({ label, value, onChangeText, multiline = false, error, busyLabel, onFocus, onBlur, ...rest }: { label: string; value: string; onChangeText: (v: string) => void; error?: string | null; busyLabel?: string } & Omit<TextInputProps, 'value' | 'onChangeText'>) => {
   const c = useTheme();
   const reveal = useRevealOnFocus<ElementRef<typeof View>>();
-  const input = useRef<ElementRef<typeof TextInput>>(null);
-  useEffect(() => { if (busyLabel) input.current?.blur(); }, [busyLabel]);
+  const input = useBlurWhenBusy(Boolean(busyLabel));
+  const limit = multiline ? reveal.maxHeight : undefined;
   return (
     <View ref={reveal.ref} style={styles.wrap}>
       <Text style={[styles.label, { color: c.muted }]}>{label}</Text>
       <View>
-      <TextInput
-        ref={input}
-        editable={busyLabel ? false : undefined}
-        accessibilityState={busyLabel ? { busy: true } : undefined}
-        value={value}
-        onChangeText={onChangeText}
-        accessibilityLabel={label}
-        accessibilityHint={error ?? undefined}
-        multiline={multiline}
-        placeholderTextColor={c.muted}
-        scrollEnabled={multiline && reveal.maxHeight !== undefined ? true : undefined}
-        onFocus={(e) => { reveal.onFocus(); onFocus?.(e); }}
-        onBlur={(e) => { reveal.onBlur(); onBlur?.(e); }}
-        style={[styles.input, multiline ? styles.multi : null, multiline && reveal.maxHeight !== undefined ? { maxHeight: reveal.maxHeight } : null, { color: c.text, borderColor: error ? c.traffic.red.fg : c.border, backgroundColor: c.card }]}
-        {...rest}
-      />
-      {busyLabel ? (
-        <View pointerEvents="none" style={[styles.busy, { backgroundColor: c.card }]}>
-          <ActivityIndicator testID="field-busy" color={c.accent} />
-          <Text style={[styles.busyText, { color: c.text }]}>{busyLabel}</Text>
-        </View>
-      ) : null}
+        <TextInput
+          ref={input}
+          {...(busyLabel ? LOCKED : null)}
+          value={value}
+          onChangeText={onChangeText}
+          accessibilityLabel={label}
+          accessibilityHint={error ?? undefined}
+          multiline={multiline}
+          placeholderTextColor={c.muted}
+          scrollEnabled={limit === undefined ? undefined : true}
+          onFocus={(e) => { reveal.onFocus(); onFocus?.(e); }}
+          onBlur={(e) => { reveal.onBlur(); onBlur?.(e); }}
+          style={[styles.input, multiline ? styles.multi : null, limit === undefined ? null : { maxHeight: limit }, { color: c.text, borderColor: error ? c.traffic.red.fg : c.border, backgroundColor: c.card }]}
+          {...rest}
+        />
+        {busyLabel ? <BusyOverlay text={busyLabel} /> : null}
       </View>
       {error ? <Text accessibilityLiveRegion="polite" style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : null}
     </View>
   );
 };
+
+/** Props of a locked field. */
+const LOCKED = { editable: false, accessibilityState: { busy: true } } as const;
 
 const styles = StyleSheet.create({
   wrap: { gap: 4 },

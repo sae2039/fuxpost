@@ -19,7 +19,7 @@ import { resolveLanguage, type Language } from '../i18n/languages';
 import type { Tone } from '../domain/tone';
 
 /** The AI's revision of a letter: who runs it (a draft id) and the proposal waiting for "Übernehmen". */
-export type ReviseState = { owner: string | null; result: { owner: string; body: string; tone?: Tone } | null };
+type ReviseState = { owner: string | null; result: { owner: string; body: string; tone?: Tone } | null };
 
 /** Quiet time after which the app locks again (spec P6, A5). */
 const RELOCK_AFTER_MS = 5 * 60_000;

@@ -5,7 +5,7 @@ import { Keyboard, Platform, type KeyboardEvent, type LayoutChangeEvent, type Sc
 type ViewInstance = ElementRef<typeof View>;
 type ScrollInstance = ElementRef<typeof ScrollView>;
 /** A field the page can scroll into view (a View wrapper or a TextInput). */
-export type FieldInstance = ViewInstance | ElementRef<typeof TextInput>;
+type FieldInstance = ViewInstance | ElementRef<typeof TextInput>;
 
 /** What a page or sheet tells its fields about the keyboard. */
 export type KeyboardContextValue = {

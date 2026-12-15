@@ -88,6 +88,30 @@ const OwnLetter = ({ draft, setDraft }: { draft: DraftContent; setDraft: (d: Dra
 };
 
 /**
+ * "Mit KI": description, example chips, tone and the two ways on (AI writes, or pick a template).
+ * @param props The description with its setter and the handler for "Weiter" (template).
+ */
+const AiLetterForm = ({ description, setDescription, next }: { description: string; setDescription: (d: string) => void; next: () => void }) => {
+  const t = useT();
+  const [tone, setTone] = useState<Tone | null>(null);
+  return (
+    <>
+      <TextField label={t('newLetter.what')} value={description} onChangeText={setDescription} multiline placeholder={t('newLetter.placeholder')} />
+      <SmallText>{t('newLetter.examples')}</SmallText>
+      <View style={styles.chips}>
+        {EXAMPLES.map((ex) => <Chip key={ex} label={ex} selected={description === ex} onPress={() => setDescription(ex)} />)}
+      </View>
+      <SmallText>{t('newLetter.aiHint')}</SmallText>
+      <SmallText>{t('newLetter.tone')}</SmallText>
+      <ToneChips value={tone} onChange={(chosen) => setTone(tone === chosen ? null : chosen)} />
+      <AiWriteButton description={description} tone={tone} />
+      <SmallText>{t('newLetter.orTemplate')}</SmallText>
+      <Button label={t('common.next')} variant="secondary" disabled={!description.trim()} onPress={next} />
+    </>
+  );
+};
+
+/**
  * New-letter screen.
  * @param props Optional template chosen in the write tab.
  */
@@ -97,7 +121,6 @@ export const NewLetterScreen = ({ route, navigation }: Props) => {
   const preset = route.params.template ?? null;
   const [mode, setMode] = useState<'ai' | 'own'>('ai');
   const [ownDraft, setOwnDraft] = useState<DraftContent>(EMPTY_DRAFT);
-  const [tone, setTone] = useState<Tone | null>(null);
   const [description, setDescription] = useState('');
   const [template, setTemplate] = useState<NewTemplate | null>(preset);
   const [answers, setAnswers] = useState<Record<string, string>>(preset ? defaultsOf(preset) : {});
@@ -119,21 +142,7 @@ export const NewLetterScreen = ({ route, navigation }: Props) => {
     <Screen testID="screen-new-letter" title={t('write.new')} onBack={back} fuxi="reply">
       {!template ? <SegmentTabs tabs={[{ id: 'ai', label: t('newLetter.modeAi') }, { id: 'own', label: t('newLetter.modeOwn') }]} value={mode} onChange={setMode} /> : null}
       {!template && mode === 'own' ? <OwnLetter draft={ownDraft} setDraft={setOwnDraft} /> : null}
-      {!template && mode === 'ai' ? (
-        <>
-          <TextField label={t('newLetter.what')} value={description} onChangeText={setDescription} multiline placeholder={t('newLetter.placeholder')} />
-          <SmallText>{t('newLetter.examples')}</SmallText>
-          <View style={styles.chips}>
-            {EXAMPLES.map((ex) => <Chip key={ex} label={ex} selected={description === ex} onPress={() => setDescription(ex)} />)}
-          </View>
-          <SmallText>{t('newLetter.aiHint')}</SmallText>
-          <SmallText>{t('newLetter.tone')}</SmallText>
-          <ToneChips value={tone} onChange={(chosen) => setTone(tone === chosen ? null : chosen)} />
-          <AiWriteButton description={description} tone={tone} />
-          <SmallText>{t('newLetter.orTemplate')}</SmallText>
-          <Button label={t('common.next')} variant="secondary" disabled={!description.trim()} onPress={next} />
-        </>
-      ) : null}
+      {!template && mode === 'ai' ? <AiLetterForm description={description} setDescription={setDescription} next={next} /> : null}
       {template ? (
         <>
           <SmallText>{t('newLetter.detected', { name: NEW_TEMPLATE_LABEL[template] })}</SmallText>
