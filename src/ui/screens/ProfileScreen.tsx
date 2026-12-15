@@ -125,7 +125,7 @@ export const ProfileScreen = () => {
   ] as const;
 
   return (
-    <Screen testID="screen-profile" title={t('tab.profile')} fuxi="help">
+    <Screen testID="screen-profile" title={t('tab.profile')} fuxi="reading">
       <SegmentTabs tabs={tabs} value={tab} onChange={setTab} />
       <Body />
     </Screen>

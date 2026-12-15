@@ -81,7 +81,7 @@ describe('restoreFromCloud', () => {
     const phone = await createTestDependencies();
     phone.cloud.files = old.deps.cloud.files;
     const store = await loadedStore(phone);
-    expect(await store.getState().restoreFromCloud({ provider: 'google' }, 'falsch12345')).toBe('Das Sicherungspasswort passt nicht zu dieser Sicherung.');
+    expect(await store.getState().restoreFromCloud({ provider: 'google' }, 'falsch12345')).toBe('Der PIN passt nicht zu dieser Sicherung.');
     expect(store.getState().settings.onboardingDone).toBe(false);
   });
   it('restores, ends onboarding, signs in and opens unlocked', async () => {

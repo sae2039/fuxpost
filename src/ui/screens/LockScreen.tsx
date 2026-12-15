@@ -1,30 +1,27 @@
-/** @file LockScreen.tsx — App lock: opens only with the system authentication (fingerprint, Face ID or device lock); no PIN keypad (spec P6, S2). */
-import React from 'react';
-import { Text, View, StyleSheet } from 'react-native';
+/** @file LockScreen.tsx — App lock in the normal app style: the system authentication (fingerprint, Face ID or device lock) starts by itself; the button asks again; no PIN pad (spec A6, S3). */
+import React, { useEffect } from 'react';
 import { useApp } from '../../state/AppContext';
+import { Screen, Card, BodyText } from '../components/Screen';
 import { Button } from '../components/Button';
 import { Fuxi } from '../icons/Fuxi';
-import { useTheme } from '../theme/useTheme';
-import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n';
 
 /**
- * Lock screen with one button.
+ * Lock page.
  */
 export const LockScreen = () => {
-  const c = useTheme();
   const t = useT();
   const unlock = useApp((s) => s.unlockWithBiometrics);
+
+  useEffect(() => { void unlock(); }, [unlock]);
+
   return (
-    <View testID="screen-lock" style={[styles.root, { backgroundColor: c.bg }]}>
-      <Fuxi mood="guard" size={96} />
-      <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('lock.title')}</Text>
-      <Button label={t('lock.unlock')} icon="fingerprint" onPress={() => void unlock()} />
-    </View>
+    <Screen testID="screen-lock" title={t('lock.title')}>
+      <Card>
+        <Fuxi mood="guard" size={96} />
+        <BodyText>{t('lock.text')}</BodyText>
+        <Button label={t('lock.unlock')} icon="fingerprint" onPress={() => void unlock()} />
+      </Card>
+    </Screen>
   );
 };
-
-const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 24, padding: 24 },
-  title: { fontSize: TYPE.title, fontWeight: '800' },
-});

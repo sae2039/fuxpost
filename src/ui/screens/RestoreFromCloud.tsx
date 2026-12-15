@@ -1,4 +1,4 @@
-/** @file RestoreFromCloud.tsx — Restore a backup on a new phone: pick where it is (Google Drive, sync folder, WebDAV, exported file), enter the backup password, replace the local data. */
+/** @file RestoreFromCloud.tsx — Restore a backup on a new phone: pick where it is (Google Drive, sync folder, WebDAV, exported file), enter the backup PIN, replace the local data. */
 import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useApp, useDeps } from '../../state/AppContext';
@@ -6,23 +6,25 @@ import type { ProviderConfig } from '../../platform/ports';
 import { Screen, Card, BodyText, ErrorText } from '../components/Screen';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
-import { TextField } from '../components/TextField';
+import { PinFields } from '../components/PinFields';
 import { WebDavFields, type WebDavForm } from '../components/WebDavFields';
 import { useErrorText, useT } from '../i18n';
+import { ArchiveSearchScreen } from './ArchiveSearchScreen';
+import { ForgotPinFlow } from './ForgotPinFlow';
 
-/** Where the backup is. */
-export type RestoreKind = 'google' | 'folder' | 'webdav' | 'file';
+/** Where the backup is; local = the copy on this phone. */
+export type RestoreKind = 'google' | 'folder' | 'webdav' | 'file' | 'local';
 
-const KINDS: RestoreKind[] = ['google', 'folder', 'webdav', 'file'];
+const KINDS: Exclude<RestoreKind, 'local'>[] = ['google', 'folder', 'webdav', 'file'];
 
-const PROVIDER_OF: Record<RestoreKind, ProviderConfig['provider']> = { google: 'google', folder: 'folder', webdav: 'webdav', file: 'google' };
+const PROVIDER_OF: Record<RestoreKind, ProviderConfig['provider']> = { google: 'google', folder: 'folder', webdav: 'webdav', file: 'google', local: 'google' };
 
 /**
  * Tells whether the chosen place has what it needs (folder, file or WebDAV address).
  * @param kind Chosen place. @param have What the user picked or typed.
  */
 const hasTarget = (kind: RestoreKind, have: { folderUri: string | null; file: Uint8Array | null; url: string }): boolean =>
-  ({ google: true, folder: Boolean(have.folderUri), file: Boolean(have.file), webdav: Boolean(have.url.trim()) })[kind];
+  ({ google: true, local: true, folder: Boolean(have.folderUri), file: Boolean(have.file), webdav: Boolean(have.url.trim()) })[kind];
 
 /**
  * Builds the provider settings of the chosen place.
@@ -62,6 +64,7 @@ const useRestoreForm = (initial: RestoreKind) => {
   const { picker } = useDeps();
   const restoreFromCloud = useApp((s) => s.restoreFromCloud);
   const restoreFromFile = useApp((s) => s.restoreFromFile);
+  const restoreFromMirror = useApp((s) => s.restoreFromMirror);
   const [kind, setKind] = useState<RestoreKind>(initial);
   const [folderUri, setFolderUri] = useState<string | null>(null);
   const [file, setFile] = useState<Uint8Array | null>(null);
@@ -84,7 +87,9 @@ const useRestoreForm = (initial: RestoreKind) => {
     setError(null);
     if (!hasTarget(kind, { folderUri, file, url: dav.url })) { setError(t('restore.needTarget')); return; }
     setBusy(true);
-    const failed = file && kind === 'file' ? await restoreFromFile(file, password) : await restoreFromCloud(toConfig(kind, folderUri, dav), password);
+    const failed = kind === 'local' ? await restoreFromMirror(password)
+      : file && kind === 'file' ? await restoreFromFile(file, password)
+        : await restoreFromCloud(toConfig(kind, folderUri, dav), password);
     setBusy(false);
     setError(failed);
   };
@@ -105,16 +110,29 @@ const useRestoreForm = (initial: RestoreKind) => {
 export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial?: RestoreKind; hint?: string; onBack: () => void }) => {
   const t = useT();
   const f = useRestoreForm(initial);
+  const hasLocalData = useApp((s) => s.settings.onboardingDone);
+  const [forgot, setForgot] = useState(false);
+  if (f.busy) return <ArchiveSearchScreen />;
+  if (forgot) {
+    return (
+      <Screen testID="screen-restore" title={t('forgot.link')} onBack={() => setForgot(false)} fuxi="help">
+        <ForgotPinFlow hasLocalData={hasLocalData} onDone={onBack} />
+      </Screen>
+    );
+  }
   return (
     <Screen testID="screen-restore" title={t('restore.title')} onBack={onBack} fuxi="archive">
       <BodyText muted>{hint ?? t('restore.hintCloud')}</BodyText>
-      <View style={styles.chips}>
-        {KINDS.map((k) => <Chip key={k} label={t(`restore.${k}`)} selected={f.kind === k} onPress={() => f.choose(k)} />)}
-      </View>
+      {f.kind === 'local' ? null : (
+        <View style={styles.chips}>
+          {KINDS.map((k) => <Chip key={k} label={t(`restore.${k}`)} selected={f.kind === k} onPress={() => f.choose(k)} />)}
+        </View>
+      )}
       <TargetCard kind={f.kind} folderChosen={f.folderChosen} fileChosen={f.fileChosen} dav={f.dav} onDav={f.setDav} onPickFolder={f.pickFolder} onPickFile={f.pickFile} />
-      <TextField label={t('backup.password')} value={f.password} onChangeText={f.setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} />
+      <PinFields pin={f.password} repeat="" onPin={f.setPassword} onRepeat={() => undefined} repeatRequired={false} />
       {f.error ? <ErrorText>{f.error}</ErrorText> : null}
-      <Button label={f.busy ? t('restore.busy') : t('restore.button')} icon="download" disabled={f.busy || !f.password} onPress={() => void f.submit()} />
+      <Button label={t('restore.button')} icon="download" disabled={!f.password} onPress={() => void f.submit()} />
+      <Button label={t('forgot.link')} variant="ghost" onPress={() => setForgot(true)} />
     </Screen>
   );
 };

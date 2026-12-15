@@ -66,10 +66,12 @@ export class FakeNotifications implements NotificationPort {
 export class FakeBiometrics implements BiometricsPort {
   available = true;
   succeeds = false;
+  /** How often the system prompt was asked for. */
+  calls = 0;
   /** Returns the preset availability. */
   async isAvailable(): Promise<boolean> { return this.available; }
   /** Returns the preset authentication result. */
-  async authenticate(): Promise<boolean> { return this.succeeds; }
+  async authenticate(): Promise<boolean> { this.calls += 1; return this.succeeds; }
 }
 
 /** Output port that records print, PDF, share and mail calls. */

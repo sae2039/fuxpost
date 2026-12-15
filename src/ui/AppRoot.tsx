@@ -17,6 +17,9 @@ import { SheetHost } from './sheets/SheetHost';
 import { Toast } from './components/Toast';
 import { useTheme } from './theme/useTheme';
 
+/** How often the app checks the idle time while it is in the foreground. */
+const IDLE_CHECK_MS = 15_000;
+
 /** Safe-area values used when the device does not report any (tests, first frame). */
 const FALLBACK_METRICS = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
 
@@ -89,6 +92,10 @@ export const AppRoot = ({ deps, backupDelayMs }: { deps: AppDeps; backupDelayMs?
     const sub = AppState.addEventListener('change', (s) => store.getState().handleAppState(s));
     return () => sub.remove();
   }, [store]);
+  useEffect(() => {
+    const timer = setInterval(() => store.getState().checkIdleLock(), IDLE_CHECK_MS);
+    return () => clearInterval(timer);
+  }, [store]);
   useEffect(() => deps.network.onOnline(() => {
     void store.getState().run((d) => retryWaiting({ ...d, confirmSend: store.getState().confirmSend }), (n) => (n > 0 ? `Fuxi hat ${n} wartende${n === 1 ? 'n Brief' : ' Briefe'} erklärt` : null));
     if (store.getState().settings.backup.enabled) void store.getState().backupNow(true);
@@ -97,7 +104,9 @@ export const AppRoot = ({ deps, backupDelayMs }: { deps: AppDeps; backupDelayMs?
   return (
     <AppProvider store={store} deps={deps}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics ?? FALLBACK_METRICS}>
-        <Gate navRef={navRef} />
+        <View style={{ flex: 1 }} onStartShouldSetResponderCapture={() => { store.getState().touch(); return false; }}>
+          <Gate navRef={navRef} />
+        </View>
       </SafeAreaProvider>
     </AppProvider>
   );

@@ -325,7 +325,12 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       const b = get().settings.backup;
       const config: ProviderConfig = { provider: b.provider, folderUri: b.folderUri, webdavUrl: b.webdavUrl, webdavUser: b.webdavUser, webdavPassword: await deps.backupCredentials.getWebDavPassword() };
       cancelPlannedBackup();
-      return get().form(async () => { await setupBackup(deps, config, pin); });
+      // The system confirmation proves the owner; a signed-out phone is signed in again so the new backup is written.
+      const wasSignedIn = get().settings.signedIn;
+      if (!wasSignedIn) await get().updateSettings({ signedIn: true });
+      const failed = await get().form(async () => { await setupBackup(deps, config, pin); });
+      if (failed && !wasSignedIn) await get().updateSettings({ signedIn: false });
+      return failed;
     },
 
     async startOverWithNewPin(pin) {

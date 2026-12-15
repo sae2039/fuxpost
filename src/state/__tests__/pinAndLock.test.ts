@@ -125,6 +125,17 @@ describe('PIN change and start over', () => {
     await expect(restoreFromMirror(probe, '1234')).rejects.toBeInstanceOf(WrongBackupPassword);
     expect(await restoreFromMirror(probe, '4321')).toEqual({ letters: 1 });
   });
+  it('change_while_signed_out_backs_up_with_the_new_pin_and_signs_in', async () => {
+    const deps = await phoneWithBackup();
+    deps.biometrics.succeeds = true;
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), signedIn: false });
+    const store = await loaded(deps);
+    expect(await store.getState().changeBackupPin('4321')).toBeNull();
+    expect(store.getState().settings.signedIn).toBe(true);
+    const probe = await createTestDependencies();
+    probe.mirror.files = new Map(deps.mirror.files);
+    expect(await restoreFromMirror(probe, '4321')).toEqual({ letters: 1 });
+  });
   it('change_rejects_a_bad_pin', async () => {
     const deps = await phoneWithBackup();
     deps.biometrics.succeeds = true;

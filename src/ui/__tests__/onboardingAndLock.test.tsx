@@ -16,8 +16,8 @@ describe('S1 start', () => {
     deps.biometrics.available = false;
     await renderApp(deps);
     await fireEvent.press(await screen.findByText('Mit Google anmelden'));
-    await fireEvent.changeText(await screen.findByLabelText('Sicherungspasswort'), '1234');
-    await fireEvent.changeText(screen.getByLabelText('Passwort wiederholen'), '1234');
+    await fireEvent.changeText(await screen.findByLabelText('PIN'), '1234');
+    await fireEvent.changeText(screen.getByLabelText('PIN wiederholen'), '1234');
     await fireEvent.press(screen.getByText('Weiter'));
     expect(await screen.findByTestId('screen-setup')).toBeTruthy();
     await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, lockEnabled: false });
@@ -46,7 +46,6 @@ describe('S2 app lock', () => {
     const deps = await locked();
     deps.biometrics.succeeds = true;
     await renderApp(deps);
-    await fireEvent.press(await screen.findByText('Entsperren'));
     expect(await screen.findByText('Heute zu tun')).toBeTruthy();
   });
   it('is not locked when the lock is off', async () => {

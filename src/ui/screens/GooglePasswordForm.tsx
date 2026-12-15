@@ -1,35 +1,35 @@
-/** @file GooglePasswordForm.tsx — After the first Google sign-in: the user sets the backup password. */
+/** @file GooglePasswordForm.tsx — After the first Google sign-in: the user sets the backup PIN (twice). */
 import React from 'react';
 import { useApp } from '../../state/AppContext';
 import { Screen, BodyText, ErrorText } from '../components/Screen';
 import { Button } from '../components/Button';
-import { PasswordFields, usePasswordForm } from '../components/PasswordFields';
+import { PinFields, usePinForm } from '../components/PinFields';
 import { useT } from '../i18n';
 
 /**
- * Backup password page for a new Google account.
+ * Backup PIN page for a new Google account.
  * @param props onBack = back to the sign-in.
  */
 export const GooglePasswordForm = ({ onBack }: { onBack: () => void }) => {
   const t = useT();
   const finishGoogleSignUp = useApp((s) => s.finishGoogleSignUp);
-  const { password, setPassword, repeat, setRepeat, error, setError, busy, setBusy } = usePasswordForm();
+  const { pin, setPin, repeat, setRepeat, error, setError, busy, setBusy } = usePinForm();
 
-  /** Sets the first backup password. */
+  /** Sets the first backup PIN. */
   const submit = async () => {
     setError(null);
-    if (password !== repeat) { setError(t('auth.mismatch')); return; }
+    if (pin !== repeat) { setError(t('auth.mismatch')); return; }
     setBusy(true);
-    setError(await finishGoogleSignUp(password));
+    setError(await finishGoogleSignUp(pin));
     setBusy(false);
   };
 
   return (
     <Screen testID="screen-auth" title={t('auth.googlePasswordTitle')} onBack={onBack}>
       <BodyText muted>{t('auth.googlePasswordText')}</BodyText>
-      <PasswordFields password={password} repeat={repeat} onPassword={setPassword} onRepeat={setRepeat} label={t('backup.password')} repeatLabel={t('backup.passwordRepeat')} />
+      <PinFields pin={pin} repeat={repeat} onPin={setPin} onRepeat={setRepeat} repeatRequired />
       {error ? <ErrorText>{error}</ErrorText> : null}
-      <Button label={busy ? t('auth.busy') : t('common.next')} disabled={busy || !password} onPress={() => void submit()} />
+      <Button label={busy ? t('auth.busy') : t('common.next')} disabled={busy || !pin} onPress={() => void submit()} />
     </Screen>
   );
 };
