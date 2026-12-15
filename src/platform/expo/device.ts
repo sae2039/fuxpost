@@ -11,7 +11,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { paperPoints } from '../../domain/paper';
 import { Directory, File, Paths } from 'expo-file-system';
 import type {
-  NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, KeyStorePort, Clock, IdGenerator, BackupKeyPort, AiKeyPort, AccountStorePort, StoredAccount, BackupCredentialPort, DataKeyStorePort, MirrorPort, WrappedKeys,
+  NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, Clock, IdGenerator, BackupKeyPort, AiKeyPort, AccountStorePort, StoredAccount, BackupCredentialPort, DataKeyStorePort, MirrorPort, WrappedKeys,
 } from '../ports';
 
 const DB_KEY_NAME = 'fuxpost-db-key';
@@ -367,18 +367,6 @@ export const expoViewCache = {
   /** Deletes all readable copies. */
   async clearViews(): Promise<void> {
     for (const e of viewsDirectory().list()) e.delete();
-  },
-};
-
-/** Database key in the hardware-backed Keychain / Keystore. */
-export const expoKeyStore: KeyStorePort = {
-  /** Returns the stored key or creates a new 256-bit key. */
-  async getOrCreateDbKey() {
-    const existing = await SecureStore.getItemAsync(DB_KEY_NAME);
-    if (existing) return existing;
-    const key = toHex(Crypto.getRandomBytes(32));
-    await SecureStore.setItemAsync(DB_KEY_NAME, key, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
-    return key;
   },
 };
 

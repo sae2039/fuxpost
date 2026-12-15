@@ -15,10 +15,10 @@ const MAX_ATTEMPTS = 5;
 const LOCK_SECONDS = 30;
 
 /** The data key and the words that were created with it (shown to the user once). */
-export type LockSetup = { dataKey: Uint8Array; recoveryWords: string[] };
+type LockSetup = { dataKey: Uint8Array; recoveryWords: string[] };
 
 /** What proves the owner when the PIN is forgotten. */
-export type RecoverySecret = { words?: string[] };
+type RecoverySecret = { words?: string[] };
 
 /**
  * Creates the wrapped keys for a PIN; keeps an existing data key (a phone that was set up before the lock existed), otherwise makes a new one.

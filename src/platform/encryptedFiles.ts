@@ -6,7 +6,7 @@ const NONCE_LENGTH = 12;
 const SUFFIX = '.enc';
 
 /** Where the temporary readable copies go (cache folder in the app, a map in tests). */
-export type ViewCache = { writeView(name: string, data: Uint8Array): Promise<string>; clearViews(): Promise<void> };
+type ViewCache = { writeView(name: string, data: Uint8Array): Promise<string>; clearViews(): Promise<void> };
 
 /**
  * Wraps a file port so everything it stores is encrypted.

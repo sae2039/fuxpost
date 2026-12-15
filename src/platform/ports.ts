@@ -126,8 +126,6 @@ export type CameraPort = {
 /** API key of the user's AI connection in the Keychain / Keystore; never in the database or the backup. */
 export type AiKeyPort = { get(): Promise<string | null>; set(key: string): Promise<void>; clear(): Promise<void> };
 
-/** Secure storage of the database key (Keychain / Keystore). */
-export type KeyStorePort = { getOrCreateDbKey(): Promise<string> };
 
 /** The data key K wrapped for the lock (hex strings), the recovery key and the wrong-PIN counter; kept in the Keychain / Keystore, readable before the database is open. */
 export type WrappedKeys = {

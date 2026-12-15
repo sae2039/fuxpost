@@ -1,13 +1,12 @@
 /** @file StartLock.tsx — The lock before the database is open: first PIN with recovery key, unlock with PIN or biometrics, "PIN vergessen?" with the 24 words. */
 import React, { useState } from 'react';
-import { Pressable, Text, View, StyleSheet } from 'react-native';
+import { Text, View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { remainingLockSeconds, resetPin, setupLock, unlockWithPin, type LockDeps } from '../../services/keyService';
 import { isValidPinFormat } from '../../domain/pin';
 import { UserError } from '../../domain/userError';
 import { Button } from '../components/Button';
-import { PinPad } from '../components/PinPad';
-import { ForgotPinForm } from '../components/ForgotPinForm';
+import { PinLockView } from '../components/PinLockView';
 import { TextField } from '../components/TextField';
 import { BodyText, ErrorText } from '../components/Screen';
 import { RecoveryKeyScreen } from './RecoveryKeyScreen';
@@ -17,7 +16,7 @@ import { TYPE } from '../theme/tokens';
 import { useT } from '../i18n';
 
 /** Where the app gets the data key K from before anything else is open. */
-export type StartLockProps = {
+type StartLockProps = {
   deps: LockDeps;
   /** Key of an app version without the PIN lock, or null on a first install. */
   legacyKey: Uint8Array | null;
@@ -70,30 +69,24 @@ const CreatePin = ({ deps, legacyKey, onOpen }: Pick<StartLockProps, 'deps' | 'l
  */
 export const StartLock = (props: StartLockProps) => {
   const { deps, hasKeys, biometricKey, onOpen } = props;
-  const c = useTheme();
   const t = useT();
-  const insets = useSafeAreaInsets();
-  const [forgot, setForgot] = useState(false);
   const [resetDone, setResetDone] = useState<{ dataKey: Uint8Array; words: string[] } | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   if (!hasKeys) return <CreatePin deps={deps} legacyKey={props.legacyKey} onOpen={onOpen} />;
   if (resetDone) return <RecoveryKeyScreen words={resetDone.words} onDone={() => onOpen(resetDone.dataKey)} />;
 
-  /** Checks the PIN; answers with the error text (wrong PIN or the wait after too many tries). */
-  const submit = async (pin: string): Promise<string | null> => {
+  /** Opens with the PIN. */
+  const check = async (pin: string): Promise<boolean> => {
     const key = await unlockWithPin(deps, pin);
-    if (key) { onOpen(key); return null; }
-    const wait = await remainingLockSeconds(deps);
-    return wait > 0 ? t('lock.locked', { s: wait }) : t('lock.wrongPin');
+    if (key) onOpen(key);
+    return key !== null;
   };
 
   /** Resets the PIN with the 24 words. */
   const reset = async (secret: string, newPin: string): Promise<string | null> => {
-    const words = secret.trim().split(/\s+/);
     if (!isValidPinFormat(newPin)) return t('profile.pinFormat');
     try {
-      const setup = await resetPin(deps, { words }, newPin);
+      const setup = await resetPin(deps, { words: secret.trim().split(/\s+/) }, newPin);
       setResetDone({ dataKey: setup.dataKey, words: setup.recoveryWords });
       return null;
     } catch (e) {
@@ -101,32 +94,17 @@ export const StartLock = (props: StartLockProps) => {
     }
   };
 
-  /** Starts fingerprint or Face ID. */
-  const bio = async () => {
+  /** Fingerprint or Face ID. */
+  const bio = async (): Promise<boolean> => {
     const key = await biometricKey?.();
-    if (key) onOpen(key); else setError(t('lock.cancelled'));
+    if (key) onOpen(key);
+    return Boolean(key);
   };
 
-  return (
-    <View testID="screen-start-lock" style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 32, paddingBottom: insets.bottom + 16 }]}>
-      <Fuxi mood="guard" size={72} />
-      <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{forgot ? t('lock.forgotTitle') : t('lock.title')}</Text>
-      {forgot ? <ForgotPinForm onSubmit={reset} onBack={() => setForgot(false)} /> : <PinPad onSubmit={submit} />}
-      {error ? <Text style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : null}
-      {!forgot && biometricKey ? <Button label={t('lock.biometrics')} variant="secondary" icon="fingerprint" onPress={() => void bio()} /> : null}
-      {!forgot ? (
-        <Pressable accessibilityRole="button" onPress={() => setForgot(true)} style={styles.link}>
-          <Text style={[styles.linkText, { color: c.accent }]}>{t('lock.forgotPin')}</Text>
-        </Pressable>
-      ) : null}
-    </View>
-  );
+  return <PinLockView testID="screen-start-lock" hasPin check={check} waitSeconds={() => remainingLockSeconds(deps)} reset={reset} biometrics={biometricKey ? bio : null} />;
 };
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', gap: 16, paddingHorizontal: 24 },
   title: { fontSize: TYPE.title, fontWeight: '800' },
-  error: { fontSize: TYPE.body, fontWeight: '700' },
-  link: { minHeight: 44, justifyContent: 'center' },
-  linkText: { fontSize: TYPE.body, fontWeight: '700' },
 });

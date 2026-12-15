@@ -197,7 +197,7 @@ export const fuxiSvg = (mood: FuxiMood, look: FuxiLook = 'pure'): string => {
 };
 
 /** One entry of the gallery. */
-export type GalleryItem = { id: string; mood: FuxiMood; look: FuxiLook; title: string; svg: string };
+type GalleryItem = { id: string; mood: FuxiMood; look: FuxiLook; title: string; svg: string };
 
 /** All 15 drawings, numbered like the design sheet. */
 export const FUXI_GALLERY: readonly GalleryItem[] = FUXI_MOODS.map((mood, i) => ({
