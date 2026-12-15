@@ -1,7 +1,7 @@
 /** @file backupStore.test.ts — Tests when the store backs up on its own (after changes, debounced; when the app goes to the background) and the restore action. */
 import { createAppStore } from '../appStore';
 import { createTestDependencies, type TestAppDeps } from '../testing/testAppDeps';
-import { setupBackup } from '../../services/backupService';
+import { setupBackup, restoreFromMirror } from '../../services/backupService';
 
 const PASSWORD = '1234';
 
@@ -101,5 +101,19 @@ describe('restoreFromCloud', () => {
     expect(s.locked).toBe(false);
     expect(s.letters.map((l) => l.title)).toEqual(['Muster: Kfz-Steuer 2027']);
     expect(s.toast).toBe('1 Brief wiederhergestellt');
+  });
+});
+
+describe('KI-Schlüssel und Sicherung', () => {
+  it('aenderung_ueber_run_loest_eine_sicherung_mit_dem_neuen_schluessel_aus', async () => {
+    const { deps, code } = await phoneWithBackup();
+    const store = await loadedStore(deps);
+    await store.getState().run(async (d) => { await d.aiKey.set('sk-neu'); });
+    await sleep(DELAY * 4);
+    expect(deps.cloud.uploads).toContain('snapshot.fxb');
+    const fresh = await createTestDependencies();
+    fresh.mirror.files = new Map(deps.mirror.files);
+    await restoreFromMirror(fresh, code);
+    expect(fresh.aiKey.value).toBe('sk-neu');
   });
 });
