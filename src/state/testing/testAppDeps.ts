@@ -15,4 +15,5 @@ export const createTestDependencies = async (): Promise<TestAppDeps> => ({
   scanner: new FakeScanner(),
   picker: new FakeDocumentPicker(),
   biometrics: new FakeBiometrics(),
+  dataKey: new Uint8Array(32).fill(3),
 });

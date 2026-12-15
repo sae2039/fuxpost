@@ -11,7 +11,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { paperPoints } from '../../domain/paper';
 import { Directory, File, Paths } from 'expo-file-system';
 import type {
-  NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, KeyStorePort, Clock, IdGenerator, BackupKeyPort, AiKeyPort, AccountStorePort, StoredAccount, BackupCredentialPort,
+  NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, Clock, IdGenerator, BackupKeyPort, AiKeyPort, AccountStorePort, StoredAccount, BackupCredentialPort, DataKeyStorePort, MirrorPort, WrappedKeys,
 } from '../ports';
 
 const DB_KEY_NAME = 'fuxpost-db-key';
@@ -120,6 +120,12 @@ export const expoFiles: FilePort = {
     await target.write(data);
     return target.uri;
   },
+  /** Plain files are viewed as they are. */
+  async view(path) {
+    return path;
+  },
+  /** Nothing to clear for plain files. */
+  async clearViews() {},
 };
 
 /** The phone's Wi-Fi IPv4 address, or null when not on Wi-Fi. */
@@ -242,15 +248,125 @@ export const expoAiKey: AiKeyPort = {
   },
 };
 
-/** Database key in the hardware-backed Keychain / Keystore. */
-export const expoKeyStore: KeyStorePort = {
-  /** Returns the stored key or creates a new 256-bit key. */
-  async getOrCreateDbKey() {
-    const existing = await SecureStore.getItemAsync(DB_KEY_NAME);
-    if (existing) return existing;
-    const key = toHex(Crypto.getRandomBytes(32));
-    await SecureStore.setItemAsync(DB_KEY_NAME, key, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
-    return key;
+const LOCK_KEYS_NAME = 'fuxpost-lock-keys';
+
+/** Wrapped data keys, recovery key and wrong-PIN counter in the Keychain / Keystore (never synced); readable before the database is open. */
+export const expoDataKeyStore: DataKeyStorePort = {
+  /** Returns the stored keys or null. */
+  async get() {
+    const raw = await SecureStore.getItemAsync(LOCK_KEYS_NAME);
+    return raw ? (JSON.parse(raw) as WrappedKeys) : null;
+  },
+  /** Stores the keys. */
+  async set(keys) {
+    await SecureStore.setItemAsync(LOCK_KEYS_NAME, JSON.stringify(keys), SECURE_OPTIONS);
+  },
+  /** Removes the keys. */
+  async clear() {
+    await SecureStore.deleteItemAsync(LOCK_KEYS_NAME);
+    await expoBioKey.clear();
+  },
+};
+
+/** Folder for the local copy of the encrypted backup files (the system backup brings it back after a reinstall). */
+const mirrorDirectory = (): Directory => {
+  const dir = new Directory(Paths.document, 'fuxpost-mirror');
+  dir.create({ intermediates: true, idempotent: true });
+  return dir;
+};
+
+/** Local mirror of the encrypted backup files. */
+export const expoMirror: MirrorPort = {
+  /** Writes (or replaces) one file. */
+  async write(name, data) {
+    const target = new File(mirrorDirectory(), name);
+    if (target.exists) target.delete();
+    target.create();
+    await target.write(data);
+  },
+  /** Returns the bytes of a file or null. */
+  async read(name) {
+    const f = new File(mirrorDirectory(), name);
+    return f.exists ? f.bytes() : null;
+  },
+  /** Lists the file names. */
+  async list() {
+    return mirrorDirectory().list().filter((e): e is File => e instanceof File).map((f) => f.name);
+  },
+  /** Deletes one file. */
+  async remove(name) {
+    const f = new File(mirrorDirectory(), name);
+    if (f.exists) f.delete();
+  },
+  /** Deletes all files. */
+  async clear() {
+    for (const e of mirrorDirectory().list()) e.delete();
+  },
+};
+
+/** The database key of versions before the PIN lock: read once to become the data key, then removed. */
+export const expoLegacyDbKey = {
+  /** Returns the old key as bytes, or null when there is none. */
+  async peek(): Promise<Uint8Array | null> {
+    const hex = await SecureStore.getItemAsync(DB_KEY_NAME);
+    return hex ? fromHex(hex) : null;
+  },
+  /** Removes the old key. */
+  async clear(): Promise<void> {
+    await SecureStore.deleteItemAsync(DB_KEY_NAME);
+  },
+};
+
+const BIO_KEY_NAME = 'fuxpost-bio-key';
+const BIO_FLAG_NAME = 'fuxpost-bio-flag';
+
+/** Copy of the data key that only opens after fingerprint or Face ID (the system asks). */
+export const expoBioKey = {
+  /** Stores the key behind the biometric check. */
+  async set(key: Uint8Array): Promise<void> {
+    await SecureStore.setItemAsync(BIO_KEY_NAME, toHex(key), { requireAuthentication: true, authenticationPrompt: 'Fuxpost entsperren', keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+    await SecureStore.setItemAsync(BIO_FLAG_NAME, '1');
+  },
+  /** True when a biometric copy was stored (checked without a prompt). */
+  async exists(): Promise<boolean> {
+    return (await SecureStore.getItemAsync(BIO_FLAG_NAME)) === '1';
+  },
+  /** Asks for the fingerprint or Face ID and returns the key, or null when cancelled or not stored. */
+  async get(): Promise<Uint8Array | null> {
+    try {
+      const hex = await SecureStore.getItemAsync(BIO_KEY_NAME, { requireAuthentication: true, authenticationPrompt: 'Fuxpost entsperren' });
+      return hex ? fromHex(hex) : null;
+    } catch {
+      return null;
+    }
+  },
+  /** Removes the key. */
+  async clear(): Promise<void> {
+    await SecureStore.deleteItemAsync(BIO_KEY_NAME);
+    await SecureStore.deleteItemAsync(BIO_FLAG_NAME);
+  },
+};
+
+/** Folder for temporary readable copies of encrypted page images. */
+const viewsDirectory = (): Directory => {
+  const dir = new Directory(Paths.cache, 'fuxpost-views');
+  dir.create({ intermediates: true, idempotent: true });
+  return dir;
+};
+
+/** Temporary readable copies of encrypted page images; removed when the app locks. */
+export const expoViewCache = {
+  /** Writes a readable copy and returns its path. */
+  async writeView(name: string, data: Uint8Array): Promise<string> {
+    const target = new File(viewsDirectory(), name);
+    if (target.exists) target.delete();
+    target.create();
+    await target.write(data);
+    return target.uri;
+  },
+  /** Deletes all readable copies. */
+  async clearViews(): Promise<void> {
+    for (const e of viewsDirectory().list()) e.delete();
   },
 };
 

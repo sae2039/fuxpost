@@ -48,6 +48,5 @@ export const useRootNavigation = () => {
     /** Opens the assistant that connects the user's own AI. */
     openAiConnect: () => { if (ref.isReady()) ref.dispatch(StackActions.push('AiConnect')); },
     /** Opens the gallery of all Fuxi drawings. */
-    openFuxiGallery: () => { if (ref.isReady()) ref.dispatch(StackActions.push('FuxiGallery')); },
   };
 };

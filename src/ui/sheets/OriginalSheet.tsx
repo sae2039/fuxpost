@@ -35,7 +35,10 @@ export const OriginalSheet = ({ letterId }: { letterId: string }) => {
 
   useEffect(() => {
     let alive = true;
-    void deps.repo.listPages(letterId).then((p) => { if (alive) setPages(p); });
+    // The stored images are encrypted: show readable temporary copies.
+    void deps.repo.listPages(letterId)
+      .then((list) => Promise.all(list.map(async (p) => ({ ...p, imagePath: await deps.files.view(p.imagePath).catch(() => p.imagePath) }))))
+      .then((p) => { if (alive) setPages(p); });
     return () => { alive = false; };
   }, [deps, letterId]);
 

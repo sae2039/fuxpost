@@ -8,7 +8,10 @@ import { createSampleLetter } from '../domain/sampleLetter';
 import type { AppDeps } from './appDeps';
 import type { OutgoingLetter } from '../services/sendService';
 import type { LetterLayout } from '../domain/letterLayouts';
-import { runBackup, restoreBackup, setupBackup, importBackup, exportBackup, type BackupResult } from '../services/backupService';
+import { runBackup, restoreBackup, setupBackup, importBackup, exportBackup, restoreFromMirror as restoreFromMirrorService, type RestoreSecret, type BackupResult } from '../services/backupService';
+import { deleteAccountEverywhere } from '../services/accountDeletion';
+import { setupLock, resetPin, remainingLockSeconds, unlockWithPin as unlockKeyWithPin } from '../services/keyService';
+import { hasLocalMirror } from '../services/mirrorService';
 import { signInGoogle, completeGoogleSignUp, signOut, type GoogleResult } from '../services/accountService';
 import type { ProviderConfig, StoredAccount } from '../platform/ports';
 import { UserError } from '../domain/userError';
@@ -83,6 +86,12 @@ export type AppState = {
   /** True after the setup: the app opens on the scan page. */
   startOnScan: boolean;
   backgroundSince: number | null;
+  /** The 24 recovery words to show once after a PIN was set; null when there is nothing to show. */
+  recoveryWords: string[] | null;
+  /** True when the wrapped data keys exist, i.e. a PIN is set (also when the settings hold no PIN hash). */
+  hasLockKeys: boolean;
+  /** True on a fresh install that still has a local backup in the app folder. */
+  localMirror: boolean;
   load(): Promise<void>;
   refresh(): Promise<void>;
   showToast(message: string): void;
@@ -99,9 +108,17 @@ export type AppState = {
   setPin(pin: string): Promise<boolean>;
   unlockWithPin(pin: string): Promise<boolean>;
   unlockWithBiometrics(): Promise<boolean>;
+  /** Checks a PIN without unlocking (confirmations). */
+  verifyPin(pin: string): Promise<boolean>;
+  /** Seconds the PIN pad is locked after too many wrong tries. */
+  lockSeconds(): Promise<number>;
+  /** Hides the recovery words after the user saved them. */
+  dismissRecovery(): void;
+  /** Sets a new PIN after the 24 words (or the backup password) proved the owner; returns an error text or null. */
+  resetPinWith(secret: string, newPin: string): Promise<string | null>;
+  /** Leaves the local-restore page for the normal sign-in. */
+  skipLocalRestore(): void;
   handleAppState(state: string): void;
-  /** Opens the app on the scan page after a sign-in when the setup is done. */
-  openScanAfterSignIn(on: boolean): void;
   /** Runs a form action and returns its error text, or null. */
   form(action: () => Promise<void>): Promise<string | null>;
   /** Backs up now; without quiet, the result is shown as a toast. */
@@ -112,6 +129,10 @@ export type AppState = {
   /** Finishes the first Google sign-in with a new backup password. */
   finishGoogleSignUp(backupPassword: string): Promise<string | null>;
   signOutAccount(): Promise<void>;
+  /** Deletes the account and all data (cloud, mirror, phone) after the owner confirmed; returns an error text, 'cancelled' or null on success. */
+  deleteAccount(confirm: () => Promise<boolean>): Promise<string | 'cancelled' | null>;
+  /** Restores from the local mirror with the backup password or the 24 words; returns an error text or null on success. */
+  restoreFromMirror(secret: RestoreSecret): Promise<string | null>;
   /** Restores the backup of the chosen cloud with the backup password; returns an error text or null on success. */
   restoreFromCloud(config: ProviderConfig, password: string): Promise<string | null>;
   /** Restores from an exported file the user picked; returns an error text or null on success. */
@@ -129,7 +150,7 @@ export type AppStore = StoreApi<AppState>;
  * Tells whether a lock can be shown at all: lock on, onboarding done, and a PIN or biometrics present.
  * @param s Settings. @param biometrics Biometrics available on the device.
  */
-const canLock = (s: Settings, biometrics: boolean): boolean => s.onboardingDone && s.lockEnabled && (Boolean(s.pinHash) || biometrics);
+const canLock = (s: Settings, biometrics: boolean, lockKeys = false): boolean => s.onboardingDone && s.lockEnabled && (Boolean(s.pinHash) || lockKeys || biometrics);
 
 /**
  * Creates the app store for the given dependencies.
@@ -169,6 +190,9 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     startLetterId: null,
     startOnScan: false,
     backgroundSince: null,
+    recoveryWords: null,
+    hasLockKeys: false,
+    localMirror: false,
 
     /** Loads everything at start and decides whether to lock. */
     async load() {
@@ -177,7 +201,9 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       // Phones that were set up before accounts existed stay signed in without an account.
       const { onboardingDone, signedIn } = get().settings;
       if (onboardingDone && !signedIn && !get().account) await get().updateSettings({ signedIn: true });
-      set({ ready: true, biometricsAvailable, locked: canLock(get().settings, biometricsAvailable) });
+      const fresh = !get().settings.onboardingDone && !get().settings.signedIn;
+      const hasLockKeys = Boolean(await deps.dataKeyStore.get());
+      set({ ready: true, biometricsAvailable, hasLockKeys, locked: canLock(get().settings, biometricsAvailable, hasLockKeys), localMirror: fresh ? await hasLocalMirror(deps) : false });
       if (get().settings.backup.enabled) void get().backupNow(true);
     },
 
@@ -267,16 +293,54 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       if (!isValidPinFormat(pin)) return false;
       const salt = deps.crypto.randomSalt();
       await get().updateSettings({ pinSalt: salt, pinHash: await hashPin(pin, salt, deps.crypto.sha256), lockEnabled: true });
+      set({ recoveryWords: (await setupLock(deps, pin, deps.dataKey)).recoveryWords, hasLockKeys: true });
       return true;
     },
 
-    /** Unlocks when the PIN matches the stored hash. */
+    /** Unlocks when the PIN opens the wrapped data key (or, on a phone without lock keys, matches the stored hash). */
     async unlockWithPin(pin) {
-      const { pinHash, pinSalt } = get().settings;
-      if (!pinHash || !pinSalt || !isValidPinFormat(pin)) return false;
-      const ok = (await hashPin(pin, pinSalt, deps.crypto.sha256)) === pinHash;
+      const ok = await get().verifyPin(pin);
       if (ok) set({ locked: false });
       return ok;
+    },
+
+    /** Checks a PIN without unlocking. */
+    async verifyPin(pin) {
+      if (!isValidPinFormat(pin)) return false;
+      if (await deps.dataKeyStore.get()) return (await unlockKeyWithPin(deps, pin)) !== null;
+      const { pinHash, pinSalt } = get().settings;
+      if (!pinHash || !pinSalt) return false;
+      return (await hashPin(pin, pinSalt, deps.crypto.sha256)) === pinHash;
+    },
+
+    async lockSeconds() {
+      return remainingLockSeconds(deps);
+    },
+
+    dismissRecovery() {
+      set({ recoveryWords: null });
+    },
+
+    skipLocalRestore() {
+      set({ localMirror: false });
+    },
+
+    async resetPinWith(secret, newPin) {
+      if (!isValidPinFormat(newPin)) return translate(get().language(), 'profile.pinFormat');
+      const words = secret.trim().split(/\s+/);
+      return get().form(async () => {
+        if (words.length === 24) {
+          const setup = await resetPin(deps, { words }, newPin);
+          const salt = deps.crypto.randomSalt();
+          await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), pinSalt: salt, pinHash: await hashPin(newPin, salt, deps.crypto.sha256), lockEnabled: true });
+          set({ recoveryWords: setup.recoveryWords, locked: false });
+          return;
+        }
+        if (await hasLocalMirror(deps)) await restoreFromMirrorService(deps, { password: secret });
+        else await restoreBackup(deps, { provider: 'google' }, secret);
+        await get().setPin(newPin);
+        set({ locked: false });
+      });
     },
 
     /** Unlocks with Face ID / fingerprint. */
@@ -298,7 +362,10 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       if (state !== 'active') return;
       const since = get().backgroundSince;
       set({ backgroundSince: null });
-      if (since !== null && now - since > RELOCK_AFTER_MS && canLock(get().settings, get().biometricsAvailable)) set({ locked: true, sheet: null });
+      if (since !== null && now - since > RELOCK_AFTER_MS && canLock(get().settings, get().biometricsAvailable, get().hasLockKeys)) {
+        set({ locked: true, sheet: null });
+        void deps.files.clearViews();
+      }
     },
 
     /** Backs up now (one run at a time); a planned backup is no longer needed. */
@@ -329,20 +396,12 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       await get().updateSettings({ setupStep: step });
     },
 
-    /** Decides before the sign-in finishes (the navigation reads it when the app appears) whether the app opens on the scan page: only on a phone that is already set up. */
-    openScanAfterSignIn(on) {
-      set({ startOnScan: on && get().settings.onboardingDone, ...(on ? { startLetterId: null } : {}) });
-    },
-
     async signInWithGoogle() {
       try {
-        get().openScanAfterSignIn(true);
         const result = await signInGoogle(deps);
-        if (result !== 'signedIn') get().openScanAfterSignIn(false);
         await get().refresh();
         return { result };
       } catch (e) {
-        get().openScanAfterSignIn(false);
         await get().refresh();
         if (e instanceof SignInCancelled) return { result: 'cancelled' };
         return { result: 'error', error: errorText(e, get().language()) };
@@ -353,7 +412,27 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       return get().form(() => completeGoogleSignUp(deps, backupPassword));
     },
 
+    async deleteAccount(confirm) {
+      cancelPlannedBackup();
+      if (backupRunning) await backupRunning;
+      const result: { outcome: 'deleted' | 'cancelled' } = { outcome: 'cancelled' };
+      const error = await get().form(async () => { result.outcome = await deleteAccountEverywhere(deps, confirm); });
+      if (error) return error;
+      if (result.outcome === 'deleted') set({ locked: false, sheet: null, startLetterId: null, startOnScan: false });
+      return result.outcome === 'cancelled' ? 'cancelled' : null;
+    },
+
+    async restoreFromMirror(secret) {
+      return get().form(async () => {
+        const { letters } = await restoreFromMirrorService(deps, secret);
+        set({ startLetterId: null, startOnScan: false, locked: false });
+        get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
+      });
+    },
+
     async signOutAccount() {
+      cancelPlannedBackup();
+      if (backupRunning) await backupRunning;
       await signOut(deps);
       set({ sheet: null });
       await get().refresh();

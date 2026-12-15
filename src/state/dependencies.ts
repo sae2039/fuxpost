@@ -4,13 +4,14 @@ import { migrate } from '../data/migrations';
 import { LetterRepository } from '../data/letterRepository';
 import { expoScanner, expoDocumentPicker, expoOcr } from '../platform/expo/capture';
 import {
-  expoNotifications, expoBiometrics, expoDocumentOutput, expoFiles, expoNetwork, expoCrypto, expoKeyStore, expoBackupKey, expoAiKey, expoAccountStore, expoBackupCredentials, systemClock, uuidIds, wifiIpAddress,
+  expoNotifications, expoBiometrics, expoDocumentOutput, expoFiles, expoNetwork, expoCrypto, expoBackupKey, expoAiKey, expoAccountStore, expoBackupCredentials, expoDataKeyStore, expoMirror, expoViewCache, systemClock, uuidIds, wifiIpAddress,
 } from '../platform/expo/device';
 import { createNetworkScanner } from '../platform/expo/networkScanner';
 import { expoCamera } from '../platform/expo/camera';
 import { createConfiguredAiClient } from '../platform/ai';
 import { createGoogleDriveCloud } from '../platform/googleDriveCloud';
 import { createSwitchableCloud } from '../platform/cloudRouter';
+import { createEncryptedFiles } from '../platform/encryptedFiles';
 import { createFolderCloud } from '../platform/folderCloud';
 import { createWebDavCloud } from '../platform/webdavCloud';
 import { expoSaf } from '../platform/expo/safAccess';
@@ -18,10 +19,11 @@ import { googleAuth } from '../platform/expo/googleAuth';
 import type { AppDeps } from './appDeps';
 
 /**
- * Opens the encrypted database and returns the real dependency set.
+ * Opens the encrypted database with the data key and returns the real dependency set.
+ * @param dataKey The data key K, opened by the PIN or the biometric check.
  */
-export const createDependencies = async (): Promise<AppDeps> => {
-  const db = await openExpoDatabase(await expoKeyStore.getOrCreateDbKey());
+export const createDependencies = async (dataKey: Uint8Array): Promise<AppDeps> => {
+  const db = await openExpoDatabase(Array.from(dataKey, (b) => b.toString(16).padStart(2, '0')).join(''));
   await migrate(db);
   const repo = new LetterRepository(db);
   return {
@@ -32,7 +34,7 @@ export const createDependencies = async (): Promise<AppDeps> => {
     fetch: (input, init) => fetch(input, init),
     network: expoNetwork,
     notifications: expoNotifications,
-    files: expoFiles,
+    files: createEncryptedFiles(expoFiles, dataKey, expoCrypto.randomBytes, expoViewCache),
     output: expoDocumentOutput,
     crypto: expoCrypto,
     cloud: createSwitchableCloud({
@@ -43,6 +45,8 @@ export const createDependencies = async (): Promise<AppDeps> => {
     backupKey: expoBackupKey,
     account: expoAccountStore,
     backupCredentials: expoBackupCredentials,
+    dataKeyStore: expoDataKeyStore,
+    mirror: expoMirror,
     clock: systemClock,
     ids: uuidIds,
     locale: Intl.DateTimeFormat().resolvedOptions().locale,
@@ -51,5 +55,6 @@ export const createDependencies = async (): Promise<AppDeps> => {
     scanner: expoScanner,
     picker: expoDocumentPicker,
     biometrics: expoBiometrics,
+    dataKey,
   };
 };

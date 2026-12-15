@@ -8,4 +8,6 @@ export type AppDeps = ServiceDeps & {
   scanner: ScannerPort;
   picker: DocumentPickerPort;
   biometrics: BiometricsPort;
+  /** The data key K of this session (opens database and page images); never stored. */
+  dataKey: Uint8Array;
 };

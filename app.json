@@ -40,6 +40,7 @@
       ]
     },
     "plugins": [
+      "./plugins/withAutoBackupRules.js",
       [
         "expo-sqlite",
         {
