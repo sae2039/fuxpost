@@ -13,6 +13,8 @@ import type { RootStackParamList } from './navigation/types';
 import { AuthScreen } from './screens/AuthScreen';
 import { SetupAssistant } from './screens/SetupAssistant';
 import { LockScreen } from './screens/LockScreen';
+import { RecoveryKeyScreen } from './screens/RecoveryKeyScreen';
+import { LocalRestoreScreen } from './screens/LocalRestoreScreen';
 import { SheetHost } from './sheets/SheetHost';
 import { Toast } from './components/Toast';
 import { useTheme } from './theme/useTheme';
@@ -40,14 +42,18 @@ const Gate = ({ navRef }: { navRef: RootNavigationRef }) => {
   const startOnScan = useApp((s) => s.startOnScan);
   const locked = useApp((s) => s.locked);
   const startLetterId = useApp((s) => s.startLetterId);
+  const recoveryWords = useApp((s) => s.recoveryWords);
+  const dismissRecovery = useApp((s) => s.dismissRecovery);
+  const localMirror = useApp((s) => s.localMirror);
   const c = useTheme();
   const isDark = useApp((s) => s.settings.theme === 'dark');
   const navState = useRef<NavigationState | undefined>(undefined);
 
   if (!ready) return <View style={{ flex: 1, backgroundColor: c.bg }} />;
+  if (recoveryWords) return <RecoveryKeyScreen words={recoveryWords} onDone={dismissRecovery} />;
   if (!signedIn) {
     navState.current = undefined;
-    return <AuthScreen />;
+    return localMirror ? <LocalRestoreScreen /> : <AuthScreen />;
   }
   if (!onboardingDone) {
     navState.current = undefined;
@@ -73,13 +79,13 @@ const Gate = ({ navRef }: { navRef: RootNavigationRef }) => {
 
 /**
  * Root component; gets real dependencies in App.tsx and fakes in tests.
- * @param props deps; backupDelayMs only for tests.
+ * @param props deps; backupDelayMs only for tests; preUnlocked = the start lock was already passed (no second PIN).
  */
-export const AppRoot = ({ deps, backupDelayMs }: { deps: AppDeps; backupDelayMs?: number }) => {
+export const AppRoot = ({ deps, backupDelayMs, preUnlocked = false }: { deps: AppDeps; backupDelayMs?: number; preUnlocked?: boolean }) => {
   const [store] = useState(() => createAppStore(deps, { backupDelayMs }));
   const [navRef] = useState(() => createNavigationContainerRef<RootStackParamList>());
 
-  useEffect(() => { void store.getState().load(); }, [store]);
+  useEffect(() => { void store.getState().load().then(() => { if (preUnlocked) store.setState({ locked: false }); }); }, [store, preUnlocked]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => store.getState().handleAppState(s));
     return () => sub.remove();

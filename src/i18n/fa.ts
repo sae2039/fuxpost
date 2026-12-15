@@ -409,4 +409,6 @@ export const fa: Dictionary = {
   'restore.localTitle': 'داده‌ها روی این گوشی پیدا شد',
   'restore.localHint': 'برای بازگرداندن نامه‌ها، گذرواژه پشتیبان یا ۲۴ کلمه را وارد کنید.',
   'restore.localButton': 'بازیابی',
+  'delete.pin': 'پین را وارد کنید',
+  'delete.pinOk': 'تأیید',
 };

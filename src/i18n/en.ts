@@ -409,4 +409,6 @@ export const en: Dictionary = {
   'restore.localTitle': 'Data found on this phone',
   'restore.localHint': 'Enter your backup password or the 24 words to get your letters back.',
   'restore.localButton': 'Restore',
+  'delete.pin': 'Enter PIN',
+  'delete.pinOk': 'Confirm',
 };

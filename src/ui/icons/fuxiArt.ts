@@ -61,33 +61,36 @@ const CLOSED_EYES: readonly FuxiMood[] = ['guard', 'done', 'horn'];
 const OPEN_SMILE: readonly FuxiMood[] = ['done', 'bike', 'express', 'appicon'];
 const NO_BAG: readonly FuxiMood[] = ['deadline', 'reply', 'sort', 'bike', 'mailbox', 'express', 'giro', 'help', 'appicon'];
 
+/** Round shapes of the Nr. 31 head: ears, inner ears, head, cream muzzle (same grid as the old head, 160 × 160). */
+const EAR_L = 'M30 74 C24 50 26 26 30 12 C46 20 62 34 70 50Z';
+const EAR_R = 'M130 74 C136 50 134 26 130 12 C114 20 98 34 90 50Z';
+const INNER_L = 'M37 62 C35 46 36 34 38 26 C47 31 55 39 59 49Z';
+const INNER_R = 'M123 62 C125 46 124 34 122 26 C113 31 105 39 101 49Z';
+const HEAD = 'M80 46 C58 46 40 56 28 76 C20 90 14 98 10 104 C26 106 34 108 40 114 C50 130 66 140 80 140 C94 140 110 130 120 114 C126 108 134 106 150 104 C146 98 140 90 132 76 C120 56 102 46 80 46Z';
+const MUZZLE = 'M12 104 C34 100 60 102 80 116 C100 102 126 100 148 104 C142 107 128 108 120 114 C110 130 94 140 80 140 C66 140 50 130 40 114 C32 108 18 107 12 104Z';
+
+/** Big friendly eyes with a highlight; closed ones are happy arcs. */
 const eyes = (mood: FuxiMood): string => {
   if (CLOSED_EYES.includes(mood)) {
-    return `<path d="M 42 90 L 68 95" fill="none" stroke="${FOX_NAVY}" stroke-width="4.5" stroke-linecap="round"/>`
-      + `<path d="M 118 90 L 92 95" fill="none" stroke="${FOX_NAVY}" stroke-width="4.5" stroke-linecap="round"/>`;
+    return `<path d="M47 92 Q56 81 65 92" fill="none" stroke="${FOX_NAVY}" stroke-width="4.2" stroke-linecap="round"/><path d="M95 92 Q104 81 113 92" fill="none" stroke="${FOX_NAVY}" stroke-width="4.2" stroke-linecap="round"/>`;
   }
-  // Narrow, slanted eyes with a thin light edge: focused, calm and sharp.
-  const eye = (flip: boolean) => {
-    const x = (v: number) => (flip ? 160 - v : v);
-    return `<path d="M ${x(40)} 84 L ${x(69)} 93 L ${x(61)} 100 L ${x(45)} 95 Z" fill="${FOX_NAVY}"/><path d="M ${x(52)} 92 L ${x(63)} 94.5" stroke="${CYAN}" stroke-width="2.6" stroke-linecap="round"/>`;
-  };
-  return eye(false) + eye(true);
+  const eye = (x: number) => `<circle cx="${x}" cy="90" r="8.5" fill="${FOX_NAVY}"/><circle cx="${x + 3.2}" cy="86.8" r="3" fill="#fff"/><circle cx="${x - 3}" cy="93.4" r="1.3" fill="#fff"/>`;
+  return eye(56) + eye(104);
 };
 
-/** Brows and the thin digital circuit line on the forehead; sad Fuxi gets raised inner brows and a tear. */
+/** Soft brows and rosy cheeks; sad Fuxi gets raised inner brows and a tear. */
 const faceDetails = (mood: FuxiMood): string => {
-  const circuit = '';
   if (mood === 'sad') {
-    return circuit + `<path d="M 38 86 L 68 76" fill="none" stroke="${FOX_NAVY}" stroke-width="3.4" stroke-linecap="round"/><path d="M 122 86 L 92 76" fill="none" stroke="${FOX_NAVY}" stroke-width="3.4" stroke-linecap="round"/>`
-      + `<path d="M 56 104 C 52 110, 52 115, 56 117 C 60 115, 60 110, 56 104 Z" fill="${TEAR}"/>`;
+    return `<path d="M45 82 Q56 80 67 72 M93 72 Q104 80 115 82" fill="none" stroke="${FOX_NAVY}" stroke-width="3.2" stroke-linecap="round"/><path d="M48 100 C44 106 44 111 48 113 C52 111 52 106 48 100 Z" fill="${TEAR}"/>`;
   }
-  return circuit;
+  return `<ellipse cx="38" cy="106" rx="9" ry="5.5" fill="#FF8F7A" fill-opacity=".45"/><ellipse cx="122" cy="106" rx="9" ry="5.5" fill="#FF8F7A" fill-opacity=".45"/><path d="M45 77 Q56 71 67 76 M93 76 Q104 71 115 77" fill="none" stroke="${FOX_NAVY}" stroke-opacity=".75" stroke-width="3" stroke-linecap="round"/>`;
 };
 
+/** Nose line and a calm smile (open smile for the happy poses, a small frown for sad). */
 const mouth = (mood: FuxiMood): string => {
-  if (mood === 'sad') return `<path d="M 71 136 Q 80 130 89 136" fill="none" stroke="${FOX_NAVY}" stroke-width="3" stroke-linecap="round"/>`;
-  if (OPEN_SMILE.includes(mood)) return `<path d="M 70 131 Q 80 143 90 131 Z" fill="${FOX_NAVY}" stroke="${FOX_NAVY}" stroke-width="2.2" stroke-linejoin="round"/>`;
-  return `<path d="M 71 132 Q 80 138 89 132" fill="none" stroke="${FOX_NAVY}" stroke-width="3" stroke-linecap="round"/>`;
+  if (mood === 'sad') return `<path d="M80 114 V117 M70 125 Q80 118 90 125" fill="none" stroke="${FOX_NAVY}" stroke-width="3.2" stroke-linecap="round"/>`;
+  if (OPEN_SMILE.includes(mood)) return `<path d="M63 116 Q80 142 97 116Z" fill="${FOX_NAVY}" stroke="${FOX_NAVY}" stroke-width="2" stroke-linejoin="round"/><path d="M71 130 Q80 124 89 130 Q80 138 71 130Z" fill="#FF7A8A"/>`;
+  return `<path d="M80 114 V119 M69 120 Q80 131 91 120" fill="none" stroke="${FOX_NAVY}" stroke-width="3.2" stroke-linecap="round"/>`;
 };
 
 const paw = (cx: number, cy: number): string => `<ellipse cx="${cx}" cy="${cy}" rx="7.5" ry="6.5" fill="${FOX_ORANGE}"/><ellipse cx="${cx}" cy="${cy + 1.5}" rx="3.2" ry="2.6" fill="${EAR_INNER}"/>`;
@@ -151,25 +154,22 @@ const prop = (mood: FuxiMood): string => {
   }
 };
 
-/** The low-poly head: ears and face as small triangles in orange shades; shared by the mascot and the stamp icon. */
-const lowPolyHead = (mood: FuxiMood, withDetails: boolean): string =>
-  `<path d="M20 86 L26 6 L70 52Z" fill="#FF8A3D"/><path d="M140 86 L134 6 L90 52Z" fill="#B8420A"/>`
-  + `<path d="M22 84 L40 52 L80 90Z" fill="#FF9A54"/><path d="M40 52 L80 44 L80 90Z" fill="#F77A2B"/><path d="M80 44 L120 52 L80 90Z" fill="#E4601B"/><path d="M120 52 L138 84 L80 90Z" fill="#CC4F10"/>`
-  + `<path d="M22 84 L58 100 L80 90Z" fill="#FFB073"/><path d="M138 84 L102 100 L80 90Z" fill="#D9843F"/><path d="M58 100 L80 114 L80 90Z" fill="#FFE2CC"/><path d="M102 100 L80 114 L80 90Z" fill="#F3CDB1"/>`
-  + `<path d="M22 84 L48 122 L58 100Z" fill="${CREAM}"/><path d="M138 84 L112 122 L102 100Z" fill="#E9D6C4"/><path d="M58 100 L48 122 L80 140 L80 114Z" fill="#FFEBDB"/><path d="M102 100 L112 122 L80 140 L80 114Z" fill="#EBD3BD"/>`
-  + (withDetails ? eyes(mood) + faceDetails(mood) : '')
-  + `<path d="M72 118 L88 118 L80 128Z" fill="${FOX_NAVY}"/>` + (withDetails ? mouth(mood) : '');
+/** The round head of Nr. 31: ears, face, cream muzzle; shared by the mascot and the postcard icon. */
+const roundHead = (mood: FuxiMood, withDetails: boolean): string =>
+  `<path d="${EAR_L}" fill="${FOX_ORANGE}"/><path d="${EAR_R}" fill="${FUR_DARK}"/><path d="${INNER_L}" fill="${EAR_INNER}"/><path d="${INNER_R}" fill="${EAR_INNER}"/>`
+  + `<path d="${HEAD}" fill="${FOX_ORANGE}"/><path d="${MUZZLE}" fill="${CREAM}"/>`
+  + (withDetails ? faceDetails(mood) + eyes(mood) : '')
+  + `<ellipse cx="80" cy="109" rx="7.5" ry="5.4" fill="${FOX_NAVY}"/><ellipse cx="78" cy="107.4" rx="2.4" ry="1.4" fill="#fff" fill-opacity=".55"/>`
+  + (withDetails ? mouth(mood) : '');
 
-/** The app icon: a postage stamp with perforated edge, the fox head and a blue value bar. */
+/** The app icon: a postcard with the fox, a stamp with a heart and writing lines. */
 const stamp = (): string => {
-  let holes = '';
-  for (let i = 0; i < 8; i++) {
-    const p = 22 + i * 16.5;
-    holes += `<circle cx="${p}" cy="8" r="5" fill="${STAMP_BG}"/><circle cx="${p}" cy="152" r="5" fill="${STAMP_BG}"/><circle cx="8" cy="${p}" r="5" fill="${STAMP_BG}"/><circle cx="152" cy="${p}" r="5" fill="${STAMP_BG}"/>`;
-  }
-  return `<rect x="6" y="6" width="148" height="148" fill="${CREAM}"/>${holes}<rect x="20" y="20" width="120" height="120" fill="${FOX_NAVY}"/><rect x="24" y="24" width="112" height="112" fill="none" stroke="${FOX_ORANGE}" stroke-width="1.6"/>`
-    + `<g transform="translate(30 24) scale(.64)">${lowPolyHead('appicon', false)}<path d="M40 84 L69 93 L61 100 L45 95Z M120 84 L91 93 L99 100 L115 95Z" fill="${FOX_NAVY}"/><path d="M52 92 L63 94.5 M108 92 L97 94.5" stroke="${CYAN}" stroke-width="2.6" stroke-linecap="round"/></g>`
-    + `<text x="80" y="132" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="11" letter-spacing="2" fill="${CREAM}">FUXPOST</text>`;
+  const heart = `<path transform="translate(127 52) scale(.95)" d="M0 6 C-10 -2 -8 -12 0 -9 C8 -12 10 -2 0 6Z" fill="${CREAM}"/>`;
+  return `<rect x="10" y="26" width="140" height="108" rx="7" fill="${CREAM}"/><path d="M84 40 V120" stroke="#E9D6C4" stroke-width="2.4" stroke-dasharray="4 4"/>`
+    + `<g transform="translate(7 44) scale(.5)">${roundHead('appicon', true)}</g>`
+    + `<path d="M96 80 H140 M96 94 H140 M96 108 H126" stroke="#9AA7C6" stroke-width="3" stroke-linecap="round"/>`
+    + `<rect x="114" y="34" width="26" height="30" fill="${FOX_ORANGE}"/><rect x="117" y="37" width="20" height="24" fill="none" stroke="${CREAM}" stroke-width="1.6" stroke-dasharray="2.6 2"/>${heart}`
+    + `<text x="118" y="126" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="9" letter-spacing="1.5" fill="${FOX_NAVY}">FUXPOST</text>`;
 };
 
 /** Fuxi without background on a 160 × 160 grid: low-poly fox head in a dark postal jacket. */
@@ -180,7 +180,7 @@ const fox = (mood: FuxiMood): string => {
     + `<path d="M26 140 L62 128 M134 140 L98 128" stroke="${CAP}" stroke-width="3" stroke-linecap="round"/>`
     + (NO_BAG.includes(mood) ? '' : `<path d="M40 138 L58 130 L132 162 L112 166 Z" fill="${CAP_DARK}"/>`)
     + (NO_BAG.includes(mood) ? '' : `<rect x="98" y="138" width="42" height="28" rx="5" fill="${CAP}" stroke="${FOX_ORANGE}" stroke-width="2.5"/><path d="M98 146 L119 154 L140 146" fill="none" stroke="${FOX_ORANGE}" stroke-width="2.5" stroke-linejoin="round"/>`);
-  return body + lowPolyHead(mood, true) + prop(mood);
+  return body + roundHead(mood, true) + prop(mood);
 };
 
 /**

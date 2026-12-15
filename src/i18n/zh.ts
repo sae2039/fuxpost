@@ -409,4 +409,6 @@ export const zh: Dictionary = {
   'restore.localTitle': '在本机找到数据',
   'restore.localHint': '输入备份密码或 24 个单词以找回你的信件。',
   'restore.localButton': '恢复',
+  'delete.pin': '输入 PIN',
+  'delete.pinOk': '确认',
 };

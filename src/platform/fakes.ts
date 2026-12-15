@@ -112,6 +112,11 @@ export class FakeFiles implements FilePort {
     this.contents.set(path, data);
     return path;
   }
+  /** Plain files are viewed as they are. */
+  async view(path: string): Promise<string> { return path; }
+  viewsCleared = 0;
+  /** Counts the clearing. */
+  async clearViews(): Promise<void> { this.viewsCleared += 1; }
 }
 
 /** Google Drive app folder in memory, with a switchable sign-in and failure. */

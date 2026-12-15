@@ -18,5 +18,4 @@ export type RootStackParamList = {
   Sent: { sentId: string };
   SentLetter: { sentId: string };
   AiConnect: undefined;
-  FuxiGallery: undefined;
 };

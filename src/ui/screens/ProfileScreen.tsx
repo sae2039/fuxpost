@@ -2,10 +2,8 @@
 import React, { useState } from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { useRootNavigation } from '../navigation/rootNavigation';
 import { useApp } from '../../state/AppContext';
 import type { ReminderDefaults } from '../../domain/types';
-import { wipeEverything } from '../../services/dataReset';
 import type { MessageKey } from '../../i18n/translate';
 import { Screen, Card, SectionTitle, BodyText } from '../components/Screen';
 import { SwitchRow } from '../components/Switch';
@@ -15,6 +13,7 @@ import { TextField } from '../components/TextField';
 import { SIGNATURE_BOX } from '../components/SignaturePad';
 import { BackupSection } from './BackupSection';
 import { AccountSection } from './AccountSection';
+import { DeleteAccountFlow } from './DeleteAccountFlow';
 import { SenderForm } from './SenderForm';
 import { AiConnectionSection } from './AiConnectionSection';
 import { LanguagePicker } from '../components/LanguagePicker';
@@ -78,12 +77,11 @@ const AccountTab = () => {
   );
 };
 
-/** Profile tab "App": languages, layout, appearance, reminders, Fuxi gallery. */
+/** Profile tab "App": languages, layout, appearance, reminders. */
 const AppTab = () => {
   const t = useT();
   const settings = useApp((s) => s.settings);
   const updateSettings = useApp((s) => s.updateSettings);
-  const nav = useRootNavigation();
   return (
     <>
       <SectionTitle>{t('profile.language')}</SectionTitle>
@@ -106,11 +104,6 @@ const AppTab = () => {
       {(Object.keys(REMINDER_LABEL) as (keyof ReminderDefaults)[]).map((k) => (
         <SwitchRow key={k} label={t(REMINDER_LABEL[k])} detail={t('profile.at8')} value={settings.defaultReminders[k]} onChange={(v) => void updateSettings({ defaultReminders: { ...settings.defaultReminders, [k]: v } })} />
       ))}
-      <SectionTitle>Fuxi</SectionTitle>
-      <Card>
-        <BodyText muted>Alle Fuxi-Zeichnungen als SVG: kopieren oder als Datei speichern.</BodyText>
-        <Button label="Fuxi-Galerie" variant="secondary" onPress={nav.openFuxiGallery} />
-      </Card>
     </>
   );
 };
@@ -122,9 +115,8 @@ const SafetyTab = () => {
   const settings = useApp((s) => s.settings);
   const updateSettings = useApp((s) => s.updateSettings);
   const showToast = useApp((s) => s.showToast);
-  const run = useApp((s) => s.run);
+  const account = useApp((s) => s.account);
   const [pinSetup, setPinSetup] = useState(false);
-  const [confirmWipe, setConfirmWipe] = useState(false);
 
   /**
    * Switches the lock; without a PIN the PIN setup opens first.
@@ -144,19 +136,15 @@ const SafetyTab = () => {
       <SwitchRow label={t('profile.privacy')} detail={t('profile.privacyHint')} value={settings.privacyMode} onChange={(v) => void updateSettings({ privacyMode: v })} />
       <SwitchRow label={t('profile.hideAmounts')} detail={t('profile.hideAmountsHint')} value={settings.hideAmountsOnLockScreen} onChange={(v) => void updateSettings({ hideAmountsOnLockScreen: v })} />
       <BackupSection />
-      <SectionTitle>{t('profile.data')}</SectionTitle>
-      <Card>
-        <BodyText muted>{t('profile.wipeHint')}</BodyText>
-        {!confirmWipe ? (
-          <Button label={t('profile.wipe')} variant="danger" icon="trash" onPress={() => setConfirmWipe(true)} />
-        ) : (
-          <>
-            <Text style={[styles.error, { color: c.traffic.red.fg }]}>{t('profile.wipeConfirm')}</Text>
-            <Button label={t('profile.wipeFinal')} variant="danger" icon="trash" onPress={() => void run(wipeEverything)} />
-            <Button label={t('common.cancel')} variant="ghost" onPress={() => setConfirmWipe(false)} />
-          </>
-        )}
-      </Card>
+      {account ? null : (
+        <>
+          <SectionTitle>{t('profile.data')}</SectionTitle>
+          <Card>
+            <BodyText muted>{t('profile.wipeHint')}</BodyText>
+            <DeleteAccountFlow idleLabel={t('profile.wipe')} />
+          </Card>
+        </>
+      )}
     </>
   );
 };

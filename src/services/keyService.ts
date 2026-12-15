@@ -6,6 +6,9 @@ import { UserError } from '../domain/userError';
 import type { WrappedKeys } from '../platform/ports';
 import type { ServiceDeps } from './deps';
 
+/** What the lock needs: random bytes, the wrapped-key store and the clock (usable before the database is open). */
+export type LockDeps = Pick<ServiceDeps, 'crypto' | 'dataKeyStore' | 'clock'>;
+
 const SALT_LENGTH = 16;
 const NONCE_LENGTH = 12;
 const MAX_ATTEMPTS = 5;
@@ -21,7 +24,7 @@ export type RecoverySecret = { words?: string[] };
  * Creates the wrapped keys for a PIN; keeps an existing data key (a phone that was set up before the lock existed), otherwise makes a new one.
  * @param deps Services. @param pin Four digits. @param existingKey Data key to keep.
  */
-export const setupLock = async (deps: ServiceDeps, pin: string, existingKey?: Uint8Array): Promise<LockSetup> => {
+export const setupLock = async (deps: LockDeps, pin: string, existingKey?: Uint8Array): Promise<LockSetup> => {
   if (!isValidPinFormat(pin)) throw new UserError('lock.wrongSecret');
   const random = (n: number): Uint8Array => deps.crypto.randomBytes(n);
   const dataKey = existingKey ?? newDataKey(random);
@@ -44,7 +47,7 @@ export const setupLock = async (deps: ServiceDeps, pin: string, existingKey?: Ui
  * Seconds the PIN pad is still locked after too many wrong tries (0 = open).
  * @param deps Services.
  */
-export const remainingLockSeconds = async (deps: ServiceDeps): Promise<number> => {
+export const remainingLockSeconds = async (deps: LockDeps): Promise<number> => {
   const until = (await deps.dataKeyStore.get())?.lockedUntil;
   if (!until) return 0;
   return Math.max(0, Math.ceil((new Date(until).getTime() - deps.clock.now().getTime()) / 1000));
@@ -54,7 +57,7 @@ export const remainingLockSeconds = async (deps: ServiceDeps): Promise<number> =
  * Opens the data key with the PIN; null for a wrong PIN, a locked pad or a phone without keys.
  * @param deps Services. @param pin Entered PIN.
  */
-export const unlockWithPin = async (deps: ServiceDeps, pin: string): Promise<Uint8Array | null> => {
+export const unlockWithPin = async (deps: LockDeps, pin: string): Promise<Uint8Array | null> => {
   const keys = await deps.dataKeyStore.get();
   if (!keys || !isValidPinFormat(pin) || (await remainingLockSeconds(deps)) > 0) return null;
   try {
@@ -77,7 +80,7 @@ export const unlockWithPin = async (deps: ServiceDeps, pin: string): Promise<Uin
  * Sets a new PIN after the owner proved with the 24 words; the data stays readable, a new recovery key is made.
  * @param deps Services. @param secret The 24 words. @param newPin New PIN.
  */
-export const resetPin = async (deps: ServiceDeps, secret: RecoverySecret, newPin: string): Promise<LockSetup> => {
+export const resetPin = async (deps: LockDeps, secret: RecoverySecret, newPin: string): Promise<LockSetup> => {
   const keys = await deps.dataKeyStore.get();
   if (!keys) throw new UserError('lock.wrongSecret');
   const dataKey = unwrapKey(keyFromRecoveryWords(secret.words ?? []), hexToBytes(keys.recovery));

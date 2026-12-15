@@ -408,4 +408,6 @@ export const de = {
   'restore.localTitle': 'Daten auf diesem Handy gefunden',
   'restore.localHint': 'Gib dein Sicherungspasswort oder die 24 Wörter ein, um deine Briefe zurückzuholen.',
   'restore.localButton': 'Wiederherstellen',
+  'delete.pin': 'PIN eingeben',
+  'delete.pinOk': 'Bestätigen',
 };

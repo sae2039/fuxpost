@@ -409,4 +409,6 @@ export const tr: Dictionary = {
   'restore.localTitle': 'Bu telefonda veri bulundu',
   'restore.localHint': 'Mektuplarını geri almak için yedek parolanı veya 24 kelimeyi gir.',
   'restore.localButton': 'Geri yükle',
+  'delete.pin': 'PIN gir',
+  'delete.pinOk': 'Onayla',
 };

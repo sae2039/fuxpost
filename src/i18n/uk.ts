@@ -409,4 +409,6 @@ export const uk: Dictionary = {
   'restore.localTitle': 'Дані знайдено на цьому телефоні',
   'restore.localHint': 'Введи пароль резервної копії або 24 слова, щоб повернути листи.',
   'restore.localButton': 'Відновити',
+  'delete.pin': 'Введи PIN',
+  'delete.pinOk': 'Підтвердити',
 };

@@ -134,10 +134,11 @@ describe('F1 profile', () => {
 
   it('deletes all data only after the second confirmation', async () => {
     const deps = await seededDeps({ letters: [makeLetter()], senders: [makeSender()] });
+    deps.biometrics.succeeds = true;
     const p = await openProfile(deps, 'Schutz');
     await fireEvent.press(p.getByText('Alle Daten löschen'));
     expect(await deps.repo.listLetters()).toHaveLength(1);
-    await fireEvent.press(await p.findByText('Endgültig löschen'));
+    await fireEvent.press(await p.findByText('Für immer löschen'));
     expect(await screen.findByText('Willkommen bei Fuxpost')).toBeTruthy();
     expect(await deps.repo.listLetters()).toEqual([]);
   });
@@ -164,16 +165,3 @@ describe('explanation language', () => {
   });
 });
 
-describe('Fuxi gallery', () => {
-  it('opens from the profile, shows 15 variants and copies / saves the SVG', async () => {
-    const deps = await seededDeps();
-    const p = await openProfile(deps, 'App');
-    await fireEvent.press(p.getByText('Fuxi-Galerie'));
-    const g = within(await screen.findByTestId('screen-fuxi-gallery'));
-    expect(g.getAllByText('SVG kopieren')).toHaveLength(15);
-    await fireEvent.press(g.getByLabelText('1. Postbote unterwegs: SVG kopieren'));
-    await waitFor(() => expect(deps.output.calls.some((c) => c.kind === 'copy' && c.arg.startsWith('<svg'))).toBe(true));
-    await fireEvent.press(g.getByLabelText('15. App-Icon: als .svg-Datei speichern'));
-    await waitFor(() => expect(deps.output.calls.some((c) => c.kind === 'svg' && c.arg.startsWith('fuxi-appicon|<svg'))).toBe(true));
-  });
-});

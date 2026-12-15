@@ -409,4 +409,6 @@ export const ru: Dictionary = {
   'restore.localTitle': 'Данные найдены на этом телефоне',
   'restore.localHint': 'Введи пароль резервной копии или 24 слова, чтобы вернуть письма.',
   'restore.localButton': 'Восстановить',
+  'delete.pin': 'Введи PIN',
+  'delete.pinOk': 'Подтвердить',
 };

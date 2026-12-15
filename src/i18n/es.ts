@@ -409,4 +409,6 @@ export const es: Dictionary = {
   'restore.localTitle': 'Datos encontrados en este móvil',
   'restore.localHint': 'Escribe tu contraseña de copia o las 24 palabras para recuperar tus cartas.',
   'restore.localButton': 'Restaurar',
+  'delete.pin': 'Introduce el PIN',
+  'delete.pinOk': 'Confirmar',
 };

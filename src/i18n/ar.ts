@@ -409,4 +409,6 @@ export const ar: Dictionary = {
   'restore.localTitle': 'تم العثور على بيانات على هذا الهاتف',
   'restore.localHint': 'أدخل كلمة مرور النسخ الاحتياطي أو الكلمات الـ 24 لاسترجاع رسائلك.',
   'restore.localButton': 'استرداد',
+  'delete.pin': 'أدخل الرقم السري',
+  'delete.pinOk': 'تأكيد',
 };
