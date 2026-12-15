@@ -130,6 +130,16 @@ const EditPane = ({ draft, onChange, style, onRewrite, onRegenerate, busy, onTon
 };
 
 /**
+ * Id of the received letter this draft answers, or null for a free letter.
+ * @param source Draft source. @param stored Stored work draft being continued, if any.
+ */
+const answeredLetterId = (source: DraftSource, stored: WorkDraft | undefined): string | null => {
+  if (stored) return stored.letterId;
+  if (source.kind === 'reply' || source.kind === 'ai') return source.letterId ?? null;
+  return null;
+};
+
+/**
  * Draft state of the editor: text, rewrite style and what the answered letter adds.
  * @param source Draft source. @param stored The stored work draft this editor continues, if any.
  */
@@ -138,7 +148,7 @@ const useEditorDraft = (source: DraftSource, stored: WorkDraft | undefined) => {
   const profile = useApp((s) => s.settings.profile);
   const [style, setStyle] = useState<DraftStyle>(stored?.style ?? 'standard');
   const [draft, setDraft] = useState<DraftContent>(() => stored?.content ?? buildDraft(source, 'standard', letters, senders, profile) ?? EMPTY_DRAFT);
-  const letterId = stored ? stored.letterId : source.kind === 'reply' ? source.letterId : source.kind === 'ai' ? source.letterId ?? null : null;
+  const letterId = answeredLetterId(source, stored);
 
   /**
    * Rewrites the text in another style (manual edits of the text are replaced).
@@ -238,6 +248,35 @@ const useRegenerate = (work: WorkDraft, setDraft: (d: DraftContent) => void) => 
 };
 
 /**
+ * Where the editor's draft comes from: its id (stable for restored screens), the stored draft it continues and the source with the AI tone last used.
+ * @param params Route params of the editor.
+ */
+const useEditorOrigin = (params: Props['route']['params']) => {
+  const deps = useDeps();
+  const draftId = useRef(params.draftId ?? deps.ids.next()).current;
+  const stored = useApp((s) => s.workDrafts.find((d) => d.id === draftId));
+  const startStored = useRef(stored).current;
+  const base = startStored?.source ?? params.source;
+  const [tone, setTone] = useState<Tone | undefined>(base.kind === 'ai' ? base.request?.tone : undefined);
+  const source = useMemo<DraftSource>(() => (base.kind === 'ai' && base.request ? { ...base, request: { ...base.request, tone } } : base), [base, tone]);
+  return { draftId, stored, startStored, source, setTone };
+};
+
+/**
+ * Puts the draft's id into the route (a screen restored after the app lock finds its draft again) and brings back the paper of a continued draft.
+ * @param draftId Id of the draft. @param startStored Stored draft being continued. @param routeDraftId Id already in the route. @param setParams Route param setter.
+ */
+const useContinuedDraft = (draftId: string, startStored: WorkDraft | undefined, routeDraftId: string | undefined, setParams: (p: { draftId: string }) => void) => {
+  const paper = useApp((s) => s.settings.paper);
+  const updateSettings = useApp((s) => s.updateSettings);
+  useEffect(() => {
+    if (!routeDraftId) setParams({ draftId });
+    const kept = startStored?.paper;
+    if (kept && (kept.size !== paper.size || kept.orientation !== paper.orientation)) void updateSettings({ paper: kept });
+  }, []);
+};
+
+/**
  * Editor screen.
  * @param props Draft source (reply, new letter or AI letter) and the id of a stored draft to continue.
  */
@@ -246,27 +285,14 @@ export const EditorScreen = ({ route, navigation }: Props) => {
   const run = useApp((s) => s.run);
   const openSheet = useApp((s) => s.openSheet);
   const deps = useDeps();
-  const draftId = useRef(route.params.draftId ?? deps.ids.next()).current;
-  const stored = useApp((s) => s.workDrafts.find((d) => d.id === draftId));
-  const startStored = useRef(stored).current;
-  const base = startStored?.source ?? route.params.source;
-  const [tone, setTone] = useState<Tone | undefined>(base.kind === 'ai' ? base.request?.tone : undefined);
-  const source = useMemo<DraftSource>(() => (base.kind === 'ai' && base.request ? { ...base, request: { ...base.request, tone } } : base), [base, tone]);
+  const { draftId, stored, startStored, source, setTone } = useEditorOrigin(route.params);
   const paper = useApp((s) => s.settings.paper);
-  const updateSettings = useApp((s) => s.updateSettings);
   const { today, draft, setDraft, style, letterId, rewrite, reference, canSend } = useEditorDraft(source, startStored);
   const { layout, chooseLayout } = useLayoutChoice(startStored?.layout);
   const [preview, setPreview] = useState(false);
   const { ensureSaved, discard } = useDraftAutosave({ id: draftId, letterId, source, draft, layout, paper, style }, source.kind === 'ai');
   const { busy, regenerate } = useRegenerate({ id: draftId, letterId, content: draft, layout, source, updatedAt: '' }, setDraft);
-
-  useEffect(() => {
-    // The draft's id travels with the route, so a restored screen (after the app lock) finds its draft again.
-    if (!route.params.draftId) navigation.setParams({ draftId });
-    // A continued draft brings back the paper it was written for.
-    const kept = startStored?.paper;
-    if (kept && (kept.size !== paper.size || kept.orientation !== paper.orientation)) void updateSettings({ paper: kept });
-  }, []);
+  useContinuedDraft(draftId, startStored, route.params.draftId, navigation.setParams);
 
   /** Stores the letter, then offers print, PDF and mail. */
   const openSend = async () => {

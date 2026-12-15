@@ -137,7 +137,7 @@ export const assignFolder = async (deps: ServiceDeps, id: string, folder: string
 };
 
 /** Thrown when the title or the sender of a letter is saved empty. */
-export class InvalidLetterDetails extends Error {
+class InvalidLetterDetails extends Error {
   /** Creates the error with a user-facing message. */
   constructor() {
     super('Titel und Absender dürfen nicht leer sein.');

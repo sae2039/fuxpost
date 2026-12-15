@@ -6,7 +6,7 @@ import { reviseLetterWithAi, writeLetterWithAi } from './letterWriter';
 import type { ServiceDeps } from './deps';
 
 /** Thrown when a letter has no stored AI request and so cannot be generated again. */
-export class CannotRegenerate extends Error {
+class CannotRegenerate extends Error {
   /** Creates the error with a user-facing message. */
   constructor() {
     super('Dieser Brief kann nicht neu erzeugt werden.');
