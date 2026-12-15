@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import type {
   ScannerPort, DocumentPickerPort, OcrPort, NotificationPort, BiometricsPort, DocumentOutputPort,
   FilePort, NetworkPort, AiClient, AiKeyPort, CryptoPort, Clock, IdGenerator, BackupCloudPort, BackupKeyPort,
-  NetworkScannerPort, FoundScanner, CameraPort, SwitchableCloud, ProviderConfig, AccountStorePort, StoredAccount, BackupCredentialPort,
+  NetworkScannerPort, FoundScanner, CameraPort, SwitchableCloud, ProviderConfig, AccountStorePort, StoredAccount, BackupCredentialPort, DataKeyStorePort, WrappedKeys, MirrorPort,
 } from './ports';
 import { SignInCancelled } from './ports';
 import type { AiTask } from '../domain/aiTasks';
@@ -182,6 +182,32 @@ export class FakeBackupKey implements BackupKeyPort {
   async set(key: Uint8Array): Promise<void> { this.key = key; }
   /** Removes the key. */
   async clear(): Promise<void> { this.key = null; }
+}
+
+/** Wrapped data keys in memory. */
+export class FakeDataKeyStore implements DataKeyStorePort {
+  value: WrappedKeys | null = null;
+  /** Returns the keys. */
+  async get(): Promise<WrappedKeys | null> { return this.value ? { ...this.value } : null; }
+  /** Stores the keys. */
+  async set(keys: WrappedKeys): Promise<void> { this.value = { ...keys }; }
+  /** Removes the keys. */
+  async clear(): Promise<void> { this.value = null; }
+}
+
+/** Local mirror folder in memory. */
+export class FakeMirror implements MirrorPort {
+  files = new Map<string, Uint8Array>();
+  /** Stores a file. */
+  async write(name: string, data: Uint8Array): Promise<void> { this.files.set(name, data); }
+  /** Returns a file or null. */
+  async read(name: string): Promise<Uint8Array | null> { return this.files.get(name) ?? null; }
+  /** Lists the file names. */
+  async list(): Promise<string[]> { return [...this.files.keys()]; }
+  /** Deletes one file. */
+  async remove(name: string): Promise<void> { this.files.delete(name); }
+  /** Deletes all files. */
+  async clear(): Promise<void> { this.files.clear(); }
 }
 
 /** Network with a switchable online state; going online notifies listeners. */

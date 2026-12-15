@@ -52,14 +52,14 @@ describe('account actions', () => {
     await store.getState().setSetupStep('address');
     expect(store.getState().settings.setupStep).toBe('address');
   });
-  it('K2: Google sign-in of the known account on a set-up phone opens the scan page', async () => {
+  it('K4: Google sign-in of the known account on a set-up phone does not open the camera', async () => {
     const deps = await createTestDependencies();
     await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), onboardingDone: true, lockEnabled: false });
     await deps.account.set({ email: 'ali@example.com', provider: 'google', hash: null, salt: null });
     const store = createAppStore(deps);
     await store.getState().load();
     expect(await store.getState().signInWithGoogle()).toEqual({ result: 'signedIn' });
-    expect(store.getState().startOnScan).toBe(true);
+    expect(store.getState().startOnScan).toBe(false);
   });
   it('Google: cancelled sign-in is not an error; a new account needs a backup password', async () => {
     const deps = await createTestDependencies();

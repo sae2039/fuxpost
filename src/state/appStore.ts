@@ -8,7 +8,8 @@ import { createSampleLetter } from '../domain/sampleLetter';
 import type { AppDeps } from './appDeps';
 import type { OutgoingLetter } from '../services/sendService';
 import type { LetterLayout } from '../domain/letterLayouts';
-import { runBackup, restoreBackup, setupBackup, importBackup, exportBackup, type BackupResult } from '../services/backupService';
+import { runBackup, restoreBackup, setupBackup, importBackup, exportBackup, restoreFromMirror as restoreFromMirrorService, type RestoreSecret, type BackupResult } from '../services/backupService';
+import { deleteAccountEverywhere } from '../services/accountDeletion';
 import { signInGoogle, completeGoogleSignUp, signOut, type GoogleResult } from '../services/accountService';
 import type { ProviderConfig, StoredAccount } from '../platform/ports';
 import { UserError } from '../domain/userError';
@@ -100,8 +101,6 @@ export type AppState = {
   unlockWithPin(pin: string): Promise<boolean>;
   unlockWithBiometrics(): Promise<boolean>;
   handleAppState(state: string): void;
-  /** Opens the app on the scan page after a sign-in when the setup is done. */
-  openScanAfterSignIn(on: boolean): void;
   /** Runs a form action and returns its error text, or null. */
   form(action: () => Promise<void>): Promise<string | null>;
   /** Backs up now; without quiet, the result is shown as a toast. */
@@ -112,6 +111,10 @@ export type AppState = {
   /** Finishes the first Google sign-in with a new backup password. */
   finishGoogleSignUp(backupPassword: string): Promise<string | null>;
   signOutAccount(): Promise<void>;
+  /** Deletes the account and all data (cloud, mirror, phone) after the owner confirmed; returns an error text, 'cancelled' or null on success. */
+  deleteAccount(confirm: () => Promise<boolean>): Promise<string | 'cancelled' | null>;
+  /** Restores from the local mirror with the backup password or the 24 words; returns an error text or null on success. */
+  restoreFromMirror(secret: RestoreSecret): Promise<string | null>;
   /** Restores the backup of the chosen cloud with the backup password; returns an error text or null on success. */
   restoreFromCloud(config: ProviderConfig, password: string): Promise<string | null>;
   /** Restores from an exported file the user picked; returns an error text or null on success. */
@@ -329,20 +332,12 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       await get().updateSettings({ setupStep: step });
     },
 
-    /** Decides before the sign-in finishes (the navigation reads it when the app appears) whether the app opens on the scan page: only on a phone that is already set up. */
-    openScanAfterSignIn(on) {
-      set({ startOnScan: on && get().settings.onboardingDone, ...(on ? { startLetterId: null } : {}) });
-    },
-
     async signInWithGoogle() {
       try {
-        get().openScanAfterSignIn(true);
         const result = await signInGoogle(deps);
-        if (result !== 'signedIn') get().openScanAfterSignIn(false);
         await get().refresh();
         return { result };
       } catch (e) {
-        get().openScanAfterSignIn(false);
         await get().refresh();
         if (e instanceof SignInCancelled) return { result: 'cancelled' };
         return { result: 'error', error: errorText(e, get().language()) };
@@ -353,7 +348,27 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       return get().form(() => completeGoogleSignUp(deps, backupPassword));
     },
 
+    async deleteAccount(confirm) {
+      cancelPlannedBackup();
+      if (backupRunning) await backupRunning;
+      const result: { outcome: 'deleted' | 'cancelled' } = { outcome: 'cancelled' };
+      const error = await get().form(async () => { result.outcome = await deleteAccountEverywhere(deps, confirm); });
+      if (error) return error;
+      if (result.outcome === 'deleted') set({ locked: false, sheet: null, startLetterId: null, startOnScan: false });
+      return result.outcome === 'cancelled' ? 'cancelled' : null;
+    },
+
+    async restoreFromMirror(secret) {
+      return get().form(async () => {
+        const { letters } = await restoreFromMirrorService(deps, secret);
+        set({ startLetterId: null, startOnScan: false, locked: false });
+        get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
+      });
+    },
+
     async signOutAccount() {
+      cancelPlannedBackup();
+      if (backupRunning) await backupRunning;
       await signOut(deps);
       set({ sheet: null });
       await get().refresh();

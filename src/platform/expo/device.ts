@@ -11,7 +11,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { paperPoints } from '../../domain/paper';
 import { Directory, File, Paths } from 'expo-file-system';
 import type {
-  NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, KeyStorePort, Clock, IdGenerator, BackupKeyPort, AiKeyPort, AccountStorePort, StoredAccount, BackupCredentialPort,
+  NotificationPort, BiometricsPort, DocumentOutputPort, FilePort, NetworkPort, CryptoPort, KeyStorePort, Clock, IdGenerator, BackupKeyPort, AiKeyPort, AccountStorePort, StoredAccount, BackupCredentialPort, DataKeyStorePort, MirrorPort, WrappedKeys,
 } from '../ports';
 
 const DB_KEY_NAME = 'fuxpost-db-key';
@@ -239,6 +239,61 @@ export const expoAiKey: AiKeyPort = {
   /** Removes the key. */
   async clear() {
     await SecureStore.deleteItemAsync(AI_KEY_NAME);
+  },
+};
+
+const LOCK_KEYS_NAME = 'fuxpost-lock-keys';
+
+/** Wrapped data keys, recovery key and wrong-PIN counter in the Keychain / Keystore (never synced); readable before the database is open. */
+export const expoDataKeyStore: DataKeyStorePort = {
+  /** Returns the stored keys or null. */
+  async get() {
+    const raw = await SecureStore.getItemAsync(LOCK_KEYS_NAME);
+    return raw ? (JSON.parse(raw) as WrappedKeys) : null;
+  },
+  /** Stores the keys. */
+  async set(keys) {
+    await SecureStore.setItemAsync(LOCK_KEYS_NAME, JSON.stringify(keys), SECURE_OPTIONS);
+  },
+  /** Removes the keys. */
+  async clear() {
+    await SecureStore.deleteItemAsync(LOCK_KEYS_NAME);
+  },
+};
+
+/** Folder for the local copy of the encrypted backup files (the system backup brings it back after a reinstall). */
+const mirrorDirectory = (): Directory => {
+  const dir = new Directory(Paths.document, 'fuxpost-mirror');
+  dir.create({ intermediates: true, idempotent: true });
+  return dir;
+};
+
+/** Local mirror of the encrypted backup files. */
+export const expoMirror: MirrorPort = {
+  /** Writes (or replaces) one file. */
+  async write(name, data) {
+    const target = new File(mirrorDirectory(), name);
+    if (target.exists) target.delete();
+    target.create();
+    await target.write(data);
+  },
+  /** Returns the bytes of a file or null. */
+  async read(name) {
+    const f = new File(mirrorDirectory(), name);
+    return f.exists ? f.bytes() : null;
+  },
+  /** Lists the file names. */
+  async list() {
+    return mirrorDirectory().list().filter((e): e is File => e instanceof File).map((f) => f.name);
+  },
+  /** Deletes one file. */
+  async remove(name) {
+    const f = new File(mirrorDirectory(), name);
+    if (f.exists) f.delete();
+  },
+  /** Deletes all files. */
+  async clear() {
+    for (const e of mirrorDirectory().list()) e.delete();
   },
 };
 

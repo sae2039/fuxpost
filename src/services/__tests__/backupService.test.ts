@@ -35,6 +35,18 @@ const newPhoneSharing = async (old: TestServiceDeps) => {
   return deps;
 };
 
+describe('signed out', () => {
+  it('no_backup_when_signed_out: an account that is signed out is not backed up', async () => {
+    const deps = await phoneWithData();
+    await setUp(deps);
+    await deps.account.set({ email: 'a@b.de', provider: 'google', hash: null, salt: null });
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), signedIn: false });
+    deps.cloud.uploads = [];
+    expect(await runBackup(deps)).toBe('off');
+    expect(deps.cloud.uploads).toEqual([]);
+  });
+});
+
 describe('backup setup', () => {
   it('rejects a short password before touching the cloud', async () => {
     const deps = await phoneWithData();
@@ -143,6 +155,7 @@ describe('restoreBackup', () => {
   it('brings back letters, timeline, pages, profile, account and future reminders on a new phone', async () => {
     const old = await phoneWithData();
     await old.account.set({ email: 'ali@example.com', provider: 'email', hash: 'x', salt: 'y' });
+    await old.repo.saveSettings({ ...(await old.repo.getSettings()), signedIn: true });
     const pw = await setUp(old);
     const phone = await newPhoneSharing(old);
     await restoreBackup(phone, GOOGLE, pw);
@@ -165,6 +178,7 @@ describe('restoreBackup', () => {
   it('restores a Google account without a password hash', async () => {
     const old = await phoneWithData();
     await old.account.set({ email: 'ali@example.com', provider: 'google', hash: null, salt: null });
+    await old.repo.saveSettings({ ...(await old.repo.getSettings()), signedIn: true });
     const pw = await setUp(old);
     const phone = await newPhoneSharing(old);
     await restoreBackup(phone, GOOGLE, pw);

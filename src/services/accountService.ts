@@ -68,9 +68,10 @@ export const completeGoogleSignUp = async (deps: ServiceDeps, backupPassword: st
 };
 
 /**
- * Signs out; data and the PIN lock stay on the phone.
+ * Signs out: ends the Google session; data and the PIN lock stay on the phone.
  * @param deps Services.
  */
 export const signOut = async (deps: ServiceDeps): Promise<void> => {
   await setSignedIn(deps, false);
+  await deps.cloud.signOut().catch(() => undefined);
 };

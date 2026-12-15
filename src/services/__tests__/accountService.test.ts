@@ -80,6 +80,15 @@ describe('signOut and wipe', () => {
     expect((await deps.repo.getSettings()).profile.firstName).toBe('Ali');
     expect(deps.account.account?.email).toBe('a@b.de');
   });
+  it('K3: signing out ends the Google session and marks the user signed out', async () => {
+    const deps = await createServiceTestDeps();
+    await deps.account.set({ email: 'ali@example.com', provider: 'google', hash: null, salt: null });
+    await signInGoogle(deps);
+    expect(deps.cloud.signedIn).toBe(true);
+    await signOut(deps);
+    expect(deps.cloud.signedIn).toBe(false);
+    expect((await deps.repo.getSettings()).signedIn).toBe(false);
+  });
   it('wipeEverything also removes the account and the WebDAV password', async () => {
     const deps = await createServiceTestDeps();
     await deps.account.set({ email: 'a@b.de', provider: 'google', hash: null, salt: null });
