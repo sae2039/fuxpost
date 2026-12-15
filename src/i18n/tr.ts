@@ -424,4 +424,5 @@ export const tr: Dictionary = {
   'backup.changePin': 'PIN’i değiştir',
   'backup.pinChanged': 'PIN değiştirildi',
   'lock.text': 'Fuxpost parmak izi, Face ID veya cihaz kilidinle açılır.',
+  'letter.emptyText': 'Lütfen önce mektup metnini yaz.',
 };

@@ -38,6 +38,8 @@ type Snapshot = {
   reminders: { letterId: string; at: string }[];
   drafts: SentDraft[];
   settings: Omit<Settings, 'backup'>;
+  /** API key of the AI connection; safe here because the snapshot is encrypted with the backup key. Missing in older backups. */
+  aiKey?: string | null;
 };
 
 /** Outcome of one backup run. */
@@ -93,6 +95,7 @@ const buildSnapshot = async (deps: ServiceDeps): Promise<Snapshot> => {
     reminders: (await deps.repo.listAllReminders()).map((r) => ({ letterId: r.letterId, at: r.at })),
     drafts: await deps.repo.listSentDrafts(),
     settings,
+    aiKey: await deps.aiKey.get(),
   };
 };
 
@@ -272,7 +275,7 @@ const writeSnapshot = async (deps: ServiceDeps, snap: Snapshot, pages: Page[], b
 };
 
 /**
- * Keeps the backed-up AI connection only when this phone still holds its key (keys are never in the backup);
+ * Keeps the backed-up AI connection only when this phone holds its key (restored from the backup or already there);
  * otherwise the profile asks to connect again instead of showing a connection that cannot work.
  * @param deps Services. @param conn Connection from the backup.
  */
@@ -298,6 +301,7 @@ const restoreFrom = async (deps: ServiceDeps, source: FileSource, password: stri
   const pages = await restorePages(deps, source, key, snap.pages);
 
   await wipeEverything(deps);
+  if (snap.aiKey) await deps.aiKey.set(snap.aiKey);
   await writeSnapshot(deps, snap, pages, backup(snap, salt));
   await restoreAccount(deps, snap, password);
   await rescheduleReminders(deps, snap);

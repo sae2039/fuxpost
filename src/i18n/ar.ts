@@ -424,4 +424,5 @@ export const ar: Dictionary = {
   'backup.changePin': 'تغيير الرقم السري',
   'backup.pinChanged': 'تم تغيير الرقم السري',
   'lock.text': 'يُفتح Fuxpost ببصمة الإصبع أو Face ID أو قفل الجهاز.',
+  'letter.emptyText': 'اكتب نص الرسالة أولاً من فضلك.',
 };

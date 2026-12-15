@@ -424,4 +424,5 @@ export const zh: Dictionary = {
   'backup.changePin': '更改 PIN',
   'backup.pinChanged': 'PIN 已更改',
   'lock.text': 'Fuxpost 可用指纹、Face ID 或设备锁打开。',
+  'letter.emptyText': '请先写好信件内容。',
 };

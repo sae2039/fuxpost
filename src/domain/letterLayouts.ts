@@ -2,7 +2,8 @@
 import type { DraftContent, Profile } from './types';
 import { escapeHtml, renderDin5008Html } from './din5008';
 import { formatGerman } from './dates';
-import { DEFAULT_PAPER, pageSizeCss, paperMm, paperPoints, type PaperFormat } from './paper';
+import { DEFAULT_PAPER, paperMm, paperPoints, type PaperFormat } from './paper';
+import { scaleUnits, sheetCss, sheetScale, viewportMeta } from './sheetCss';
 
 export { DEFAULT_PAPER, paperMm, paperPoints, type PaperFormat };
 
@@ -118,28 +119,35 @@ const HEAD_CSS: Record<HeaderForm, (accent: string) => string> = {
  * CSS of a styled layout.
  * @param s Layout style.
  */
-const styleSheet = (s: LayoutStyle, paper: PaperFormat): string => `
-@page { size: ${pageSizeCss(paper)}; margin: 0; }
-body { margin: 0; font-family: ${s.font}; color: ${s.ink}; background: #FFFFFF; font-size: ${s.size}; }
-.bar { background: ${s.accent}; color: #FFFFFF; padding: 12mm 20mm 8mm 25mm; }
-.bar .name { font-size: 20pt; font-weight: bold; }
-.bar .contact { font-size: 9pt; margin-top: 2mm; }
-.page { padding: ${s.header === 'bar' ? '14mm 20mm 0 25mm' : s.margin}; ${s.header === 'side' ? `border-left: 3pt solid ${s.accent}; margin-left: 12mm; min-height: ${paperMm(paper).height - 47}mm;` : ''} }
+const styleSheet = (s: LayoutStyle, paper: PaperFormat): string => {
+  const k = sheetScale(paper);
+  const u = (css: string): string => scaleUnits(css, k);
+  const sheet = paperMm(paper);
+  const side = s.header === 'side';
+  return `
+${sheetCss(paper)}
+body { margin: 0; font-family: ${s.font}; color: ${s.ink}; background: #FFFFFF; font-size: ${u(s.size)}; position: relative; ${side ? `min-height: ${sheet.height}mm;` : ''} }
+${side ? `body::before { content: ''; position: absolute; top: 0; bottom: 0; left: ${u('12mm')}; border-left: 3pt solid ${s.accent}; }` : ''}
+.bar { background: ${s.accent}; color: #FFFFFF; padding: ${u('12mm 20mm 8mm 25mm')}; }
+.bar .name { font-size: ${u('20pt')}; font-weight: bold; }
+.bar .contact { font-size: ${u('9pt')}; margin-top: 2mm; }
+.page { padding: ${u(s.header === 'bar' ? '14mm 20mm 0 25mm' : s.margin)}; }
 .head { ${HEAD_CSS[s.header](s.accent)} margin-bottom: 8mm; }
-.head .name { ${s.header === 'center' ? 'font-size: 17pt; letter-spacing: 0.6pt;' : 'font-size: 15pt;'} font-weight: bold; }
-.head .contact { font-size: 8.5pt; color: ${s.accent}; margin-top: 1.5mm; }
-.from { font-size: 9pt; color: #5B6475; line-height: 1.4; }
+.head .name { ${s.header === 'center' ? `font-size: ${u('17pt')}; letter-spacing: 0.6pt;` : `font-size: ${u('15pt')};`} font-weight: bold; }
+.head .contact { font-size: ${u('8.5pt')}; color: ${s.accent}; margin-top: 1.5mm; }
+.from { font-size: ${u('9pt')}; color: #5B6475; line-height: 1.4; }
 .to { margin-top: 10mm; min-height: 28mm; line-height: 1.4; }
-.meta { text-align: right; font-size: 9pt; color: #5B6475; margin: 6mm 0 8mm; }
+.meta { text-align: right; font-size: ${u('9pt')}; color: #5B6475; margin: 6mm 0 8mm; }
 .subject { font-weight: bold; font-size: 1.15em; border-left: 3pt solid ${s.accent}; padding-left: 3mm; margin-bottom: 8mm; }
 .body { line-height: ${s.spacing}; }
 `;
+};
 
 /**
  * Renders one styled layout.
  * @param style Layout style. @param d Draft. @param p Profile. @param sig Signature path. @param date Date. @param reference Their reference.
  */
-const renderStyled = (style: LayoutStyle, d: DraftContent, p: Profile, sig: string | null, date: Date, reference: string | null, paper: PaperFormat): string => `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><style>${styleSheet(style, paper)}</style></head><body>
+const renderStyled = (style: LayoutStyle, d: DraftContent, p: Profile, sig: string | null, date: Date, reference: string | null, paper: PaperFormat): string => `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">${viewportMeta(paper)}<style>${styleSheet(style, paper)}</style></head><body>
 ${style.header === 'bar' ? header(style, p) : ''}<div class="page">${style.header === 'bar' ? '' : header(style, p)}
 <div class="to">${lines(d.to)}</div>
 <div class="meta">${reference ? `Ihr Zeichen: ${escapeHtml(reference)} · ` : ''}${placeAndDate(p, date)}</div>

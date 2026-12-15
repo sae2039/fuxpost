@@ -424,4 +424,5 @@ export const uk: Dictionary = {
   'backup.changePin': 'Змінити PIN',
   'backup.pinChanged': 'PIN змінено',
   'lock.text': 'Fuxpost відкривається відбитком, Face ID або блокуванням пристрою.',
+  'letter.emptyText': 'Спочатку напиши текст листа.',
 };

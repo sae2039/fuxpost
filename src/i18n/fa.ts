@@ -424,4 +424,5 @@ export const fa: Dictionary = {
   'backup.changePin': 'تغییر پین',
   'backup.pinChanged': 'پین تغییر کرد',
   'lock.text': 'فاکس‌پست با اثر انگشت، Face ID یا قفل دستگاهت باز می‌شود.',
+  'letter.emptyText': 'لطفاً ابتدا متن نامه را بنویس.',
 };

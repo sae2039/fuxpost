@@ -423,4 +423,5 @@ export const de = {
   'backup.changePin': 'PIN ändern',
   'backup.pinChanged': 'PIN ist geändert',
   'lock.text': 'Fuxpost öffnet sich mit Fingerabdruck, Face ID oder deiner Gerätesperre.',
+  'letter.emptyText': 'Bitte schreibe zuerst einen Brieftext.',
 };

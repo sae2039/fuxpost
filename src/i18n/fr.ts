@@ -424,4 +424,5 @@ export const fr: Dictionary = {
   'backup.changePin': 'Changer le PIN',
   'backup.pinChanged': 'PIN modifié',
   'lock.text': 'Fuxpost s’ouvre avec ton empreinte, Face ID ou le verrouillage de l’appareil.',
+  'letter.emptyText': 'Écris d’abord le texte de la lettre.',
 };
