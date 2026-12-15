@@ -1,4 +1,4 @@
-/** @file withAutoBackupRules.js — Expo config plugin: Android's system backup carries only the encrypted mirror folder (fuxpost-mirror) to a new phone or a reinstall; never the database, the page images or the cache. */
+/** @file withAutoBackupRules.js — Expo config plugin: Android's system backup carries only the encrypted mirror folder (fuxpost-mirror) to a new phone or a reinstall; never the database, the page images or the cache. (The public copy in Documents/FuxPost is written by the app itself, see publicMirror.ts.) */
 const { withAndroidManifest, withDangerousMod } = require('@expo/config-plugins');
 const fs = require('node:fs');
 const path = require('node:path');

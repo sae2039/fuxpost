@@ -1,5 +1,5 @@
 /** @file BackupSection.tsx — "Sicherung" in the profile: choose where to back up (Google Drive, sync folder, WebDAV), switch the automatic encrypted backup on with the backup PIN, change that PIN, see its state, back up now, switch it off, export a file; setup errors stay visible in plain words (A1). */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useApp, useDeps } from '../../state/AppContext';
 import { cloudHasBackup, disableBackup } from '../../services/backupService';
@@ -38,6 +38,32 @@ const ExportCard = () => {
     <Card>
       <BodyText muted>{t('backup.exportHint')}</BodyText>
       <Button label={t('backup.export')} variant="secondary" icon="download" onPress={() => openSheet({ kind: 'backupPassword', config: null })} />
+    </Card>
+  );
+};
+
+/** Card for the fixed public backup folder (Documents/FuxPost): granted once, it keeps the encrypted backup when the app is deleted. Only where the phone supports it. */
+const PublicFolderCard = () => {
+  const t = useT();
+  const deps = useDeps();
+  const errorText = useErrorText();
+  const [granted, setGranted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { void deps.picker.hasPublicBackupFolder().then(setGranted); }, [deps]);
+  if (!deps.picker.publicFolderSupported) return null;
+
+  /** Asks once for the folder. */
+  const grant = async () => {
+    setError(null);
+    try { setGranted(await deps.picker.grantPublicBackupFolder()); } catch (e) { setError(errorText(e)); }
+  };
+
+  return (
+    <Card>
+      <BodyText>{t('backup.publicFolder')}</BodyText>
+      <BodyText muted>{t('backup.publicFolderHint')}</BodyText>
+      {error ? <ErrorText>{error}</ErrorText> : null}
+      {granted ? <BodyText>{t('backup.publicFolderOn')}</BodyText> : <Button label={t('backup.publicFolderPick')} variant="secondary" icon="archive" onPress={() => void grant()} />}
     </Card>
   );
 };
@@ -138,6 +164,7 @@ export const BackupSection = () => {
   return (
     <>
       {enabled ? <BackupStatus /> : <BackupSetup />}
+      <PublicFolderCard />
       <ExportCard />
     </>
   );

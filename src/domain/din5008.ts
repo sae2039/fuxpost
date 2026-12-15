@@ -1,7 +1,8 @@
 /** @file din5008.ts — HTML of a DIN 5008 business letter (window envelope layout), used for preview, PDF and print (spec W7). */
 import type { DraftContent, Profile } from './types';
 import { formatGerman } from './dates';
-import { DEFAULT_PAPER, pageSizeCss, paperMm, type PaperFormat } from './paper';
+import { DEFAULT_PAPER, paperMm, type PaperFormat } from './paper';
+import { isNarrowSheet, scaleUnits, sheetCss, sheetScale, viewportMeta } from './sheetCss';
 
 /**
  * Escapes text for safe use inside HTML.
@@ -33,14 +34,19 @@ export const renderDin5008Html = (d: DraftContent, p: Profile, signaturePath: st
   const signature = signaturePath
     ? `<svg viewBox="0 0 310 110" width="175" height="62" fill="none" stroke="#1F2A44" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="${escapeHtml(signaturePath)}"/></svg>`
     : '';
-  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><style>
-@page { size: ${pageSizeCss(paper)}; margin: 0; }
-body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #1F2A44; background: #FFFFFF; font-size: 11pt; }
-.page { position: relative; width: ${sheet.width}mm; min-height: ${sheet.height}mm; padding: 0 20mm 0 25mm; box-sizing: border-box; }
-.return { position: absolute; top: 45mm; left: 25mm; width: 85mm; font-size: 7pt; text-decoration: underline; }
-.address { position: absolute; top: 50mm; left: 25mm; width: 85mm; height: 40mm; }
-.info { position: absolute; top: 50mm; right: 10mm; width: 75mm; font-size: 9pt; line-height: 1.5; }
-.content { padding-top: 103.46mm; }
+  const k = sheetScale(paper);
+  const narrow = isNarrowSheet(paper);
+  const [pad, left, blockWidth, infoWidth, infoRight, top, contentTop] = narrow
+    ? ['0 12mm 0 15mm', '15mm', '65mm', '50mm', '8mm', 0.8, 84]
+    : ['0 20mm 0 25mm', '25mm', '85mm', '75mm', '10mm', 1, 103.46];
+  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">${viewportMeta(paper)}<style>
+${sheetCss(paper)}
+body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #1F2A44; background: #FFFFFF; font-size: ${scaleUnits('11pt', k)}; }
+.page { position: relative; width: ${sheet.width}mm; min-height: ${sheet.height}mm; padding: ${pad}; box-sizing: border-box; }
+.return { position: absolute; top: ${45 * top}mm; left: ${left}; width: ${blockWidth}; font-size: 7pt; text-decoration: underline; }
+.address { position: absolute; top: ${50 * top}mm; left: ${left}; width: ${blockWidth}; height: ${40 * top}mm; }
+.info { position: absolute; top: ${50 * top}mm; right: ${infoRight}; width: ${infoWidth}; font-size: ${narrow ? 8 : 9}pt; line-height: 1.5; }
+.content { padding-top: ${contentTop}mm; }
 .subject { font-weight: bold; margin-bottom: 8mm; }
 .body { line-height: 1.45; }
 </style></head><body><div class="page">

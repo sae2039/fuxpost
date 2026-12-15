@@ -22,6 +22,12 @@ export class FakeDocumentPicker implements DocumentPickerPort {
   result: string[] | null = ['file://import1.jpg'];
   backupFile: Uint8Array | null = null;
   backupFolder: string | null = 'content://sync-folder';
+  publicFolderSupported = false;
+  publicFolderGranted = false;
+  /** Pretends the user granted the public folder. */
+  async grantPublicBackupFolder(): Promise<boolean> { this.publicFolderGranted = true; return true; }
+  /** Returns whether the public folder was granted. */
+  async hasPublicBackupFolder(): Promise<boolean> { return this.publicFolderGranted; }
   /** Returns the preset backup file. */
   async pickBackupFile(): Promise<Uint8Array | null> { return this.backupFile; }
   /** Returns the preset folder. */
@@ -194,6 +200,10 @@ export class FakeBackupKey implements BackupKeyPort {
 /** Local mirror folder in memory. */
 export class FakeMirror implements MirrorPort {
   files = new Map<string, Uint8Array>();
+  /** Modification times (ms) a test sets by hand; missing = unknown. */
+  times = new Map<string, number>();
+  /** Returns the preset modification time or null. */
+  async modifiedAt(name: string): Promise<number | null> { return this.times.get(name) ?? null; }
   /** Stores a file. */
   async write(name: string, data: Uint8Array): Promise<void> { this.files.set(name, data); }
   /** Returns a file or null. */

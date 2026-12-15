@@ -1,5 +1,5 @@
 /** @file backupService.test.ts — Tests the automatic encrypted Google Drive backup: setup, backup runs, restore on a new phone, switching off. */
-import { setupBackup, runBackup, restoreBackup, disableBackup, exportBackup, importBackup, cloudHasBackup, NoBackupFound } from '../backupService';
+import { setupBackup, runBackup, restoreBackup, restoreFromMirror, disableBackup, exportBackup, importBackup, cloudHasBackup, NoBackupFound } from '../backupService';
 import { WrongBackupPassword } from '../../domain/backupCrypto';
 import { unpackBundle } from '../../domain/backupBundle';
 import type { ProviderConfig } from '../../platform/ports';
@@ -184,7 +184,7 @@ describe('restoreBackup', () => {
     await restoreBackup(phone, GOOGLE, pw);
     expect(phone.account.account).toEqual({ email: 'ali@example.com', provider: 'google', hash: null, salt: null });
   });
-  it('schluessel_nicht_im_backup', async () => {
+  it('schluessel_kommt_mit_dem_backup_zurueck_aber_nie_in_die_einstellungen', async () => {
     const old = await phoneWithData();
     await old.aiKey.set('geheim-123');
     await old.repo.saveSettings({ ...(await old.repo.getSettings()), aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null } });
@@ -193,12 +193,13 @@ describe('restoreBackup', () => {
     await restoreBackup(phone, GOOGLE, pw);
     const restored = await phone.repo.getSettings();
     expect(JSON.stringify(restored)).not.toContain('geheim-123');
-    expect(phone.aiKey.value).toBeNull();
+    expect(phone.aiKey.value).toBe('geheim-123');
   });
   it('verbindung_ohne_schluessel_wird_nicht_uebernommen', async () => {
     const old = await phoneWithData();
     await old.aiKey.set('geheim-123');
     await old.repo.saveSettings({ ...(await old.repo.getSettings()), aiConnection: { provider: 'openai', model: 'gpt-4.1-mini', baseUrl: null } });
+    old.aiKey.value = null;
     const pw = await setUp(old);
     const phone = await newPhoneSharing(old);
     await restoreBackup(phone, GOOGLE, pw);
@@ -263,5 +264,70 @@ describe('disableBackup', () => {
     expect((await deps.repo.getSettings()).backup.enabled).toBe(false);
     expect(await runBackup(deps)).toBe('off');
     expect(deps.cloud.files.has('snapshot.fxb')).toBe(true);
+  });
+});
+
+describe('KI-Verbindung im Backup', () => {
+  /** Phone with a connection and key, backed up with the PIN. */
+  const phoneWithAi = async (conn: { provider: 'openai' | 'custom'; model: string; baseUrl: string | null }, key: string | null) => {
+    const deps = await phoneWithData();
+    await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), aiConnection: conn });
+    deps.aiKey.value = key;
+    await setUp(deps);
+    return deps;
+  };
+  /** Empty phone that holds the mirror of the old one. */
+  const reinstalled = async (old: TestServiceDeps) => {
+    const fresh = await createServiceTestDeps();
+    fresh.mirror.files = new Map(old.mirror.files);
+    return fresh;
+  };
+
+  it('stellt_schluessel_und_verbindung_wieder_her', async () => {
+    const old = await phoneWithAi({ provider: 'openai', model: 'gpt-5.4-mini', baseUrl: null }, 'sk-geheim');
+    const fresh = await reinstalled(old);
+    await restoreFromMirror(fresh, PASSWORD);
+    expect(fresh.aiKey.value).toBe('sk-geheim');
+    expect((await fresh.repo.getSettings()).aiConnection).toEqual({ provider: 'openai', model: 'gpt-5.4-mini', baseUrl: null });
+  });
+  it('schluessel_nur_verschluesselt_im_backup', async () => {
+    const old = await phoneWithAi({ provider: 'openai', model: 'gpt-5.4-mini', baseUrl: null }, 'sk-geheim');
+    for (const data of [...old.cloud.files.values(), ...old.mirror.files.values()]) expect(new TextDecoder().decode(data)).not.toContain('sk-geheim');
+  });
+  it('eigener_server_ohne_schluessel_behaelt_base_url', async () => {
+    const old = await phoneWithAi({ provider: 'custom', model: 'llama3', baseUrl: 'http://192.168.1.5:11434/v1' }, null);
+    const fresh = await reinstalled(old);
+    fresh.aiKey.value = 'alter-schluessel-des-neuen-handys';
+    await restoreFromMirror(fresh, PASSWORD);
+    expect((await fresh.repo.getSettings()).aiConnection).toEqual({ provider: 'custom', model: 'llama3', baseUrl: 'http://192.168.1.5:11434/v1' });
+    expect(fresh.aiKey.value).toBeNull();
+  });
+  it('altes_backup_ohne_schluesselfeld_wird_wiederhergestellt', async () => {
+    const old = await phoneWithData();
+    await setUp(old);
+    const fresh = await reinstalled(old);
+    fresh.aiKey.value = null;
+    await expect(restoreFromMirror(fresh, PASSWORD)).resolves.toEqual({ letters: 1 });
+    expect(fresh.aiKey.value).toBeNull();
+  });
+});
+
+describe('Fortschritt der Wiederherstellung', () => {
+  it('meldet_dateien_dann_datenbank', async () => {
+    const old = await phoneWithData();
+    await setUp(old);
+    const fresh = await newPhoneSharing(old);
+    const stages: string[] = [];
+    await restoreBackup(fresh, GOOGLE, PASSWORD, (stage) => stages.push(stage));
+    expect(stages).toEqual(['files', 'database']);
+  });
+  it('mirror_und_datei_melden_ebenfalls', async () => {
+    const old = await phoneWithData();
+    await setUp(old);
+    const fresh = await createServiceTestDeps();
+    fresh.mirror.files = new Map(old.mirror.files);
+    const stages: string[] = [];
+    await restoreFromMirror(fresh, PASSWORD, (stage) => stages.push(stage));
+    expect(stages).toEqual(['files', 'database']);
   });
 });

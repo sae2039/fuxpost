@@ -1,5 +1,6 @@
 /** @file aiTasks.test.ts — Tests the AI tasks (analysis, letter writing, explanation) and the parsers of their answers. */
-import { analysisTask, explainTask, parseExplanation, parseWrittenLetter, writeLetterTask } from '../aiTasks';
+import { analysisTask, explainTask, parseExplanation, parseWrittenLetter, reviseLetterTask, writeLetterTask } from '../aiTasks';
+import { toneInstruction } from '../tone';
 import { ANALYSIS_JSON_SCHEMA } from '../analysisSchema';
 import { AiError } from '../../platform/ai/aiErrors';
 import { sampleProfile } from './fixtures';
@@ -64,5 +65,23 @@ describe('parser', () => {
   it('erklaerung', () => {
     expect(parseExplanation({ explanationNative: 'E', todoNative: 'T' })).toEqual({ explanationNative: 'E', todoNative: 'T' });
     expect(() => parseExplanation({ explanationNative: 'E' })).toThrow(AiError);
+  });
+});
+
+describe('Ton und Überarbeitung', () => {
+  const draft = { to: 'Firma', subject: 'Frage', body: 'Hallo, ich hab ne Frage' };
+  it('schreibaufgabe_mit_ton', () => {
+    expect(writeLetterTask('x', sampleProfile, undefined, 'casual').system).toContain(toneInstruction('casual'));
+    expect(writeLetterTask('x', sampleProfile).system).not.toContain(toneInstruction('casual'));
+  });
+  it('korrigieren_nennt_rechtschreibung_und_text', () => {
+    const t = reviseLetterTask(draft, 'correct');
+    expect(t.name).toBe('letter_revision');
+    expect(t.system).toContain('Rechtschreibung');
+    expect(t.user).toContain('Hallo, ich hab ne Frage');
+    expect((t.schema as { required: string[] }).required).toEqual(['to', 'subject', 'body']);
+  });
+  it('ton_anpassen_nennt_ton', () => {
+    expect(reviseLetterTask(draft, 'tone', 'polite').system).toContain(toneInstruction('polite'));
   });
 });

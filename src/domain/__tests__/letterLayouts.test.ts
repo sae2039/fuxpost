@@ -79,3 +79,35 @@ describe('Papierformat', () => {
     for (const l of LETTER_LAYOUTS.slice(10)) expect(renderLetterHtml(l, DRAFT, sampleProfile, null, DATE, null)).not.toContain('#F26B1D');
   });
 });
+
+describe('Papier A5 und Ränder', () => {
+  const A5: PaperFormat = { size: 'a5', orientation: 'portrait' };
+  const A5_QUER: PaperFormat = { size: 'a5', orientation: 'landscape' };
+  it('a5_maße', () => {
+    expect(paperMm(A5)).toEqual({ width: 148, height: 210 });
+    expect(paperMm(A5_QUER)).toEqual({ width: 210, height: 148 });
+    expect(paperPoints(A5)).toEqual({ width: 420, height: 595 });
+  });
+  it.each(LETTER_LAYOUTS)('%s_füllt_das_blatt_in_a4_und_a5', (layout) => {
+    const a4 = renderLetterHtml(layout, DRAFT, sampleProfile, null, DATE, null);
+    const a5 = renderLetterHtml(layout, DRAFT, sampleProfile, null, DATE, null, A5);
+    expect(a4).toContain('width: 210mm');
+    expect(a5).toContain('width: 148mm');
+    expect(a5).toContain('A5 portrait');
+    expect(a5).toContain('box-sizing: border-box');
+  });
+  it.each(['akzentlinie', 'seitenband'] as const)('%s_ohne_mittigen_rand_und_ohne_negative_höhe', (layout) => {
+    const html = renderLetterHtml(layout, DRAFT, sampleProfile, null, DATE, null, A5_QUER);
+    expect(html).not.toContain('margin-left: 12mm');
+    const m = /min-height: ([\d.]+)mm/.exec(html);
+    expect(m).not.toBeNull();
+    expect(Number(m![1])).toBeGreaterThan(0);
+    expect(Number(m![1])).toBeLessThanOrEqual(148);
+  });
+  it('a5_schrift_kleiner_als_a4', () => {
+    const size = (h: string) => Number(/body \{[^}]*font-size: ([\d.]+)pt/.exec(h)?.[1] ?? 0);
+    const a4 = renderLetterHtml('modern', DRAFT, sampleProfile, null, DATE, null);
+    const a5 = renderLetterHtml('modern', DRAFT, sampleProfile, null, DATE, null, A5);
+    expect(size(a5)).toBeLessThan(size(a4));
+  });
+});

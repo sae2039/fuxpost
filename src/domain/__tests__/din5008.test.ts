@@ -26,3 +26,16 @@ describe('renderDin5008Html', () => {
     expect(plain).not.toContain('<path');
   });
 });
+
+describe('Blattgröße im DIN-5008-HTML', () => {
+  const render = (paper: { size: 'a4' | 'a5' | 'a3'; orientation: 'portrait' | 'landscape' }) => renderDin5008Html(draft, sampleProfile, null, day(2026, 11, 15), null, paper);
+  it('a5_hochkant', () => {
+    const html = render({ size: 'a5', orientation: 'portrait' });
+    expect(html).toContain('A5 portrait');
+    expect(html).toContain('width: 148mm');
+    expect(html).toContain('box-sizing: border-box');
+  });
+  it('a4_hochkant', () => {
+    expect(render({ size: 'a4', orientation: 'portrait' })).toContain('width: 210mm');
+  });
+});

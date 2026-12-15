@@ -13,6 +13,9 @@ const folder = (uri: string): Directory => {
   return new Directory(uri);
 };
 
+/** The one fixed place for the backup: Documents/FuxPost in the public storage; the folder picker opens here first (it survives deleting the app). */
+export const FIXED_FOLDER_URI = 'content://com.android.externalstorage.documents/document/primary%3ADocuments%2FFuxPost';
+
 /** Real folder access. */
 export const expoSaf: SafAccess = {
   /** Names and URIs of the files in the folder. */
@@ -34,11 +37,15 @@ export const expoSaf: SafAccess = {
   },
 };
 
-/** Lets the user pick the sync folder; returns its URI or null when cancelled. */
-export const pickSyncFolder = async (): Promise<string | null> => {
+/**
+ * Lets the user pick the sync folder; the picker opens in the fixed backup folder, the user may click on to any other.
+ * @param initialUri Folder the picker opens in (default: the fixed backup folder).
+ * Returns its URI or null when cancelled.
+ */
+export const pickSyncFolder = async (initialUri: string = FIXED_FOLDER_URI): Promise<string | null> => {
   if (Platform.OS !== 'android') throw new UserError('backup.folderUnsupported');
   try {
-    return (await Directory.pickDirectoryAsync()).uri;
+    return (await Directory.pickDirectoryAsync(initialUri)).uri;
   } catch {
     return null;
   }

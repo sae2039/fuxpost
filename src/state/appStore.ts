@@ -8,7 +8,7 @@ import { createSampleLetter } from '../domain/sampleLetter';
 import type { AppDeps } from './appDeps';
 import type { OutgoingLetter } from '../services/sendService';
 import type { LetterLayout } from '../domain/letterLayouts';
-import { runBackup, restoreBackup, setupBackup, importBackup, exportBackup, restoreFromMirror as restoreFromMirrorService, deleteCloudBackup, type BackupResult } from '../services/backupService';
+import { runBackup, restoreBackup, setupBackup, importBackup, exportBackup, restoreFromMirror as restoreFromMirrorService, deleteCloudBackup, type BackupResult, type RestoreStage } from '../services/backupService';
 import { deleteAccountEverywhere } from '../services/accountDeletion';
 import { signInGoogle, completeGoogleSignUp, signOut, type GoogleResult } from '../services/accountService';
 import type { ProviderConfig, StoredAccount } from '../platform/ports';
@@ -72,6 +72,8 @@ type GoogleOutcome = { result: GoogleResult | 'cancelled' | 'error'; error?: str
 /** State and actions of the app. */
 export type AppState = {
   ready: boolean;
+  /** Step of a running restore ('files', then 'database'), or null; the restore page shows it. */
+  restoreStage: RestoreStage | null;
   /** The local account (e-mail and how it signs in), or null. */
   account: Pick<StoredAccount, 'email' | 'provider'> | null;
   letters: Letter[];
@@ -189,8 +191,12 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       backupTimer = setTimeout(() => { backupTimer = null; void get().backupNow(true); }, delay);
     };
 
+    /** Remembers the restore step for the restore page. */
+    const onStage = (stage: RestoreStage): void => { set({ restoreStage: stage }); };
+
     return {
     ready: false,
+    restoreStage: null,
     account: null,
     letters: [],
     senders: [],
@@ -410,9 +416,13 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
 
     async restoreFromMirror(pin) {
       return get().form(async () => {
-        const { letters } = await restoreFromMirrorService(deps, pin);
-        set({ startLetterId: null, startOnScan: false, locked: false });
-        get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
+        try {
+          const { letters } = await restoreFromMirrorService(deps, pin, onStage);
+          set({ startLetterId: null, startOnScan: false, locked: false });
+          get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
+        } finally {
+          set({ restoreStage: null });
+        }
       });
     },
 
@@ -427,18 +437,26 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     /** Restores the backup and opens the app unlocked (the password proves it is the owner). */
     async restoreFromCloud(config, password) {
       const error = await get().form(async () => {
-        const { letters } = await restoreBackup(deps, config, password);
-        set({ startLetterId: null, startOnScan: false, locked: false });
-        get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
+        try {
+          const { letters } = await restoreBackup(deps, config, password, onStage);
+          set({ startLetterId: null, startOnScan: false, locked: false });
+          get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
+        } finally {
+          set({ restoreStage: null });
+        }
       });
       return error;
     },
 
     async restoreFromFile(bytes, password) {
       return get().form(async () => {
-        const { letters } = await importBackup(deps, bytes, password);
-        set({ startLetterId: null, startOnScan: false, locked: false });
-        get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
+        try {
+          const { letters } = await importBackup(deps, bytes, password, onStage);
+          set({ startLetterId: null, startOnScan: false, locked: false });
+          get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
+        } finally {
+          set({ restoreStage: null });
+        }
       });
     },
 

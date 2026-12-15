@@ -1,6 +1,9 @@
 /** @file accountDeletion.test.ts — Tests "Konto löschen": confirmed deletion removes cloud, mirror and local data; a cancelled, offline or failed deletion changes nothing. */
 import { deleteAccountEverywhere } from '../accountDeletion';
-import { setupBackup } from '../backupService';
+import { setupBackup, restoreFromMirror } from '../backupService';
+import { wipeEverything } from '../dataReset';
+import { composeMirror } from '../../platform/composeMirror';
+import type { MirrorPort } from '../../platform/ports';
 import { createServiceTestDeps } from '../testing/testDeps';
 import { makeLetter, makeSender } from '../../domain/__tests__/fixtures';
 
@@ -61,5 +64,25 @@ describe('deleteAccountEverywhere', () => {
     await deps.repo.saveLetter(makeLetter({ dueDate: '2026-11-25' }));
     expect(await deleteAccountEverywhere(deps, async () => true)).toBe('deleted');
     expect(await deps.repo.listLetters()).toEqual([]);
+  });
+});
+
+describe('App löschen ist nicht Konto löschen', () => {
+  it('sicherung_bleibt_nach_lokalem_datenverlust', async () => {
+    const deps = await phone();
+    await wipeEverything(deps);
+    expect(deps.cloud.files.size).toBeGreaterThan(0);
+    expect(await deps.mirror.list()).toContain('snapshot.fxb');
+    expect(await restoreFromMirror(deps, '1234')).toEqual({ letters: 1 });
+  });
+});
+
+describe('öffentlicher Ordner beim Konto löschen', () => {
+  it('fehler_beim_leeren_wird_gemeldet_statt_verschluckt', async () => {
+    const deps = await phone();
+    const fail = async (): Promise<never> => { throw new Error('kein Zugriff'); };
+    const broken: MirrorPort = { write: fail, read: fail, list: fail, remove: fail, clear: fail };
+    deps.mirror = composeMirror(deps.mirror, broken) as typeof deps.mirror;
+    await expect(deleteAccountEverywhere(deps, async () => true)).rejects.toThrow('kein Zugriff');
   });
 });
