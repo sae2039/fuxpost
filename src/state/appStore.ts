@@ -217,6 +217,16 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
 
     /** Remembers the restore step for the restore page. */
     const onStage = (stage: RestoreStage): void => { set({ restoreStage: stage }); };
+    /** Runs a restore, opens the app unlocked and says how many letters came back. */
+    const restoreAndOpen = async (restore: () => Promise<{ letters: number }>): Promise<void> => {
+      try {
+        const { letters } = await restore();
+        set({ startLetterId: null, startOnScan: false, locked: false });
+        get().showToast(restoredToast(get().language(), letters));
+      } finally {
+        set({ restoreStage: null });
+      }
+    };
 
     return {
     ready: false,
@@ -465,13 +475,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
 
     async restoreFromMirror(pin) {
       return get().form(async () => {
-        try {
-          const { letters } = await restoreFromMirrorService(deps, pin, onStage);
-          set({ startLetterId: null, startOnScan: false, locked: false });
-          get().showToast(restoredToast(get().language(), letters));
-        } finally {
-          set({ restoreStage: null });
-        }
+        await restoreAndOpen(() => restoreFromMirrorService(deps, pin, onStage));
       });
     },
 
@@ -486,26 +490,14 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     /** Restores the backup and opens the app unlocked (the password proves it is the owner). */
     async restoreFromCloud(config, password) {
       const error = await get().form(async () => {
-        try {
-          const { letters } = await restoreBackup(deps, config, password, onStage);
-          set({ startLetterId: null, startOnScan: false, locked: false });
-          get().showToast(restoredToast(get().language(), letters));
-        } finally {
-          set({ restoreStage: null });
-        }
+        await restoreAndOpen(() => restoreBackup(deps, config, password, onStage));
       });
       return error;
     },
 
     async restoreFromFile(bytes, password) {
       return get().form(async () => {
-        try {
-          const { letters } = await importBackup(deps, bytes, password, onStage);
-          set({ startLetterId: null, startOnScan: false, locked: false });
-          get().showToast(restoredToast(get().language(), letters));
-        } finally {
-          set({ restoreStage: null });
-        }
+        await restoreAndOpen(() => importBackup(deps, bytes, password, onStage));
       });
     },
 
