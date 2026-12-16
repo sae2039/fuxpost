@@ -196,13 +196,34 @@ const useModelList = (conn: AiConnection, typedKey: string, stored: boolean, onF
           setList({ models, state: 'ok' });
           if (models.length > 0) onFirst(models[0]);
         } catch (e) {
-          if (!cancelled) setList({ models: [], state: 'failed', reason: e instanceof AiError ? `${AI_ERROR_MESSAGES[e.kind]}${e.tech ? ` (${e.tech})` : ''}` : undefined });
+          if (!cancelled) setList({ models: [], state: 'failed', reason: modelListReason(e) });
         }
       })();
     }, LIST_DELAY_MS);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [provider, baseUrl, typedKey, stored]);
   return list;
+};
+
+/**
+ * Short reason why the model list failed.
+ * @param e What was thrown.
+ */
+const modelListReason = (e: unknown): string | undefined =>
+  e instanceof AiError ? `${AI_ERROR_MESSAGES[e.kind]}${e.tech ? ` (${e.tech})` : ''}` : undefined;
+
+/**
+ * Provider answer and technical line of a failed probe.
+ * @param props Failed probe and its text colour.
+ */
+const ProbeDetails = ({ detail, tech, color }: { detail: string | null; tech: string | null; color: string }) => {
+  const t = useT();
+  return (
+    <>
+      {detail ? <Text style={[styles.help, { color }]}>{t('ai.providerAnswer', { detail })}</Text> : null}
+      {tech ? <Text style={[styles.help, { color }]}>{t('ai.technical', { detail: tech })}</Text> : null}
+    </>
+  );
 };
 
 /**
@@ -224,8 +245,7 @@ const ProbeResult = ({ probe }: { probe: Probe }) => {
           <Text style={[styles.resultTitle, { color: tone.fg }]}>{ok ? t('ai.probeOk') : t('ai.probeFailed')}</Text>
         </View>
         <Text style={[styles.help, { color: tone.fg }]}>{probe.state === 'failed' ? probe.message : t('ai.probeUnderstood')}</Text>
-        {probe.state === 'failed' && probe.detail ? <Text style={[styles.help, { color: tone.fg }]}>{t('ai.providerAnswer', { detail: probe.detail })}</Text> : null}
-        {probe.state === 'failed' && probe.tech ? <Text style={[styles.help, { color: tone.fg }]}>{t('ai.technical', { detail: probe.tech })}</Text> : null}
+        {probe.state === 'failed' ? <ProbeDetails detail={probe.detail} tech={probe.tech} color={tone.fg} /> : null}
       </View>
     </View>
   );
@@ -298,6 +318,16 @@ const useConnectionActions = (conn: AiConnection, typedKey: string, stored: bool
 };
 
 /**
+ * Message of a form that could not be saved.
+ * @param props Message key or null.
+ */
+const FormError = ({ error }: { error: MessageKey | null }) => {
+  const c = useTheme();
+  const t = useT();
+  return error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{t(error)}</Text> : null;
+};
+
+/**
  * Step 2: key, model and (for own servers) address; test and save.
  * @param props Chosen provider, the stored connection (when changing it), whether the preview sheet can open, and onSaved.
  */
@@ -321,7 +351,7 @@ const ConnectionForm = ({ provider, current, canPreview, onSaved }: { provider: 
       {provider === 'custom' ? <ServerCard value={baseUrl} onChange={setBaseUrl} /> : null}
       <KeyCard provider={provider} value={key} onChange={setKey} stored={same !== null} />
       <ModelCard provider={provider} value={model} onChange={pickModel} list={list} />
-      {actions.error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{t(actions.error)}</Text> : null}
+      <FormError error={actions.error} />
       <ProbeResult probe={actions.probe} />
       <Text style={[styles.help, { color: c.muted }]}>{t('ai.probeNote')}</Text>
       <FormButtons {...actions} />

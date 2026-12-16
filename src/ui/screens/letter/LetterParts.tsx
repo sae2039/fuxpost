@@ -148,6 +148,21 @@ const useExplainAgain = (letterId: string, active: Parameters<typeof explainInLa
 };
 
 /**
+ * The three chips that choose which explanation is shown.
+ * @param props Chosen mode, setter and the labels (no native label hides that chip).
+ */
+const ExplainChips = ({ shown, setMode, letterLabel, nativeLabel }: { shown: ExplainMode; setMode: (m: ExplainMode) => void; letterLabel: string; nativeLabel: string | null }) => {
+  const t = useT();
+  return (
+    <View style={styles.chips}>
+      <Chip testID="explain-letter" label={letterLabel} selected={shown === 'letter'} onPress={() => setMode('letter')} />
+      {nativeLabel ? <Chip testID="explain-native" label={nativeLabel} selected={shown === 'native'} onPress={() => setMode('native')} /> : null}
+      <Chip testID="explain-original" label={t('explain.original')} selected={shown === 'original'} onPress={() => setMode('original')} />
+    </View>
+  );
+};
+
+/**
  * Explanation in the letter language, in the own language or the original text, plus the original view.
  * @param props Letter.
  */
@@ -166,11 +181,7 @@ export const ExplanationCard = ({ letter }: { letter: Letter }) => {
 
   return (
     <Card>
-      <View style={styles.chips}>
-        <Chip testID="explain-letter" label={sameLanguage ? t('explain.simple') : t('explain.inLanguage', { lang: letterLangName })} selected={shown === 'letter'} onPress={() => setMode('letter')} />
-        {hasNative ? <Chip testID="explain-native" label={t('explain.inLanguage', { lang: nativeName })} selected={shown === 'native'} onPress={() => setMode('native')} /> : null}
-        <Chip testID="explain-original" label={t('explain.original')} selected={shown === 'original'} onPress={() => setMode('original')} />
-      </View>
+      <ExplainChips shown={shown} setMode={setMode} letterLabel={sameLanguage ? t('explain.simple') : t('explain.inLanguage', { lang: letterLangName })} nativeLabel={hasNative ? t('explain.inLanguage', { lang: nativeName }) : null} />
       <Text testID="explanation-text" style={[styles.body, styles.explanation, { color: c.text }, contentEdge(shownText, appDirection)]}>{shownText}</Text>
       {shown === 'native' && letter.todoNative ? <BodyText>{t('explain.todo', { todo: letter.todoNative })}</BodyText> : null}
       {!sameLanguage && !hasNative ? (
