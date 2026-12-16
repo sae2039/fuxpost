@@ -5,7 +5,7 @@ import type { DraftContent } from './types';
 export type Dir = 'ltr' | 'rtl';
 
 /** Language a letter is recognisably written in; null when the text gives no proof. */
-export type LetterLanguage = 'de' | 'fa' | 'ar';
+type LetterLanguage = 'de' | 'fa' | 'ar';
 
 const ARABIC_LETTER = /\p{Script=Arabic}/u;
 const LETTER = /\p{L}/u;

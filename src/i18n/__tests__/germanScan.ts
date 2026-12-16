@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 
 /** One suspicious text: file, line and the text itself. */
-export type Finding = { file: string; line: number; text: string; kind: string };
+type Finding = { file: string; line: number; text: string; kind: string };
 
 /** Attributes whose text a person reads or hears. */
 const ATTRIBUTES = 'label|title|subtitle|question|placeholder|accessibilityLabel|accessibilityHint|text|promptMessage|message|hint|description';
@@ -15,7 +15,7 @@ const GERMAN_WORDS = /\b(der|die|das|den|dem|des|und|oder|nicht|mit|für|ein|ein
 const CODE_PHRASE = /^(Bearer |Basic |Content-|Application\/|Fuxpost|FuxPost|Google |OpenAI|Anthropic|Android|Documents)/;
 
 /** German texts that are stored data, the content of a letter or a developer message, with the reason why they stay. */
-export const ALLOWED_DATA: Record<string, string> = {
+const ALLOWED_DATA: Record<string, string> = {
   'Neuer Brief': 'stored title of a letter that waits for the AI; the analysis replaces it',
   'Behörden': 'stored folder name; shown through the folder.* keys',
   'Brief': 'file name part of the exported original',
