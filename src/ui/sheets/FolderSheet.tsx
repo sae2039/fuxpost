@@ -37,7 +37,7 @@ export const FolderSheet = ({ letterId }: { letterId: string }) => {
   const choose = async (folder: string) => {
     if (!folder.trim()) return;
     close();
-    await run((d) => assignFolder(d, letterId, folder), `Abgelegt in „${folder.trim()}“ – merkt sich Fuxi für diesen Absender`);
+    await run((d) => assignFolder(d, letterId, folder), t('folder.filedIn', { folder: folder.trim() }));
   };
 
   return (

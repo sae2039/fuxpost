@@ -6,7 +6,8 @@ import { BottomSheet } from '../components/BottomSheet';
 import { Card } from '../components/Screen';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
-import { STATUS_LABEL, useSender } from '../hooks';
+import { STATUS_LABEL_KEY, useSender } from '../hooks';
+import { useFolderLabel, useT } from '../i18n';
 import { useRootNavigation } from '../navigation/rootNavigation';
 
 /**
@@ -15,6 +16,8 @@ import { useRootNavigation } from '../navigation/rootNavigation';
  */
 export const SenderSheet = ({ senderId }: { senderId: string }) => {
   const c = useTheme();
+  const t = useT();
+  const folderLabel = useFolderLabel();
   const sender = useSender(senderId);
   const letters = useApp((s) => s.letters);
   const close = useApp((s) => s.closeSheet);
@@ -25,15 +28,15 @@ export const SenderSheet = ({ senderId }: { senderId: string }) => {
   return (
     <BottomSheet title={sender.name} fuxi="hero" onClose={close} testID="sheet-sender">
       <Card>
-        <Text style={[styles.label, { color: c.muted }]}>Anschrift</Text>
-        <Text selectable style={[styles.body, { color: c.text }]}>{sender.address || 'Keine Anschrift erkannt'}</Text>
-        <Text style={[styles.body, { color: c.text }]}>{`Zeichen: ${sender.reference ?? '–'}`}</Text>
-        <Text style={[styles.body, { color: c.text }]}>{`Standardordner: ${sender.defaultFolder ?? 'noch keiner'}`}</Text>
+        <Text style={[styles.label, { color: c.muted }]}>{t('sender.address')}</Text>
+        <Text selectable style={[styles.body, { color: c.text }]}>{sender.address || t('sender.noAddress')}</Text>
+        <Text style={[styles.body, { color: c.text }]}>{t('sender.reference', { ref: sender.reference ?? '–' })}</Text>
+        <Text style={[styles.body, { color: c.text }]}>{t('sender.defaultFolder', { folder: sender.defaultFolder ? folderLabel(sender.defaultFolder) : t('sender.noFolder') })}</Text>
       </Card>
-      <Text style={[styles.label, { color: c.muted }]}>{`Briefe von diesem Absender (${own.length})`}</Text>
+      <Text style={[styles.label, { color: c.muted }]}>{t('sender.letters', { n: own.length })}</Text>
       {own.map((l) => (
         <Pressable key={l.id} accessibilityRole="button" onPress={() => { close(); nav.openLetter(l.id); }} style={[styles.item, { backgroundColor: c.card, borderColor: c.border }]}>
-          <Text style={[styles.body, { color: c.text }]}>{`${l.title} · ${STATUS_LABEL[l.status]}`}</Text>
+          <Text style={[styles.body, { color: c.text }]}>{`${l.title} · ${t(STATUS_LABEL_KEY[l.status])}`}</Text>
         </Pressable>
       ))}
     </BottomSheet>

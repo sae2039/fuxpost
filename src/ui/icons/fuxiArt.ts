@@ -1,4 +1,6 @@
-/** @file fuxiArt.ts — The one source of Fuxi, the baby-fox postman: SVG text for the 5 moods in 3 looks (15 gallery variants) and for the app icon. No imports, so the icon script can read it too. */
+/** @file fuxiArt.ts — The one source of Fuxi, the baby-fox postman: SVG text for the 5 moods in 3 looks (15 gallery variants) and for the app icon. Only a type import, so the icon script can read it too. */
+
+import type { MessageKey } from '../../i18n/translate';
 
 /** Poses of the 15 app areas (gallery order), plus "guard" (lock screen) and "sad" (errors). */
 export type FuxiMood =
@@ -29,32 +31,25 @@ const CYAN = '#5AD1FF';
 const FUR_LIGHT = '#FF9A54';
 const FUR_DARK = '#C24A0C';
 
-/** Spoken description of each drawing (screen readers and the gallery). */
-export const FUXI_LABEL: Record<FuxiMood, string> = {
-  hero: 'Fuxi bringt deinen Brief',
-  scan: 'Fuxi scannt einen Brief',
-  reading: 'Fuxi liest deinen Brief',
-  deadline: 'Fuxi hat die Frist im Blick',
-  reply: 'Fuxi schreibt die Antwort',
-  sort: 'Fuxi sortiert die Post',
-  done: 'Fuxi freut sich: alles erledigt',
-  bike: 'Fuxi fährt auf dem Postrad',
-  mailbox: 'Fuxi wirft einen Brief ein',
-  horn: 'Fuxi bläst das Posthorn',
-  archive: 'Fuxi trägt das Archiv',
-  express: 'Fuxi fliegt als Eilpost',
-  giro: 'Fuxi prüft den GiroCode',
-  help: 'Fuxi hilft und berät',
-  appicon: 'Fuxpost App-Icon',
-  guard: 'Fuxi hält Wache',
-  sad: 'Fuxi ist traurig',
-};
-
-/** Short names for the gallery (numbered like the design sheet). */
-const FUXI_NAME: Record<FuxiMood, string> = {
-  hero: 'Postbote unterwegs', scan: 'Brief scannen', reading: 'Brief verstehen', deadline: 'Frist im Blick', reply: 'Brief beantworten', sort: 'Post sortieren', done: 'Alles erledigt!',
-  bike: 'Auf dem Postrad', mailbox: 'Brief einwerfen', horn: 'Posthorn blasen', archive: 'Im Archiv', express: 'Eilpost fliegen', giro: 'GiroCode prüfen', help: 'Beratung & Hilfe', appicon: 'App-Icon',
-  guard: 'Wache', sad: 'Traurig',
+/** Message keys of the spoken description of each drawing (screen readers). */
+export const FUXI_LABEL_KEY: Record<FuxiMood, MessageKey> = {
+  hero: 'fuxi.hero',
+  scan: 'fuxi.scan',
+  reading: 'fuxi.reading',
+  deadline: 'fuxi.deadline',
+  reply: 'fuxi.reply',
+  sort: 'fuxi.sort',
+  done: 'fuxi.done',
+  bike: 'fuxi.bike',
+  mailbox: 'fuxi.mailbox',
+  horn: 'fuxi.horn',
+  archive: 'fuxi.archive',
+  express: 'fuxi.express',
+  giro: 'fuxi.giro',
+  help: 'fuxi.help',
+  appicon: 'fuxi.appicon',
+  guard: 'fuxi.guard',
+  sad: 'fuxi.sad',
 };
 
 const CLOSED_EYES: readonly FuxiMood[] = ['guard', 'done', 'horn'];
@@ -185,10 +180,10 @@ const fox = (mood: FuxiMood): string => {
 
 /**
  * One drawing as SVG text.
- * @param mood Which drawing. @param look Plain, or on a soft cream tile.
+ * @param mood Which drawing. @param look Plain, or on a soft cream tile. @param label Spoken description in the language of the app.
  */
-export const fuxiSvg = (mood: FuxiMood, look: FuxiLook = 'pure'): string => {
-  const open = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="${FUXI_LABEL[mood]}">`;
+export const fuxiSvg = (mood: FuxiMood, look: FuxiLook = 'pure', label = 'Fuxi'): string => {
+  const open = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="${label.replace(/"/g, '&quot;')}">`;
   if (mood === 'appicon') return `${open}${stamp()}</svg>`;
   if (look === 'tile') {
     return `${open}<defs><clipPath id="fuxi-clip"><rect width="160" height="160" rx="30"/></clipPath></defs><rect width="160" height="160" rx="30" fill="${TILE}"/><g clip-path="url(#fuxi-clip)"><g transform="translate(8 6) scale(0.9)">${fox(mood)}</g></g></svg>`;
@@ -197,14 +192,13 @@ export const fuxiSvg = (mood: FuxiMood, look: FuxiLook = 'pure'): string => {
 };
 
 /** One entry of the gallery. */
-type GalleryItem = { id: string; mood: FuxiMood; look: FuxiLook; title: string; svg: string };
+type GalleryItem = { id: string; mood: FuxiMood; look: FuxiLook; svg: string };
 
 /** All 15 drawings, numbered like the design sheet. */
-export const FUXI_GALLERY: readonly GalleryItem[] = FUXI_MOODS.map((mood, i) => ({
+export const FUXI_GALLERY: readonly GalleryItem[] = FUXI_MOODS.map((mood) => ({
   id: `fuxi-${mood}`,
   mood,
   look: 'tile' as const,
-  title: `${i + 1}. ${FUXI_NAME[mood]}`,
   svg: fuxiSvg(mood, 'tile'),
 }));
 

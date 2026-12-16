@@ -1,4 +1,5 @@
 /** @file sendService.test.ts — Tests print, PDF share and e-mail of a DIN 5008 letter plus the send log (spec W9, W10). */
+import { decodeEvent, encodeEvent } from '../../domain/eventText';
 import { send } from '../sendService';
 import { createServiceTestDeps } from '../testing/testDeps';
 import { makeLetter } from '../../domain/__tests__/fixtures';
@@ -49,7 +50,10 @@ describe('send', () => {
     const rec = await send(deps, draft, 'pdf');
     expect((await deps.repo.getLetter('l1'))?.status).toBe('in_progress');
     const events = await deps.repo.listEvents('l1');
-    expect(events[events.length - 1]).toMatchObject({ kind: 'reply', text: 'Antwort als PDF geteilt: Antrag auf Ratenzahlung' });
+    const last = events[events.length - 1];
+    expect(last.kind).toBe('reply');
+    expect(decodeEvent(last.text, 'de')).toBe('Antwort als PDF geteilt: Antrag auf Ratenzahlung');
+    expect(last.text).toBe(encodeEvent('event.reply.pdf', { subject: 'Antrag auf Ratenzahlung' }));
     expect(rec).toMatchObject({ way: 'pdf', to: 'Hauptzollamt Düsseldorf\nPostfach 10 12 51', subject: 'Antrag auf Ratenzahlung' });
     expect((await deps.repo.listSentDrafts()).map((d) => d.subject)).toEqual(['Antrag auf Ratenzahlung']);
   });

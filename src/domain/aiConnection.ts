@@ -1,5 +1,6 @@
 /** @file aiConnection.ts — The user's own AI connection: provider catalogue and the rules of the connection form. */
 import { isLocalHost, urlHost } from './localHost';
+import type { MessageKey } from '../i18n/translate';
 
 /** Supported provider families; "custom" is any OpenAI-compatible server (Ollama, LM Studio, Azure OpenAI …). */
 export type AiProvider = 'mistral' | 'openai' | 'gemini' | 'anthropic' | 'custom';
@@ -10,7 +11,8 @@ export type AiConnection = { provider: AiProvider; model: string; baseUrl: strin
 /** What the setup assistant shows for one provider. */
 type ProviderInfo = {
   label: string;
-  hint: string;
+  /** Message key of the one-line hint. */
+  hint: MessageKey;
   keyUrl: string | null;
   defaultModel: string;
   models: string[];
@@ -22,7 +24,7 @@ type ProviderInfo = {
 export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
   mistral: {
     label: 'Mistral',
-    hint: 'Europäischer Anbieter aus Frankreich.',
+    hint: 'aiHint.mistral',
     keyUrl: 'https://console.mistral.ai/api-keys',
     defaultModel: 'mistral-small-latest',
     models: ['mistral-small-latest', 'mistral-medium-latest', 'mistral-large-latest'],
@@ -31,7 +33,7 @@ export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
   },
   openai: {
     label: 'OpenAI',
-    hint: 'Die Modelle hinter ChatGPT.',
+    hint: 'aiHint.openai',
     keyUrl: 'https://platform.openai.com/api-keys',
     defaultModel: 'gpt-5.4-mini',
     models: ['gpt-5.4-mini', 'gpt-5.4-nano', 'gpt-5-mini'],
@@ -40,7 +42,7 @@ export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
   },
   gemini: {
     label: 'Google Gemini',
-    hint: 'Schlüssel kostenlos im Google AI Studio.',
+    hint: 'aiHint.gemini',
     keyUrl: 'https://aistudio.google.com/apikey',
     defaultModel: 'gemini-3.5-flash-lite',
     models: ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.1-flash-lite'],
@@ -49,7 +51,7 @@ export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
   },
   anthropic: {
     label: 'Anthropic Claude',
-    hint: 'Claude-Modelle von Anthropic.',
+    hint: 'aiHint.anthropic',
     keyUrl: 'https://console.anthropic.com/settings/keys',
     defaultModel: 'claude-opus-5-5',
     models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
@@ -58,7 +60,7 @@ export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
   },
   custom: {
     label: 'Eigener Server',
-    hint: 'Ollama, LM Studio, Azure OpenAI oder ein anderer OpenAI-kompatibler Dienst.',
+    hint: 'aiHint.custom',
     keyUrl: null,
     defaultModel: '',
     models: [],
@@ -68,13 +70,13 @@ export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
 };
 
 /**
- * Checks the connection form; returns a German error message or null when it may be saved.
+ * Checks the connection form; returns the message key of the problem or null when it may be saved.
  * @param conn Provider, model and (for custom) address. @param key API key as typed.
  */
-export const validateConnection = (conn: AiConnection, key: string): string | null => {
-  if (AI_PROVIDERS[conn.provider].keyRequired && !key.trim()) return 'Bitte gib deinen API-Schlüssel ein.';
-  if (conn.provider === 'custom' && !/^https?:\/\/\S+$/i.test(conn.baseUrl?.trim() ?? '')) return 'Bitte gib eine Adresse mit http:// oder https:// ein.';
-  if (conn.provider === 'custom' && /^http:\/\//i.test(conn.baseUrl?.trim() ?? '') && !isLocalHost(urlHost(conn.baseUrl ?? '') ?? '')) return 'Ohne https:// nur im eigenen Netz (z. B. http://192.168.1.5:11434/v1).';
-  if (!conn.model.trim()) return 'Bitte wähle ein Modell.';
+export const validateConnection = (conn: AiConnection, key: string): MessageKey | null => {
+  if (AI_PROVIDERS[conn.provider].keyRequired && !key.trim()) return 'aiForm.needKey';
+  if (conn.provider === 'custom' && !/^https?:\/\/\S+$/i.test(conn.baseUrl?.trim() ?? '')) return 'aiForm.needUrl';
+  if (conn.provider === 'custom' && /^http:\/\//i.test(conn.baseUrl?.trim() ?? '') && !isLocalHost(urlHost(conn.baseUrl ?? '') ?? '')) return 'aiForm.needHttps';
+  if (!conn.model.trim()) return 'aiForm.needModel';
   return null;
 };

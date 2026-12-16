@@ -3,7 +3,7 @@ import React from 'react';
 import { Text, View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useApp } from '../../state/AppContext';
-import { SEND_WAY_LABEL, SEND_WAY_PAST } from '../../services/sendService';
+import { SEND_WAY_KEY } from '../../services/sendService';
 import { formatGerman, formatTime } from '../../domain/dates';
 import type { RootStackParamList } from '../navigation/types';
 import { Screen, Card } from '../components/Screen';
@@ -13,6 +13,7 @@ import { TYPE } from '../theme/tokens';
 import { useRootNavigation } from '../navigation/rootNavigation';
 import { Fuxi } from '../icons/Fuxi';
 import { useT } from '../i18n';
+import type { MessageKey } from '../../i18n/translate';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sent'>;
 
@@ -29,19 +30,18 @@ export const SentScreen = ({ route }: Props) => {
   if (!record) return <Screen testID="screen-sent" title={t('send.title')}><Button label={t('sent.home')} onPress={nav.goHome} /></Screen>;
   const at = new Date(record.sentAt);
   const rows: [string, string][] = [
-    ['Versandweg', SEND_WAY_LABEL[record.way]],
-    ['Empfänger', record.to],
-    ['Zeitpunkt', `${formatGerman(at)} · ${formatTime(at)}`],
-    ['Betreff', record.subject],
+    [t('sent.way'), t(SEND_WAY_KEY[record.way])],
+    [t('f.recipient'), record.to],
+    [t('sent.time'), `${formatGerman(at)} · ${formatTime(at)}`],
+    [t('sent.subject'), record.subject],
   ];
-  const past = SEND_WAY_PAST[record.way];
 
   return (
     <Screen testID="screen-sent" title={t('send.title')}>
       <View style={styles.center}>
         <Fuxi mood="express" size={132} />
-        <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{`${past.charAt(0).toUpperCase()}${past.slice(1)} & protokolliert`}</Text>
-        <Text style={[styles.small, { color: c.muted }]}>Das Versandprotokoll liegt im Archiv unter „Gesendet“.</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t(`sent.done${record.way}` as MessageKey)}</Text>
+        <Text style={[styles.small, { color: c.muted }]}>{t('sent.protocolIn')}</Text>
       </View>
       <Card>
         {rows.map(([k, v]) => (
@@ -51,7 +51,7 @@ export const SentScreen = ({ route }: Props) => {
           </View>
         ))}
       </Card>
-      {letter ? <Text style={[styles.small, { color: c.muted }]}>{`Hängt jetzt am Vorgang „${letter.title}“ · Status: In Arbeit`}</Text> : null}
+      {letter ? <Text style={[styles.small, { color: c.muted }]}>{t('sent.attached', { title: letter.title })}</Text> : null}
       {letter ? <Button label={t('sent.toLetter')} onPress={() => nav.showLetterOnly(letter.id)} /> : null}
       <Button label={t('sent.home')} variant="secondary" onPress={nav.goHome} />
     </Screen>

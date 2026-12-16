@@ -3,6 +3,7 @@ import React, { useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { CameraView, Camera } from 'expo-camera';
 import type { CameraPort } from '../ports';
+import { UserError } from '../../domain/userError';
 
 const JPEG_QUALITY = 0.85;
 
@@ -16,7 +17,7 @@ const PreviewView = ({ onReady }: { onReady: (capture: () => Promise<string>) =>
   /** Takes one photo and returns its file path. */
   const capture = async (): Promise<string> => {
     const photo = await ref.current?.takePictureAsync({ quality: JPEG_QUALITY });
-    if (!photo) throw new Error('Kamera nicht bereit');
+    if (!photo) throw new UserError('error.cameraNotReady');
     return photo.uri;
   };
 

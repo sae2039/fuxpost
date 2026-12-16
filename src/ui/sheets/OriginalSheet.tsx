@@ -10,7 +10,7 @@ import { Button } from '../components/Button';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import { useLetter } from '../hooks';
-import { contentEdge, useDirection } from '../i18n';
+import { contentEdge, useDirection, useT } from '../i18n';
 
 /**
  * Original sheet.
@@ -24,6 +24,7 @@ export const OriginalSheet = ({ letterId }: { letterId: string }) => {
   const showToast = useApp((s) => s.showToast);
   const [pages, setPages] = useState<Page[]>([]);
   const appDirection = useDirection();
+  const t = useT();
 
   useEffect(() => {
     let alive = true;
@@ -43,7 +44,7 @@ export const OriginalSheet = ({ letterId }: { letterId: string }) => {
     try {
       await shareOriginal(deps, letterId);
     } catch {
-      showToast('Teilen hat nicht geklappt.');
+      showToast(t('toast.shareFailed'));
     }
   };
 
@@ -52,9 +53,9 @@ export const OriginalSheet = ({ letterId }: { letterId: string }) => {
     try {
       const folder = await deps.picker.pickBackupFolder();
       if (!folder) return;
-      showToast(`Gespeichert: ${await saveOriginal(deps, letterId, folder)}`);
+      showToast(t('toast.savedAs', { name: await saveOriginal(deps, letterId, folder) }));
     } catch {
-      showToast('Speichern hat nicht geklappt.');
+      showToast(t('toast.saveFailed'));
     }
   };
 
@@ -68,13 +69,13 @@ export const OriginalSheet = ({ letterId }: { letterId: string }) => {
   if (pos < text.length) parts.push(text.slice(pos));
 
   return (
-    <BottomSheet title="Original-Brief" fuxi="reading" onClose={close} testID="sheet-original">
+    <BottomSheet title={t('letter.originalLetter')} fuxi="reading" onClose={close} testID="sheet-original">
       {pages.map((p) => (
-        <Image key={p.id} source={{ uri: p.imagePath }} accessibilityLabel={`Seite ${p.number}`} resizeMode="contain" style={[styles.page, { backgroundColor: c.card }]} />
+        <Image key={p.id} source={{ uri: p.imagePath }} accessibilityLabel={t('common.pageN', { n: p.number })} resizeMode="contain" style={[styles.page, { backgroundColor: c.card }]} />
       ))}
       <Text testID="original-text" selectable style={[styles.text, { color: c.text }, contentEdge(text, appDirection)]}>{parts}</Text>
-      <Button label="Teilen" icon="send" onPress={() => void share()} />
-      <Button label="Speichern" icon="fileText" variant="secondary" onPress={() => void save()} />
+      <Button label={t('common.share')} icon="send" onPress={() => void share()} />
+      <Button label={t('common.save')} icon="fileText" variant="secondary" onPress={() => void save()} />
     </BottomSheet>
   );
 };

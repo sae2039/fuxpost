@@ -113,7 +113,7 @@ const request = async (fetchFn: typeof fetch, url: string, init: RequestInit, ke
     res = await fetchFn(url, { ...init, signal: controller.signal });
   } catch (e) {
     const aborted = timedOut || (e instanceof Error && e.name === 'AbortError');
-    throw new AiError(aborted ? 'timeout' : 'network', null, techLine(aborted ? 'Zeitüberschreitung' : e instanceof Error ? `${e.name}: ${e.message}` : String(e), url, key));
+    throw new AiError(aborted ? 'timeout' : 'network', null, techLine(aborted ? 'Timeout' : e instanceof Error ? `${e.name}: ${e.message}` : String(e), url, key));
   } finally {
     clearTimeout(timer);
   }
@@ -125,7 +125,7 @@ const request = async (fetchFn: typeof fetch, url: string, init: RequestInit, ke
   try {
     return JSON.parse(text) as unknown;
   } catch {
-    throw new AiError('invalid', null, techLine(`HTTP ${res.status}, keine lesbare Antwort`, url, key));
+    throw new AiError('invalid', null, techLine(`HTTP ${res.status}, no readable answer`, url, key));
   }
 };
 

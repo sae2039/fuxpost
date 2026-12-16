@@ -1,4 +1,5 @@
 /** @file workDrafts.ts — Services around letters in progress: save, delete, bring a sent letter back as a draft, write again with the AI, change tone (K5, K6, K8). */
+import { UserError } from '../domain/userError';
 import type { DraftContent } from '../domain/types';
 import type { Tone } from '../domain/tone';
 import type { WorkDraft } from '../data/letterRepository';
@@ -6,10 +7,10 @@ import { reviseLetterWithAi, writeLetterWithAi } from './letterWriter';
 import type { ServiceDeps } from './deps';
 
 /** Thrown when a letter has no stored AI request and so cannot be generated again. */
-class CannotRegenerate extends Error {
+class CannotRegenerate extends UserError {
   /** Creates the error with a user-facing message. */
   constructor() {
-    super('Dieser Brief kann nicht neu erzeugt werden.');
+    super('error.cannotRegenerate');
     this.name = 'CannotRegenerate';
   }
 }

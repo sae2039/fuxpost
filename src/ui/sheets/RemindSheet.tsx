@@ -14,7 +14,7 @@ import { Chip } from '../components/Chip';
 import { SwitchRow } from '../components/Switch';
 import { BodyText } from '../components/Screen';
 import { useLetter, useNow } from '../hooks';
-import { useT } from '../i18n';
+import { useLanguage, useT } from '../i18n';
 
 const REMINDER_HOUR = 8;
 const SLOTS: { key: keyof ReminderDefaults; label: MessageKey; offset: number }[] = [
@@ -34,6 +34,7 @@ const QUICK: { kind: QuickReminderKind; label: MessageKey }[] = [
  */
 export const RemindSheet = ({ letterId }: { letterId: string }) => {
   const t = useT();
+  const lang = useLanguage();
   const now = useNow();
   const letter = useLetter(letterId);
   const defaults = useApp((s) => s.settings.defaultReminders);
@@ -46,7 +47,7 @@ export const RemindSheet = ({ letterId }: { letterId: string }) => {
   /** Schedules the switched-on reminders. */
   const save = async () => {
     close();
-    await run((d) => setReminders(d, letterId, opts), (slots) => (slots.length > 0 ? `${slots.length} Erinnerung${slots.length === 1 ? '' : 'en'} gesetzt` : 'Keine Erinnerung mehr möglich – die Termine liegen in der Vergangenheit'));
+    await run((d) => setReminders(d, letterId, opts), (slots) => (slots.length === 0 ? t('toast.noMoreReminders') : slots.length === 1 ? t('toast.remindersSetOne') : t('toast.remindersSetMany', { n: slots.length })));
   };
 
   /**
@@ -55,7 +56,7 @@ export const RemindSheet = ({ letterId }: { letterId: string }) => {
    */
   const quick = async (kind: QuickReminderKind) => {
     close();
-    await run((d) => setQuickReminder(d, letterId, kind), 'Erinnerung gesetzt');
+    await run((d) => setQuickReminder(d, letterId, kind), t('toast.reminderSet'));
   };
 
   if (!due) {
@@ -79,7 +80,7 @@ export const RemindSheet = ({ letterId }: { letterId: string }) => {
           <SwitchRow
             key={s.key}
             label={t(s.label)}
-            detail={past ? `${weekdayShort(at)}, ${formatGermanShort(at)} · ${t('remind.past')}` : `${weekdayShort(at)}, ${formatGermanShort(at)} · 08:00`}
+            detail={past ? `${weekdayShort(at, lang)}, ${formatGermanShort(at)} · ${t('remind.past')}` : `${weekdayShort(at, lang)}, ${formatGermanShort(at)} · 08:00`}
             value={opts[s.key] && !past}
             disabled={past}
             onChange={(v) => setOpts({ ...opts, [s.key]: v })}

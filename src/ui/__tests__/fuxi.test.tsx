@@ -3,7 +3,11 @@ import fs from 'fs';
 import path from 'path';
 import { render, screen } from '@testing-library/react-native';
 import { Fuxi } from '../icons/Fuxi';
-import { FUXI_GALLERY, FUXI_LABEL, FUXI_MOODS, fuxiSvg, appIconSvg } from '../icons/fuxiArt';
+import { FUXI_GALLERY, FUXI_LABEL_KEY, FUXI_MOODS, fuxiSvg, appIconSvg } from '../icons/fuxiArt';
+import { translate } from '../../i18n/translate';
+import { AppProvider } from '../../state/AppContext';
+import { createAppStore } from '../../state/appStore';
+import { createTestDependencies } from '../../state/testing/testAppDeps';
 
 const ROOT = path.resolve(__dirname, '../../..');
 
@@ -19,11 +23,12 @@ const pngSize = (file: string): { w: number; h: number } => {
 
 describe('Fuxi moods', () => {
   it.each([...FUXI_MOODS, 'guard', 'sad'] as const)('stimmung_%s_hat_eigenes_label', async (mood) => {
-    await render(<Fuxi mood={mood} />);
-    expect(screen.getByLabelText(FUXI_LABEL[mood])).toBeTruthy();
+    const deps = await createTestDependencies();
+    await render(<AppProvider store={createAppStore(deps)} deps={deps}><Fuxi mood={mood} /></AppProvider>);
+    expect(screen.getByLabelText(translate('de', FUXI_LABEL_KEY[mood]))).toBeTruthy();
   });
   it('labels_sind_verschieden', () => {
-    expect(new Set(FUXI_MOODS.map((m) => FUXI_LABEL[m])).size).toBe(15);
+    expect(new Set(FUXI_MOODS.map((m) => translate('de', FUXI_LABEL_KEY[m]))).size).toBe(15);
   });
 });
 
@@ -41,7 +46,7 @@ describe('Fuxi SVG art', () => {
   it('app_icon_ist_svg_mit_und_ohne_hintergrund', () => {
     expect(appIconSvg({ background: true, scale: 0.7 })).toContain('<rect width="1024"');
     expect(appIconSvg({ background: false, scale: 0.6 })).not.toContain('<rect width="1024"');
-    expect(fuxiSvg('hero')).toContain('aria-label="Fuxi bringt deinen Brief"');
+    expect(fuxiSvg('hero', 'pure', 'Fuxi bringt deinen Brief')).toContain('aria-label="Fuxi bringt deinen Brief"');
   });
 });
 

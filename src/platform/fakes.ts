@@ -74,10 +74,12 @@ export class FakeBiometrics implements BiometricsPort {
   succeeds = false;
   /** How often the system prompt was asked for. */
   calls = 0;
+  /** Texts the system prompt was asked to show. */
+  prompts: string[] = [];
   /** Returns the preset availability. */
   async isAvailable(): Promise<boolean> { return this.available; }
   /** Returns the preset authentication result. */
-  async authenticate(): Promise<boolean> { this.calls += 1; return this.succeeds; }
+  async authenticate(prompt: string): Promise<boolean> { this.calls += 1; this.prompts.push(prompt); return this.succeeds; }
 }
 
 /** Output port that records print, PDF, share and mail calls. */

@@ -1,17 +1,21 @@
 /** @file reminderService.ts — Schedules and cancels local deadline reminders and logs them in the timeline (spec H4). */
+import { UserError } from '../domain/userError';
 import type { ReminderDefaults } from '../domain/types';
 import { calcDueDate } from '../domain/dueDate';
 import { reminderSlots, quickReminder, pushText, type QuickReminderKind } from '../domain/reminders';
 import { formatGerman, formatGermanShort } from '../domain/dates';
 import { logEvent, requireLetter, type ServiceDeps } from './deps';
+import { encodeEvent } from '../domain/eventText';
+import { translate } from '../i18n/translate';
+import { resolveLanguage } from '../i18n/languages';
 
 const NOTIFICATION_TITLE = 'Fuxpost';
 
 /** Thrown when the user refused notifications. */
-export class NotificationPermissionDenied extends Error {
+export class NotificationPermissionDenied extends UserError {
   /** Creates the error with a user-facing message. */
   constructor() {
-    super('Mitteilungen sind nicht erlaubt.');
+    super('error.notificationsDenied');
     this.name = 'NotificationPermissionDenied';
   }
 }
@@ -53,8 +57,8 @@ export const setReminders = async (deps: ServiceDeps, letterId: string, opts: Re
   await cancelReminders(deps, letterId);
   const settings = await deps.repo.getSettings();
   const slots = due ? reminderSlots(due, opts, deps.clock.now()) : [];
-  for (const at of slots) await scheduleOne(deps, letterId, at, pushText(letter, due as Date, at, settings.hideAmountsOnLockScreen));
-  await logEvent(deps, letterId, 'reminder', `Erinnerungen aktiv: ${slots.map(formatGermanShort).join(', ') || 'keine'}`);
+  for (const at of slots) await scheduleOne(deps, letterId, at, pushText(letter, due as Date, at, settings.hideAmountsOnLockScreen, resolveLanguage(settings.language, deps.locale)));
+  await logEvent(deps, letterId, 'reminder', slots.length > 0 ? encodeEvent('event.reminderActive', { dates: slots.map(formatGermanShort).join(', ') }) : encodeEvent('event.reminderNone'));
   return slots;
 };
 
@@ -66,7 +70,7 @@ export const setQuickReminder = async (deps: ServiceDeps, letterId: string, kind
   const letter = await requireLetter(deps, letterId);
   await ensurePermission(deps);
   const at = quickReminder(kind, deps.clock.now());
-  await scheduleOne(deps, letterId, at, `Erinnerung: ${letter.title}`);
-  await logEvent(deps, letterId, 'reminder', `Erinnerung gesetzt für ${formatGerman(at)}`);
+  await scheduleOne(deps, letterId, at, translate(resolveLanguage((await deps.repo.getSettings()).language, deps.locale), 'push.reminder', { title: letter.title }));
+  await logEvent(deps, letterId, 'reminder', encodeEvent('event.reminderSet', { date: formatGerman(at) }));
   return at;
 };

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useApp } from '../../state/AppContext';
-import { detectTemplate, NEW_TEMPLATE_FIELDS, NEW_TEMPLATE_LABEL, NEUTRALITY_NOTE, type NewTemplate } from '../../domain/templates';
+import { detectTemplate, NEW_LETTER_EXAMPLES, NEW_TEMPLATE_FIELDS, NEW_TEMPLATE_KEY, NEUTRALITY_KEY, type NewTemplate } from '../../domain/templates';
 import { writeLetterWithAi } from '../../services/letterWriter';
 import type { Tone } from '../../domain/tone';
 import type { DraftContent } from '../../domain/types';
@@ -18,8 +18,6 @@ import { TextField } from '../components/TextField';
 import { useOpenEditor } from '../hooks';
 import { useRootNavigation } from '../navigation/rootNavigation';
 import { useT } from '../i18n';
-
-const EXAMPLES = ['Handyvertrag kündigen', 'Vermieter: Heizung kaputt', 'Neue Adresse mitteilen', 'Vollmacht zum Abholen', 'Fristwahrender Widerspruch'];
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NewLetter'>;
 
@@ -94,12 +92,14 @@ const OwnLetter = ({ draft, setDraft }: { draft: DraftContent; setDraft: (d: Dra
 const AiLetterForm = ({ description, setDescription, next }: { description: string; setDescription: (d: string) => void; next: () => void }) => {
   const t = useT();
   const [tone, setTone] = useState<Tone | null>(null);
+  // A tapped example is kept in German (AI request, template detection) but shown in the language of the app until the user edits it.
+  const example = NEW_LETTER_EXAMPLES.find((ex) => ex.german === description);
   return (
     <>
-      <TextField label={t('newLetter.what')} value={description} onChangeText={setDescription} multiline placeholder={t('newLetter.placeholder')} />
+      <TextField label={t('newLetter.what')} value={example ? t(example.key) : description} onChangeText={setDescription} multiline placeholder={t('newLetter.placeholder')} />
       <SmallText>{t('newLetter.examples')}</SmallText>
       <View style={styles.chips}>
-        {EXAMPLES.map((ex) => <Chip key={ex} label={ex} selected={description === ex} onPress={() => setDescription(ex)} />)}
+        {NEW_LETTER_EXAMPLES.map((ex) => <Chip key={ex.german} label={t(ex.key)} selected={description === ex.german} onPress={() => setDescription(ex.german)} />)}
       </View>
       <SmallText>{t('newLetter.aiHint')}</SmallText>
       <SmallText>{t('newLetter.tone')}</SmallText>
@@ -145,13 +145,13 @@ export const NewLetterScreen = ({ route, navigation }: Props) => {
       {!template && mode === 'ai' ? <AiLetterForm description={description} setDescription={setDescription} next={next} /> : null}
       {template ? (
         <>
-          <SmallText>{t('newLetter.detected', { name: NEW_TEMPLATE_LABEL[template] })}</SmallText>
+          <SmallText>{t('newLetter.detected', { name: t(NEW_TEMPLATE_KEY[template]) })}</SmallText>
           <SectionTitle>{t('newLetter.fieldsLeft', { n: NEW_TEMPLATE_FIELDS[template].length })}</SectionTitle>
           {NEW_TEMPLATE_FIELDS[template].map((f) => (
-            <TextField key={f.id} label={f.label} fixedLtr={f.fixedLtr} value={answers[f.id] ?? ''} onChangeText={(v) => setAnswers({ ...answers, [f.id]: v })} />
+            <TextField key={f.id} label={t(f.labelKey)} fixedLtr={f.fixedLtr} value={f.defaultKey && answers[f.id] === f.defaultValue ? t(f.defaultKey) : (answers[f.id] ?? '')} onChangeText={(v) => setAnswers({ ...answers, [f.id]: v })} />
           ))}
           <Button label={t('newLetter.write')} icon="write" onPress={() => openEditor({ kind: 'new', template, description, answers })} />
-          <SmallText>{NEUTRALITY_NOTE}</SmallText>
+          <SmallText>{t(NEUTRALITY_KEY)}</SmallText>
         </>
       ) : null}
     </Screen>

@@ -2,7 +2,8 @@
 import React from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
 import type { TrafficLight } from '../../domain/types';
-import { TRAFFIC_LIGHT_LABEL } from '../../domain/trafficLight';
+import { TRAFFIC_LIGHT_KEY } from '../../domain/trafficLight';
+import { useT } from '../i18n';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 
@@ -12,10 +13,12 @@ import { TYPE } from '../theme/tokens';
  */
 export const TrafficLightChip = ({ light, onPress }: { light: TrafficLight; onPress: () => void }) => {
   const t = useTheme().traffic[light];
+  const tr = useT();
+  const word = tr(TRAFFIC_LIGHT_KEY[light]);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Ampel: ${TRAFFIC_LIGHT_LABEL[light]}`} accessibilityHint="Tippen ändert die Ampel" style={[styles.chip, { backgroundColor: t.bg }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={tr('traffic.label', { label: word })} accessibilityHint={tr('traffic.hint')} style={[styles.chip, { backgroundColor: t.bg }]}>
       <View style={[styles.dot, { backgroundColor: t.dot }]} />
-      <Text style={[styles.label, { color: t.fg }]}>{TRAFFIC_LIGHT_LABEL[light]}</Text>
+      <Text style={[styles.label, { color: t.fg }]}>{word}</Text>
     </Pressable>
   );
 };

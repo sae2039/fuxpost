@@ -4,6 +4,7 @@ import { View, StyleSheet, type GestureResponderEvent, type LayoutChangeEvent } 
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../theme/useTheme';
 import { Button } from './Button';
+import { useT } from '../i18n';
 
 /** Width and height of the signature box used by the DIN 5008 letter. */
 export const SIGNATURE_BOX = { width: 310, height: 110 };
@@ -27,6 +28,7 @@ export const strokesToPath = (strokes: Stroke[]): string =>
  */
 export const SignaturePad = ({ onSave }: { onSave: (path: string) => void }) => {
   const c = useTheme();
+  const t = useT();
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [width, setWidth] = useState(0);
   const scale = width > 0 ? SIGNATURE_BOX.width / width : 1;
@@ -41,7 +43,7 @@ export const SignaturePad = ({ onSave }: { onSave: (path: string) => void }) => 
     <View style={styles.wrap}>
       <View
         testID="signature-pad"
-        accessibilityLabel="Unterschriftsfeld"
+        accessibilityLabel={t('sig.field')}
         onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
@@ -54,8 +56,8 @@ export const SignaturePad = ({ onSave }: { onSave: (path: string) => void }) => 
         </Svg>
       </View>
       <View style={styles.buttons}>
-        <Button grow label="Löschen" variant="ghost" icon="trash" onPress={() => setStrokes([])} />
-        <Button grow label="Übernehmen" icon="check" disabled={strokes.length === 0} onPress={() => onSave(strokesToPath(strokes))} />
+        <Button grow label={t('common.delete')} variant="ghost" icon="trash" onPress={() => setStrokes([])} />
+        <Button grow label={t('common.apply')} icon="check" disabled={strokes.length === 0} onPress={() => onSave(strokesToPath(strokes))} />
       </View>
     </View>
   );

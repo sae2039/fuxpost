@@ -49,9 +49,9 @@ export const expoBiometrics: BiometricsPort = {
   async isAvailable() {
     return (await LocalAuthentication.getEnrolledLevelAsync()) !== LocalAuthentication.SecurityLevel.NONE;
   },
-  /** Shows the system prompt (the device lock is the fallback). */
-  async authenticate() {
-    return (await LocalAuthentication.authenticateAsync({ promptMessage: 'Fuxpost entsperren' })).success;
+  /** Shows the system prompt with the given text (the device lock is the fallback). */
+  async authenticate(prompt: string) {
+    return (await LocalAuthentication.authenticateAsync({ promptMessage: prompt })).success;
   },
 };
 

@@ -3,30 +3,31 @@ import { useApp, useDeps } from '../state/AppContext';
 import type { Letter, LetterStatus, Sender } from '../domain/types';
 import { hasSenderData, type DraftSource } from './draftSource';
 import { useRootNavigation } from './navigation/rootNavigation';
+import type { MessageKey } from '../i18n/translate';
 
-/** German status words used in lists and the sender sheet. */
-export const STATUS_LABEL: Record<LetterStatus, string> = {
-  open: 'Offen',
-  in_progress: 'In Arbeit',
-  done: 'Erledigt',
-  waiting_for_connection: 'Wartet auf Verbindung',
+/** Message keys of the status words used in lists and the sender sheet. */
+export const STATUS_LABEL_KEY: Record<LetterStatus, MessageKey> = {
+  open: 'archive.openOnly',
+  in_progress: 'status.inProgress',
+  done: 'letter.done',
+  waiting_for_connection: 'status.waiting',
 };
 
-/** German words for the meaning of an amount (spec H6). */
-export const AMOUNT_KIND_LABEL: Record<Letter['amountKind'], string> = {
-  to_pay: 'Zu zahlen',
-  refund: 'Erstattung',
-  installment_info: 'Rate (nur Info)',
-  threatened: 'Angedroht',
-  none: 'Kein Betrag',
+/** Message keys of the meaning of an amount (spec H6). */
+export const AMOUNT_KIND_LABEL_KEY: Record<Letter['amountKind'], MessageKey> = {
+  to_pay: 'amountKind.toPay',
+  refund: 'amountKind.refund',
+  installment_info: 'amountKind.installmentInfo',
+  threatened: 'amountKind.threatened',
+  none: 'letter.noAmount',
 };
 
-/** German words for the payment way (spec H6). */
-export const PAYMENT_METHOD_LABEL: Record<Letter['paymentMethod'], string> = {
-  transfer: 'Überweisung',
-  direct_debit: 'Lastschrift',
-  already_paid: 'Schon bezahlt',
-  none: 'Keine Zahlung',
+/** Message keys of the payment way (spec H6). */
+export const PAYMENT_METHOD_LABEL_KEY: Record<Letter['paymentMethod'], MessageKey> = {
+  transfer: 'letter.transfer',
+  direct_debit: 'payment.directDebit',
+  already_paid: 'payment.alreadyPaid',
+  none: 'payment.none',
 };
 
 /**

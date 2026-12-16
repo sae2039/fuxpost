@@ -13,7 +13,9 @@ import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
-import { AMOUNT_KIND_LABEL, PAYMENT_METHOD_LABEL, useLetter } from '../hooks';
+import { AMOUNT_KIND_LABEL_KEY, PAYMENT_METHOD_LABEL_KEY, useLetter } from '../hooks';
+import { useT } from '../i18n';
+import type { MessageKey } from '../../i18n/translate';
 
 const KINDS: AmountKind[] = ['to_pay', 'refund', 'installment_info', 'threatened'];
 const METHODS: PaymentMethod[] = ['transfer', 'direct_debit', 'already_paid'];
@@ -53,11 +55,11 @@ type FactsInput = { due: string; amount: string; kind: AmountKind; method: Payme
  * Turns the typed inputs into the facts to store, or a user-facing error.
  * @param input Raw field values and chip choices.
  */
-const toFacts = ({ due, amount, kind, method }: FactsInput): { error: string } | { facts: Parameters<typeof editFacts>[2] } => {
+const toFacts = ({ due, amount, kind, method }: FactsInput): { error: MessageKey } | { facts: Parameters<typeof editFacts>[2] } => {
   const dueIso = optional(due, parseGermanDate);
-  if (dueIso === undefined) return { error: 'Bitte ein gültiges Datum eingeben (TT.MM.JJJJ).' };
+  if (dueIso === undefined) return { error: 'letter.badDate' };
   const value = optional(amount, parseGermanAmount);
-  if (value === undefined) return { error: 'Bitte einen gültigen Betrag eingeben, z. B. 187,00.' };
+  if (value === undefined) return { error: 'editFacts.badAmount' };
   if (value === null) return { facts: { dueDate: dueIso, amountValue: null, amountKind: 'none', paymentMethod: 'none' } };
   const paysSomething = kind === 'to_pay' || kind === 'threatened';
   return { facts: { dueDate: dueIso, amountValue: value, amountKind: kind, paymentMethod: paysSomething ? method : 'none' } };
@@ -87,6 +89,7 @@ const Quote = ({ text }: { text: string | null }) => {
  */
 export const EditFactsSheet = ({ letterId }: { letterId: string }) => {
   const c = useTheme();
+  const t = useT();
   const letter = useLetter(letterId);
   const run = useApp((s) => s.run);
   const close = useApp((s) => s.closeSheet);
@@ -94,7 +97,7 @@ export const EditFactsSheet = ({ letterId }: { letterId: string }) => {
   const [amount, setAmount] = useState(amountInput(letter?.amountValue ?? null));
   const [kind, setKind] = useState<AmountKind>(() => initialKind(letter));
   const [method, setMethod] = useState<PaymentMethod>(() => initialMethod(letter));
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<MessageKey | null>(null);
   if (!letter) return null;
 
   /** Validates the inputs and stores them. */
@@ -102,31 +105,31 @@ export const EditFactsSheet = ({ letterId }: { letterId: string }) => {
     const result = toFacts({ due, amount, kind, method });
     if ('error' in result) { setError(result.error); return; }
     close();
-    await run((d) => editFacts(d, letterId, result.facts), 'Gespeichert und als geprüft markiert');
+    await run((d) => editFacts(d, letterId, result.facts), t('toast.savedChecked'));
   };
 
   const inputStyle = [styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.card }];
   return (
-    <BottomSheet title="Frist und Betrag prüfen" fuxi="deadline" onClose={close} testID="sheet-edit-facts">
-      <Text style={[styles.label, { color: c.muted }]}>Frist</Text>
+    <BottomSheet title={t('editFacts.title')} fuxi="deadline" onClose={close} testID="sheet-edit-facts">
+      <Text style={[styles.label, { color: c.muted }]}>{t('letter.deadline')}</Text>
       <Quote text={letter.dueSource} />
-      <RevealTextInput value={due} onChangeText={setDue} placeholder="TT.MM.JJJJ" placeholderTextColor={c.muted} accessibilityLabel="Fristdatum" keyboardType="numbers-and-punctuation" style={inputStyle} />
-      <View style={styles.chips}><Chip label="Keine Frist" selected={!due.trim()} onPress={() => setDue('')} /></View>
+      <RevealTextInput value={due} onChangeText={setDue} placeholder="TT.MM.JJJJ" placeholderTextColor={c.muted} accessibilityLabel={t('editFacts.deadlineDate')} keyboardType="numbers-and-punctuation" style={inputStyle} />
+      <View style={styles.chips}><Chip label={t('letter.noDeadline')} selected={!due.trim()} onPress={() => setDue('')} /></View>
 
-      <Text style={[styles.label, { color: c.muted }]}>Betrag in € (leer = kein Betrag)</Text>
+      <Text style={[styles.label, { color: c.muted }]}>{t('editFacts.amountLabel')}</Text>
       <Quote text={letter.amountSource} />
-      <RevealTextInput value={amount} onChangeText={setAmount} placeholder="0,00" placeholderTextColor={c.muted} accessibilityLabel="Betrag" keyboardType="decimal-pad" style={inputStyle} />
-      <Text style={[styles.label, { color: c.muted }]}>Was bedeutet der Betrag?</Text>
+      <RevealTextInput value={amount} onChangeText={setAmount} placeholder="0,00" placeholderTextColor={c.muted} accessibilityLabel={t('letter.amount')} keyboardType="decimal-pad" style={inputStyle} />
+      <Text style={[styles.label, { color: c.muted }]}>{t('editFacts.meaning')}</Text>
       <View style={styles.chips}>
-        {KINDS.map((k) => <Chip key={k} label={AMOUNT_KIND_LABEL[k]} selected={kind === k} onPress={() => setKind(k)} />)}
+        {KINDS.map((k) => <Chip key={k} label={t(AMOUNT_KIND_LABEL_KEY[k])} selected={kind === k} onPress={() => setKind(k)} />)}
       </View>
-      <Text style={[styles.label, { color: c.muted }]}>Wie wird bezahlt?</Text>
+      <Text style={[styles.label, { color: c.muted }]}>{t('editFacts.howPaid')}</Text>
       <View style={styles.chips}>
-        {METHODS.map((m) => <Chip key={m} label={PAYMENT_METHOD_LABEL[m]} selected={method === m} onPress={() => setMethod(m)} />)}
+        {METHODS.map((m) => <Chip key={m} label={t(PAYMENT_METHOD_LABEL_KEY[m])} selected={method === m} onPress={() => setMethod(m)} />)}
       </View>
 
-      {error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{error}</Text> : null}
-      <Button label="Speichern" onPress={() => void save()} />
+      {error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{t(error)}</Text> : null}
+      <Button label={t('common.save')} onPress={() => void save()} />
     </BottomSheet>
   );
 };

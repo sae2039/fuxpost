@@ -5,6 +5,12 @@ import type { Language } from './languages';
 /** Every text key of the app (German is the source). */
 export type MessageKey = keyof typeof de;
 
+/**
+ * Tells whether a text is a message key.
+ * @param k Text to test.
+ */
+export const isMessageKey = (k: string): k is MessageKey => k in de;
+
 /** A complete set of texts for one language. */
 export type Dictionary = Record<MessageKey, string>;
 

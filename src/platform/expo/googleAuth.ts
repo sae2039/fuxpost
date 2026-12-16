@@ -73,7 +73,7 @@ export const googleAuth: GoogleAuth = {
     return guarded(async () => {
       if (!GoogleSignin.getCurrentUser()) {
         const silent = await GoogleSignin.signInSilently();
-        if (silent.type !== 'success') throw new Error('Bitte in Fuxpost erneut bei Google anmelden.');
+        if (silent.type !== 'success') throw new UserError('error.googleSignInAgain');
       }
       cachedToken = (await GoogleSignin.getTokens()).accessToken;
       return cachedToken;

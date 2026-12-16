@@ -7,6 +7,7 @@ import { Button } from '../components/Button';
 import { BodyText } from '../components/Screen';
 import { TextField } from '../components/TextField';
 import { useTheme } from '../theme/useTheme';
+import { useT } from '../i18n';
 import { TYPE } from '../theme/tokens';
 import { hasSenderData } from '../draftSource';
 
@@ -16,6 +17,7 @@ import { hasSenderData } from '../draftSource';
  */
 export const SenderProfileSheet = ({ onDone }: { onDone: () => void }) => {
   const c = useTheme();
+  const t = useT();
   const profile = useApp((s) => s.settings.profile);
   const updateSettings = useApp((s) => s.updateSettings);
   const close = useApp((s) => s.closeSheet);
@@ -31,13 +33,13 @@ export const SenderProfileSheet = ({ onDone }: { onDone: () => void }) => {
   };
 
   return (
-    <BottomSheet title="Dein Absender für den Brief (einmalig)" fuxi="reply" onClose={close} testID="sheet-sender-profile">
-      <BodyText muted>Fuxi setzt diese Angaben oben in deinen Brief. Du fragst das nur einmal – ändern kannst du es im Profil.</BodyText>
-      <TextField label="Dein Name" value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} autoComplete="name" />
-      <TextField label="Straße und Hausnummer" value={form.street} onChangeText={(v) => setForm({ ...form, street: v })} autoComplete="street-address" />
-      <TextField label="PLZ und Ort" value={form.city} onChangeText={(v) => setForm({ ...form, city: v })} autoComplete="postal-address-locality" />
-      {error ? <Text style={[styles.error, { color: c.traffic.red.fg }]}>Bitte Name, Straße und Ort ausfüllen.</Text> : null}
-      <Button label="Speichern und weiter" onPress={() => void save()} />
+    <BottomSheet title={t('senderProfile.title')} fuxi="reply" onClose={close} testID="sheet-sender-profile">
+      <BodyText muted>{t('senderProfile.text')}</BodyText>
+      <TextField label={t('senderProfile.name')} value={form.name} onChangeText={(v) => setForm({ ...form, name: v })} autoComplete="name" />
+      <TextField label={t('profile.street')} value={form.street} onChangeText={(v) => setForm({ ...form, street: v })} autoComplete="street-address" />
+      <TextField label={t('profile.city')} value={form.city} onChangeText={(v) => setForm({ ...form, city: v })} autoComplete="postal-address-locality" />
+      {error ? <Text style={[styles.error, { color: c.traffic.red.fg }]}>{t('senderProfile.missing')}</Text> : null}
+      <Button label={t('senderProfile.saveNext')} onPress={() => void save()} />
     </BottomSheet>
   );
 };

@@ -2,7 +2,7 @@
 import React from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useApp } from '../../state/AppContext';
-import { SEND_WAY_LABEL } from '../../services/sendService';
+import { SEND_WAY_KEY } from '../../services/sendService';
 import { deleteSentLetter, reopenSentAsDraft } from '../../services/workDrafts';
 import { DeleteButton } from '../components/DeleteButton';
 import { formatGerman, formatTime } from '../../domain/dates';
@@ -44,7 +44,7 @@ export const SentLetterScreen = ({ route, navigation }: Props) => {
 
   return (
     <Screen testID="screen-sent-letter" title={record.subject || t('sentLetter.title')} onBack={() => navigation.goBack()} fuxi="archive">
-      <SmallText>{`${t('sentLetter.meta', { to: record.to, date: `${formatGerman(at)} · ${formatTime(at)}` })}\n${SEND_WAY_LABEL[record.way]}`}</SmallText>
+      <SmallText>{`${t('sentLetter.meta', { to: record.to, date: `${formatGerman(at)} · ${formatTime(at)}` })}\n${t(SEND_WAY_KEY[record.way])}`}</SmallText>
       <LetterPreview
         layout={record.layout}
         draft={{ to: record.to, subject: record.subject, body: record.body }}
@@ -56,8 +56,8 @@ export const SentLetterScreen = ({ route, navigation }: Props) => {
       />
       <ChatThread entries={thread} currentId={record.id} onOpen={(e) => (e.kind === 'sent' ? nav.openSentLetter(e.id) : nav.openLetter(e.id))} />
       {letter ? <Button label={t('sent.toLetter')} variant="secondary" onPress={() => nav.openLetter(letter.id)} /> : null}
-      <Button label="Als Entwurf bearbeiten" icon="write" variant="secondary" onPress={() => void editAgain()} />
-      <DeleteButton label="Löschen" question="Diesen gesendeten Brief endgültig aus dem Protokoll löschen?" onConfirm={() => void run((d) => deleteSentLetter(d, record.id)).then(() => navigation.goBack())} />
+      <Button label={t('sentLetter.editAsDraft')} icon="write" variant="secondary" onPress={() => void editAgain()} />
+      <DeleteButton label={t('common.delete')} question={t('sentLetter.deleteQ')} onConfirm={() => void run((d) => deleteSentLetter(d, record.id)).then(() => navigation.goBack())} />
     </Screen>
   );
 };

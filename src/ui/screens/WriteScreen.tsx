@@ -6,7 +6,7 @@ import { DeleteButton } from '../components/DeleteButton';
 import { useOpenEditor } from '../hooks';
 import { formatGerman } from '../../domain/dates';
 import { sortTodo } from '../../domain/todaySort';
-import { START_TEMPLATES, NEW_TEMPLATE_LABEL, NEUTRALITY_NOTE } from '../../domain/templates';
+import { START_TEMPLATES, NEW_TEMPLATE_KEY, NEUTRALITY_KEY } from '../../domain/templates';
 import { Screen, SectionTitle, SmallText } from '../components/Screen';
 import { Button } from '../components/Button';
 import { ListRow } from '../components/ListRow';
@@ -31,14 +31,14 @@ export const WriteScreen = () => {
     <Screen testID="screen-write" title={t('tab.write')} fuxi="reply">
       <Button label={t('write.new')} icon="plus" onPress={() => nav.openNewLetter()} />
 
-      {workDrafts.length > 0 ? <SectionTitle>Meine Entwürfe</SectionTitle> : null}
+      {workDrafts.length > 0 ? <SectionTitle>{t('write.myDrafts')}</SectionTitle> : null}
       {workDrafts.map((d) => (
         <React.Fragment key={d.id}>
-          <ListRow icon="write" title={d.content.subject || 'Ohne Betreff'} subtitle={`Geändert am ${formatGerman(new Date(d.updatedAt))}`} onPress={() => openEditor(d.source, d.id)} />
+          <ListRow icon="write" title={d.content.subject || t('draft.noSubject')} subtitle={t('draft.changedOn', { date: formatGerman(new Date(d.updatedAt)) })} onPress={() => openEditor(d.source, d.id)} />
           <DeleteButton
-            label="Entwurf löschen"
-            accessibilityLabel={`Entwurf löschen: ${d.content.subject || 'Ohne Betreff'}`}
-            question="Diesen Entwurf endgültig löschen?"
+            label={t('draft.delete')}
+            accessibilityLabel={t('draft.deleteNamed', { subject: d.content.subject || t('draft.noSubject') })}
+            question={t('draft.deleteQ')}
             onConfirm={() => void run((x) => deleteWorkDraft(x, d.id))}
           />
         </React.Fragment>
@@ -52,9 +52,9 @@ export const WriteScreen = () => {
 
       <SectionTitle>{t('write.templates')}</SectionTitle>
       <TileGrid>
-        {START_TEMPLATES.map((tpl) => <Tile key={tpl} icon="fileText" label={NEW_TEMPLATE_LABEL[tpl]} onPress={() => nav.openNewLetter(tpl)} />)}
+        {START_TEMPLATES.map((tpl) => <Tile key={tpl} icon="fileText" label={t(NEW_TEMPLATE_KEY[tpl])} onPress={() => nav.openNewLetter(tpl)} />)}
       </TileGrid>
-      <SmallText>{NEUTRALITY_NOTE}</SmallText>
+      <SmallText>{t(NEUTRALITY_KEY)}</SmallText>
     </Screen>
   );
 };

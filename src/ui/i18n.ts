@@ -3,9 +3,9 @@ import { useCallback } from 'react';
 import { useApp, useDeps } from '../state/AppContext';
 import { contentDirection } from '../domain/letterDirection';
 import { isRtl, resolveExplanationLanguage, resolveLanguage, type Language } from '../i18n/languages';
-import { translate, type MessageKey, type MessageVars } from '../i18n/translate';
+import { isMessageKey, translate, type MessageKey, type MessageVars } from '../i18n/translate';
+import { decodeEvent } from '../domain/eventText';
 import { UserError } from '../domain/userError';
-import { de } from '../i18n/de';
 import '../i18n';
 
 /** Translate function of the active language. */
@@ -69,12 +69,6 @@ export const useInputDirection = (value: string, options: { fixedLtr?: boolean; 
 };
 
 /**
- * Tells whether a string is a known message key.
- * @param k Candidate key.
- */
-const isMessageKey = (k: string): k is MessageKey => k in de;
-
-/**
  * Returns a function that names a folder in the active language; own folders keep their name.
  */
 export const useFolderLabel = (): ((folder: string) => string) => {
@@ -86,11 +80,11 @@ export const useFolderLabel = (): ((folder: string) => string) => {
 };
 
 /**
- * Returns a function that shows a stored text: a message key is translated, older plain texts stay as they are.
+ * Returns a function that shows a stored text: a message key (with its values) is translated, older plain texts stay as they are.
  */
 export const useStoredText = (): ((stored: string) => string) => {
-  const t = useT();
-  return (stored) => (isMessageKey(stored) ? t(stored) : stored);
+  const lang = useLanguage();
+  return (stored) => decodeEvent(stored, lang);
 };
 
 /**

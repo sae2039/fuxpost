@@ -1,6 +1,7 @@
 /** @file dates.ts — Local-date helpers and German date formatting used across the app. */
+import { translate, type MessageKey } from '../i18n/translate';
+import type { Language } from '../i18n/languages';
 
-const WEEKDAYS_SHORT = ['So.', 'Mo.', 'Di.', 'Mi.', 'Do.', 'Fr.', 'Sa.'];
 const MS_PER_DAY = 86_400_000;
 
 /**
@@ -60,10 +61,10 @@ export const formatGerman = (d: Date): string => `${pad2(d.getDate())}.${pad2(d.
 export const formatGermanShort = (d: Date): string => `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.`;
 
 /**
- * Returns the short German weekday ("Mi.").
- * @param d Date.
+ * Returns the short weekday ("Mi." in German).
+ * @param d Date. @param lang Language of the name.
  */
-export const weekdayShort = (d: Date): string => WEEKDAYS_SHORT[d.getDay()];
+export const weekdayShort = (d: Date, lang: Language = 'de'): string => translate(lang, `weekday.${d.getDay()}` as MessageKey);
 
 /**
  * Formats a time as "08:00".
@@ -73,9 +74,9 @@ export const formatTime = (d: Date): string => `${pad2(d.getHours())}:${pad2(d.g
 
 /**
  * Formats a date with weekday as on the letter card ("Mi., 18.11.2026").
- * @param d Date.
+ * @param d Date. @param lang Language of the weekday.
  */
-export const formatWeekdayDate = (d: Date): string => `${weekdayShort(d)}, ${formatGerman(d)}`;
+export const formatWeekdayDate = (d: Date, lang: Language = 'de'): string => `${weekdayShort(d, lang)}, ${formatGerman(d)}`;
 
 /**
  * Parses a date typed as TT.MM.JJJJ into ISO; returns null for impossible dates.
@@ -90,12 +91,12 @@ export const parseGermanDate = (s: string): string | null => {
 };
 
 /**
- * Describes the remaining days until a deadline in German.
- * @param days Days left (negative = overdue).
+ * Describes the remaining days until a deadline.
+ * @param days Days left (negative = overdue). @param lang Language of the text.
  */
-export const relativeDueText = (days: number): string => {
-  if (days < 0) return `abgelaufen (${Math.abs(days)} T.)`;
-  if (days === 0) return 'heute fällig';
-  if (days === 1) return 'morgen fällig';
-  return `noch ${days} Tage`;
+export const relativeDueText = (days: number, lang: Language = 'de'): string => {
+  if (days < 0) return translate(lang, 'due.overdue', { days: Math.abs(days) });
+  if (days === 0) return translate(lang, 'due.today');
+  if (days === 1) return translate(lang, 'due.tomorrow');
+  return translate(lang, 'due.inDays', { days });
 };

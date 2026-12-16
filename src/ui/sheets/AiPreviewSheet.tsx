@@ -8,6 +8,7 @@ import { BodyText } from '../components/Screen';
 import { PlaceholderText } from '../components/PlaceholderText';
 import { Icon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
+import { useT } from '../i18n';
 
 /**
  * Preview sheet; answers the waiting question exactly once ("Senden" = true, anything else = false).
@@ -15,6 +16,7 @@ import { useTheme } from '../theme/useTheme';
  */
 export const AiPreviewSheet = ({ text, resolve }: { text: string; resolve: (ok: boolean) => void }) => {
   const c = useTheme();
+  const t = useT();
   const close = useApp((s) => s.closeSheet);
   const answered = useRef(false);
 
@@ -27,19 +29,19 @@ export const AiPreviewSheet = ({ text, resolve }: { text: string; resolve: (ok: 
   };
 
   return (
-    <BottomSheet title="So geht dein Brief an die KI" fuxi="help" onClose={() => answer(false)} testID="sheet-aiPreview">
+    <BottomSheet title={t('aiPreview.title')} fuxi="help" onClose={() => answer(false)} testID="sheet-aiPreview">
       <View style={styles.lead}>
         <Icon name="shield" color={c.accentText} />
         <View style={styles.leadText}>
-          <BodyText muted>Die orange markierten Stellen hat Fuxpost auf deinem Handy ersetzt. Die echten Werte verlassen das Gerät nicht und werden danach wieder eingesetzt.</BodyText>
+          <BodyText muted>{t('aiPreview.text')}</BodyText>
         </View>
       </View>
       <View style={[styles.box, { backgroundColor: c.card, borderColor: c.border }]}>
         <PlaceholderText text={text} />
       </View>
-      <BodyText muted>Diese Vorschau siehst du nur beim ersten Brief.</BodyText>
-      <Button label="Senden" icon="send" onPress={() => answer(true)} />
-      <Button label="Nicht senden" variant="ghost" onPress={() => answer(false)} />
+      <BodyText muted>{t('aiPreview.once')}</BodyText>
+      <Button label={t('common.send')} icon="send" onPress={() => answer(true)} />
+      <Button label={t('common.dontSend')} variant="ghost" onPress={() => answer(false)} />
     </BottomSheet>
   );
 };

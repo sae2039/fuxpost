@@ -1,4 +1,5 @@
 /** @file letterDeletion.test.ts — Deleting a letter with replies and images, and changing title, sender and todo (K3, K4, A2, K9). */
+import { decodeEvent } from '../../domain/eventText';
 import { deleteLetter, editLetterDetails } from '../letterActions';
 import { setReminders } from '../reminderService';
 import { createServiceTestDeps } from '../testing/testDeps';
@@ -38,7 +39,7 @@ describe('editLetterDetails', () => {
     expect(l).toMatchObject({ title: 'Neuer Titel', todo: 'Neue Aufgabe' });
     expect((await deps.repo.getSender(l!.senderId))?.name).toBe('Stadtwerke Mettmann');
     const events = await deps.repo.listEvents('a');
-    expect(events[events.length - 1].text).toBe('Angaben geändert');
+    expect(decodeEvent(events[events.length - 1].text, 'de')).toBe('Angaben geändert');
   });
   it('bekannter_absender_wird_wiederverwendet', async () => {
     const deps = await setup();

@@ -11,7 +11,7 @@ import { SwitchRow } from '../components/Switch';
 import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { WebDavFields, type WebDavForm } from '../components/WebDavFields';
-import { useErrorText, useT } from '../i18n';
+import { useErrorText, useStoredText, useT } from '../i18n';
 import { ForgotPinFlow } from './ForgotPinFlow';
 
 const PROVIDERS: { id: BackupProvider; label: 'backup.providerGoogle' | 'backup.providerFolder' | 'backup.providerWebdav' }[] = [
@@ -21,13 +21,13 @@ const PROVIDERS: { id: BackupProvider; label: 'backup.providerGoogle' | 'backup.
 ];
 
 /**
- * German line for the last backup time.
- * @param iso Time of the last backup, or null.
+ * Line for the last backup time.
+ * @param iso Time of the last backup, or null. @param t Translate function.
  */
-const lastBackupText = (iso: string | null): string => {
-  if (!iso) return 'Noch keine Sicherung';
+const lastBackupText = (iso: string | null, t: ReturnType<typeof useT>): string => {
+  if (!iso) return t('backup.none');
   const d = new Date(iso);
-  return `Letzte Sicherung: ${formatGerman(d)}, ${formatTime(d)}`;
+  return t('backup.lastAt', { date: formatGerman(d), time: formatTime(d) });
 };
 
 /** Card with the export button (works with or without the automatic backup). */
@@ -102,7 +102,7 @@ const BackupSetup = () => {
     <>
       <SectionTitle>{t('backup.title')}</SectionTitle>
       <Card>
-        <BodyText muted>Ohne Sicherung sind deine Briefe weg, wenn dein Handy verloren geht oder kaputtgeht. Fuxpost kann alles verschlüsselt sichern – automatisch nach jeder Änderung. Nur du kannst es mit deinem PIN lesen.</BodyText>
+        <BodyText muted>{t('backup.explain')}</BodyText>
         <BodyText>{t('backup.provider')}</BodyText>
         <View style={styles.chips}>
           {PROVIDERS.map((p) => <Chip key={p.id} label={t(p.label)} selected={provider === p.id} onPress={() => { setProvider(p.id); setSetupError(null); }} />)}
@@ -133,6 +133,7 @@ const ChangePin = () => {
 /** Status of the running backup (backup is on). */
 const BackupStatus = () => {
   const t = useT();
+  const storedText = useStoredText();
   const backup = useApp((s) => s.settings.backup);
   const run = useApp((s) => s.run);
   const backupNow = useApp((s) => s.backupNow);
@@ -141,14 +142,14 @@ const BackupStatus = () => {
     <>
       <SectionTitle>{t('backup.title')}</SectionTitle>
       <SwitchRow
-        label="Automatische Sicherung"
-        detail={target === null ? `Google-Konto: ${backup.account ?? ''}` : t('backup.target', { target })}
+        label={t('backup.auto')}
+        detail={target === null ? t('backup.googleAccount', { account: backup.account ?? '' }) : t('backup.target', { target })}
         value
-        onChange={(on) => { if (!on) void run(disableBackup, 'Sicherung ist aus – die Kopie in der Cloud bleibt erhalten'); }}
+        onChange={(on) => { if (!on) void run(disableBackup, t('backup.autoOff')); }}
       />
       <Card>
-        <BodyText muted>{lastBackupText(backup.lastBackupAt)}</BodyText>
-        {backup.lastError ? <ErrorText>{`Fehler: ${backup.lastError}`}</ErrorText> : null}
+        <BodyText muted>{lastBackupText(backup.lastBackupAt, t)}</BodyText>
+        {backup.lastError ? <ErrorText>{t('backup.errorLine', { error: storedText(backup.lastError) })}</ErrorText> : null}
         <Button label={t('backup.now')} variant="secondary" icon="cloud" onPress={() => void backupNow()} />
       </Card>
       <ChangePin />

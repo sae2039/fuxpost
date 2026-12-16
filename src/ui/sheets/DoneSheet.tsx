@@ -2,7 +2,7 @@
 import React from 'react';
 import { useSheetAction } from '../hooks';
 import type { DoneReason } from '../../domain/types';
-import { markDone, DONE_REASON_LABEL } from '../../services/letterActions';
+import { markDone, DONE_REASON_KEY } from '../../services/letterActions';
 import { BottomSheet } from '../components/BottomSheet';
 import { Button } from '../components/Button';
 import { BodyText } from '../components/Screen';
@@ -28,13 +28,13 @@ export const DoneSheet = ({ letterId }: { letterId: string }) => {
    * Marks the letter done with the reason.
    * @param reason Chosen reason.
    */
-  const choose = (reason: DoneReason) => act((d) => markDone(d, letterId, reason), 'Erledigt – Erinnerungen gelöscht');
+  const choose = (reason: DoneReason) => act((d) => markDone(d, letterId, reason), t('toast.doneRemindersDeleted'));
 
   return (
     <BottomSheet title={t('done.title')} fuxi="done" onClose={close} testID="sheet-done">
       <BodyText muted>{t('done.hint')}</BodyText>
       {REASONS.map((r) => (
-        <Button key={r.reason} label={DONE_REASON_LABEL[r.reason]} icon={r.icon} variant="secondary" onPress={() => void choose(r.reason)} />
+        <Button key={r.reason} label={t(DONE_REASON_KEY[r.reason])} icon={r.icon} variant="secondary" onPress={() => void choose(r.reason)} />
       ))}
     </BottomSheet>
   );
