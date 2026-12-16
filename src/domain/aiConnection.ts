@@ -3,7 +3,7 @@ import { isLocalHost, urlHost } from './localHost';
 import type { MessageKey } from '../i18n/translate';
 
 /** Supported provider families; "custom" is any OpenAI-compatible server (Ollama, LM Studio, Azure OpenAI …). */
-export type AiProvider = 'mistral' | 'openai' | 'gemini' | 'anthropic' | 'custom';
+export type AiProvider = 'mistral' | 'openai' | 'gemini' | 'anthropic' | 'custom' | 'groq';
 
 /** The active connection without its key (the key lives only in the Keychain / Keystore). */
 export type AiConnection = { provider: AiProvider; model: string; baseUrl: string | null };
@@ -18,6 +18,8 @@ type ProviderInfo = {
   models: string[];
   baseUrl: string | null;
   keyRequired: boolean;
+  /** Message key of the note for providers whose free tier needs only a free key (limits apply); undefined for the others. */
+  freeTier?: MessageKey;
 };
 
 /** Provider catalogue in the order the assistant lists it. */
@@ -30,6 +32,7 @@ export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
     models: ['mistral-small-latest', 'mistral-medium-latest', 'mistral-large-latest'],
     baseUrl: 'https://api.mistral.ai/v1',
     keyRequired: true,
+    freeTier: 'ai.freeTier.mistral',
   },
   openai: {
     label: 'OpenAI',
@@ -48,6 +51,7 @@ export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
     models: ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.1-flash-lite'],
     baseUrl: null,
     keyRequired: true,
+    freeTier: 'ai.freeTier.gemini',
   },
   anthropic: {
     label: 'Anthropic Claude',
@@ -67,7 +71,23 @@ export const AI_PROVIDERS: Record<AiProvider, ProviderInfo> = {
     baseUrl: null,
     keyRequired: false,
   },
+  groq: {
+    label: 'Groq',
+    hint: 'aiHint.groq',
+    keyUrl: 'https://console.groq.com/keys',
+    defaultModel: 'openai/gpt-oss-20b',
+    models: ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'],
+    baseUrl: 'https://api.groq.com/openai/v1',
+    keyRequired: true,
+    freeTier: 'ai.freeTier.groq',
+  },
 };
+
+/** Providers with a free tier (free key, limits apply), shown first in the assistant. */
+export const FREE_PROVIDERS: AiProvider[] = ['groq', 'gemini', 'mistral'];
+
+/** The other providers, shown below the free ones. */
+export const OTHER_PROVIDERS: AiProvider[] = ['openai', 'anthropic', 'custom'];
 
 /**
  * Checks the connection form; returns the message key of the problem or null when it may be saved.

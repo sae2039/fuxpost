@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Text, View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useApp, useDeps } from '../../state/AppContext';
-import { AI_PROVIDERS, validateConnection, type AiConnection, type AiProvider } from '../../domain/aiConnection';
+import { AI_PROVIDERS, FREE_PROVIDERS, OTHER_PROVIDERS, validateConnection, type AiConnection, type AiProvider } from '../../domain/aiConnection';
 import { ConnectionTestError, saveAiConnection, testAiConnection } from '../../services/aiConnectionService';
 import { listModels } from '../../platform/ai/listModels';
 import { AI_ERROR_MESSAGES, AiError } from '../../platform/ai/aiErrors';
@@ -20,7 +20,7 @@ import type { MessageKey } from '../../i18n/translate';
 import { TYPE } from '../theme/tokens';
 
 /** Providers in the order the assistant lists them. */
-const PROVIDER_ORDER: AiProvider[] = ['mistral', 'openai', 'gemini', 'anthropic', 'custom'];
+const PROVIDER_ORDER: AiProvider[] = [...FREE_PROVIDERS, ...OTHER_PROVIDERS];
 
 /** Brand colour and initial of each hosted provider; an own server gets the server icon. */
 const BRAND: Record<Exclude<AiProvider, 'custom'>, { color: string; initial: string }> = {
@@ -28,6 +28,7 @@ const BRAND: Record<Exclude<AiProvider, 'custom'>, { color: string; initial: str
   openai: { color: '#10A37F', initial: 'O' },
   gemini: { color: '#4285F4', initial: 'G' },
   anthropic: { color: '#D97757', initial: 'A' },
+  groq: { color: '#F55036', initial: 'Q' },
 };
 
 /** Result of "Verbindung testen". */
