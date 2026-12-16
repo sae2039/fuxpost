@@ -163,6 +163,15 @@ const ExplainChips = ({ shown, setMode, letterLabel, nativeLabel }: { shown: Exp
 };
 
 /**
+ * "Explain again in my language" button.
+ * @param props Busy flag, the own language name and the press handler.
+ */
+const ExplainAgainButton = ({ busy, langName, onPress }: { busy: boolean; langName: string; onPress: () => void }) => {
+  const t = useT();
+  return <Button testID="explain-again" label={busy ? t('explain.busy') : t('explain.again', { lang: langName })} variant="secondary" icon="sparkle" disabled={busy} onPress={onPress} />;
+};
+
+/**
  * Explanation in the letter language, in the own language or the original text, plus the original view.
  * @param props Letter.
  */
@@ -184,9 +193,7 @@ export const ExplanationCard = ({ letter }: { letter: Letter }) => {
       <ExplainChips shown={shown} setMode={setMode} letterLabel={sameLanguage ? t('explain.simple') : t('explain.inLanguage', { lang: letterLangName })} nativeLabel={hasNative ? t('explain.inLanguage', { lang: nativeName }) : null} />
       <Text testID="explanation-text" style={[styles.body, styles.explanation, { color: c.text }, contentEdge(shownText, appDirection)]}>{shownText}</Text>
       {shown === 'native' && letter.todoNative ? <BodyText>{t('explain.todo', { todo: letter.todoNative })}</BodyText> : null}
-      {!sameLanguage && !hasNative ? (
-        <Button testID="explain-again" label={busy ? t('explain.busy') : t('explain.again', { lang: nativeName })} variant="secondary" icon="sparkle" disabled={busy} onPress={() => void explainAgain()} />
-      ) : null}
+      {!sameLanguage && !hasNative ? <ExplainAgainButton busy={busy} langName={nativeName} onPress={() => void explainAgain()} /> : null}
       <Button label={t('letter.originalLetter')} variant="secondary" icon="fileText" onPress={() => openSheet({ kind: 'original', letterId: letter.id })} />
     </Card>
   );

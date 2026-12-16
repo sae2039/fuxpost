@@ -16,7 +16,7 @@ import { Chip } from '../components/Chip';
 import { Icon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
-import { useLetter, useOpenEditor, useSender } from '../hooks';
+import { useAiLetter, useLetter, useOpenEditor, useSender } from '../hooks';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Reply'>;
 
@@ -26,22 +26,13 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Reply'>;
  */
 const CustomReply = ({ letter }: { letter: Letter }) => {
   const t = useT();
-  const connected = useApp((s) => Boolean(s.settings.aiConnection));
-  const run = useApp((s) => s.run);
-  const openEditor = useOpenEditor();
   const nav = useRootNavigation();
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [needAi, setNeedAi] = useState(false);
+  const { busy, needAi, write: writeWithAi } = useAiLetter();
+  const reply = { title: letter.title, text: letter.originalText };
 
   /** Writes the letter from the user's text and opens it in the editor. */
-  const write = async () => {
-    if (!connected) { setNeedAi(true); return; }
-    setBusy(true);
-    const draft = await run((d) => writeLetterWithAi(d, text, { title: letter.title, text: letter.originalText }));
-    setBusy(false);
-    if (draft) openEditor({ kind: 'ai', draft, letterId: letter.id, request: { description: text, reply: { title: letter.title, text: letter.originalText } } });
-  };
+  const write = () => writeWithAi((d) => writeLetterWithAi(d, text, reply), (draft) => ({ kind: 'ai', draft, letterId: letter.id, request: { description: text, reply } }));
 
   return (
     <Card>

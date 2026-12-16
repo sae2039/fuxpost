@@ -15,7 +15,7 @@ import { SegmentTabs } from '../components/SegmentTabs';
 import { ToneChips } from '../components/ToneChips';
 import { ReviseBar } from '../components/ReviseBar';
 import { TextField } from '../components/TextField';
-import { useOpenEditor } from '../hooks';
+import { useAiLetter, useOpenEditor } from '../hooks';
 import { useRootNavigation } from '../navigation/rootNavigation';
 import { useT } from '../i18n';
 
@@ -33,21 +33,11 @@ const defaultsOf = (t: NewTemplate): Record<string, string> => Object.fromEntrie
  */
 const AiWriteButton = ({ description, tone }: { description: string; tone: Tone | null }) => {
   const t = useT();
-  const connected = useApp((s) => Boolean(s.settings.aiConnection));
-  const run = useApp((s) => s.run);
-  const openEditor = useOpenEditor();
   const nav = useRootNavigation();
-  const [busy, setBusy] = useState(false);
-  const [needAi, setNeedAi] = useState(false);
+  const { busy, needAi, write: writeWithAi } = useAiLetter();
 
   /** Writes the letter and opens it in the editor. */
-  const write = async () => {
-    if (!connected) { setNeedAi(true); return; }
-    setBusy(true);
-    const draft = await run((d) => writeLetterWithAi(d, description, undefined, tone ?? undefined));
-    setBusy(false);
-    if (draft) openEditor({ kind: 'ai', draft, request: { description, tone: tone ?? undefined } });
-  };
+  const write = () => writeWithAi((d) => writeLetterWithAi(d, description, undefined, tone ?? undefined), (draft) => ({ kind: 'ai', draft, request: { description, tone: tone ?? undefined } }));
 
   return (
     <>

@@ -227,6 +227,20 @@ const ProbeDetails = ({ detail, tech, color }: { detail: string | null; tech: st
 };
 
 /**
+ * Title line of the probe result: icon and "works" or "failed".
+ * @param props Success flag and text colour.
+ */
+const ProbeHead = ({ ok, color }: { ok: boolean; color: string }) => {
+  const t = useT();
+  return (
+    <View style={styles.resultHead}>
+      <Icon name={ok ? 'check' : 'alert'} color={color} size={20} />
+      <Text style={[styles.resultTitle, { color }]}>{ok ? t('ai.probeOk') : t('ai.probeFailed')}</Text>
+    </View>
+  );
+};
+
+/**
  * Result card of "Verbindung testen": a failure shows the sad Fuxi and a warning icon, only a success shows the tick.
  * @param props Finished probe.
  */
@@ -240,10 +254,7 @@ const ProbeResult = ({ probe }: { probe: Probe }) => {
     <View accessibilityLiveRegion="polite" testID={ok ? 'probe-ok' : 'probe-failed'} style={[styles.result, { backgroundColor: tone.bg }]}>
       <Fuxi mood={ok ? 'hero' : 'sad'} size={56} />
       <View style={styles.providerText}>
-        <View style={styles.resultHead}>
-          <Icon name={ok ? 'check' : 'alert'} color={tone.fg} size={20} />
-          <Text style={[styles.resultTitle, { color: tone.fg }]}>{ok ? t('ai.probeOk') : t('ai.probeFailed')}</Text>
-        </View>
+        <ProbeHead ok={ok} color={tone.fg} />
         <Text style={[styles.help, { color: tone.fg }]}>{probe.state === 'failed' ? probe.message : t('ai.probeUnderstood')}</Text>
         {probe.state === 'failed' ? <ProbeDetails detail={probe.detail} tech={probe.tech} color={tone.fg} /> : null}
       </View>
