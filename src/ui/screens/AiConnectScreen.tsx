@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Text, View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useApp, useDeps } from '../../state/AppContext';
-import { AI_PROVIDERS, validateConnection, type AiConnection, type AiProvider } from '../../domain/aiConnection';
+import { AI_PROVIDERS, FREE_PROVIDERS, OTHER_PROVIDERS, validateConnection, type AiConnection, type AiProvider } from '../../domain/aiConnection';
 import { ConnectionTestError, saveAiConnection, testAiConnection } from '../../services/aiConnectionService';
 import { listModels } from '../../platform/ai/listModels';
 import { AI_ERROR_MESSAGES, AiError } from '../../platform/ai/aiErrors';
@@ -19,15 +19,13 @@ import { useErrorText, useT } from '../i18n';
 import type { MessageKey } from '../../i18n/translate';
 import { TYPE } from '../theme/tokens';
 
-/** Providers in the order the assistant lists them. */
-const PROVIDER_ORDER: AiProvider[] = ['mistral', 'openai', 'gemini', 'anthropic', 'custom'];
-
 /** Brand colour and initial of each hosted provider; an own server gets the server icon. */
 const BRAND: Record<Exclude<AiProvider, 'custom'>, { color: string; initial: string }> = {
   mistral: { color: '#FA520F', initial: 'M' },
   openai: { color: '#10A37F', initial: 'O' },
   gemini: { color: '#4285F4', initial: 'G' },
   anthropic: { color: '#D97757', initial: 'A' },
+  groq: { color: '#F55036', initial: 'Q' },
 };
 
 /** Result of "Verbindung testen". */
@@ -55,7 +53,33 @@ export const ProviderBadge = ({ provider, size = 44 }: { provider: AiProvider; s
 };
 
 /**
- * Step 1: one large card per provider.
+ * One large provider card: badge, name, hint and (for providers with a free tier) the free-key note.
+ * @param props Provider and onPick.
+ */
+const ProviderCard = ({ provider, onPick }: { provider: AiProvider; onPick: (p: AiProvider) => void }) => {
+  const c = useTheme();
+  const t = useT();
+  const info = AI_PROVIDERS[provider];
+  return (
+    <Pressable
+      onPress={() => onPick(provider)}
+      accessibilityRole="button"
+      accessibilityLabel={`${info.label}. ${t(info.hint)}`}
+      style={({ pressed }) => [styles.providerCard, { backgroundColor: c.card, borderColor: c.border, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
+    >
+      <ProviderBadge provider={provider} />
+      <View style={styles.providerText}>
+        <Text style={[styles.providerName, { color: c.text }]}>{info.label}</Text>
+        <Text style={[styles.providerHint, { color: c.muted }]} numberOfLines={2}>{t(info.hint)}</Text>
+        {info.freeTier ? <Text style={[styles.providerHint, { color: c.traffic.green.fg }]}>{t(info.freeTier)}</Text> : null}
+      </View>
+      <Icon name="chevronRight" color={c.muted} />
+    </Pressable>
+  );
+};
+
+/**
+ * Step 1: provider cards in two groups, the free ones first.
  * @param props onPick with the chosen provider.
  */
 const ProviderList = ({ onPick }: { onPick: (p: AiProvider) => void }) => {
@@ -68,23 +92,30 @@ const ProviderList = ({ onPick }: { onPick: (p: AiProvider) => void }) => {
         <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('ai.which')}</Text>
         <BodyText muted>{t('ai.ownAccount')}</BodyText>
       </View>
-      {PROVIDER_ORDER.map((p) => (
-        <Pressable
-          key={p}
-          onPress={() => onPick(p)}
-          accessibilityRole="button"
-          accessibilityLabel={`${AI_PROVIDERS[p].label}. ${t(AI_PROVIDERS[p].hint)}`}
-          style={({ pressed }) => [styles.providerCard, { backgroundColor: c.card, borderColor: c.border, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
-        >
-          <ProviderBadge provider={p} />
-          <View style={styles.providerText}>
-            <Text style={[styles.providerName, { color: c.text }]}>{AI_PROVIDERS[p].label}</Text>
-            <Text style={[styles.providerHint, { color: c.muted }]} numberOfLines={2}>{t(AI_PROVIDERS[p].hint)}</Text>
-          </View>
-          <Icon name="chevronRight" color={c.muted} />
-        </Pressable>
-      ))}
+      <Text accessibilityRole="header" style={[styles.step, { color: c.text }]}>{t('ai.freeStart')}</Text>
+      {FREE_PROVIDERS.map((p) => <ProviderCard key={p} provider={p} onPick={onPick} />)}
+      <Text accessibilityRole="header" style={[styles.step, { color: c.text }]}>{t('ai.otherProviders')}</Text>
+      {OTHER_PROVIDERS.map((p) => <ProviderCard key={p} provider={p} onPick={onPick} />)}
     </>
+  );
+};
+
+/**
+ * Three steps to a free key and the note about limits and privacy; only for providers with a free tier.
+ * @param props Provider.
+ */
+const FreeStepsCard = ({ provider }: { provider: AiProvider }) => {
+  const c = useTheme();
+  const t = useT();
+  if (!AI_PROVIDERS[provider].freeTier) return null;
+  return (
+    <Card>
+      <Text style={[styles.step, { color: c.text }]}>{t('ai.freeSteps.title')}</Text>
+      <BodyText>{t('ai.freeSteps.1')}</BodyText>
+      <BodyText>{t('ai.freeSteps.2')}</BodyText>
+      <BodyText>{t('ai.freeSteps.3')}</BodyText>
+      <Text style={[styles.help, { color: c.muted }]}>{t('ai.freeNote')}</Text>
+    </Card>
   );
 };
 
@@ -360,6 +391,7 @@ const ConnectionForm = ({ provider, current, canPreview, onSaved }: { provider: 
     <>
       <FormHead provider={provider} />
       {provider === 'custom' ? <ServerCard value={baseUrl} onChange={setBaseUrl} /> : null}
+      <FreeStepsCard provider={provider} />
       <KeyCard provider={provider} value={key} onChange={setKey} stored={same !== null} />
       <ModelCard provider={provider} value={model} onChange={pickModel} list={list} />
       <FormError error={actions.error} />
