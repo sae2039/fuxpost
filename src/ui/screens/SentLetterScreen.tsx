@@ -52,6 +52,7 @@ export const SentLetterScreen = ({ route, navigation }: Props) => {
         signaturePath={signaturePath}
         date={at}
         reference={letter?.reference ?? null}
+        paper={record.paper}
       />
       <ChatThread entries={thread} currentId={record.id} onOpen={(e) => (e.kind === 'sent' ? nav.openSentLetter(e.id) : nav.openLetter(e.id))} />
       {letter ? <Button label={t('sent.toLetter')} variant="secondary" onPress={() => nav.openLetter(letter.id)} /> : null}

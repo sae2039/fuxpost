@@ -1,6 +1,7 @@
 /** @file i18n.ts — UI hooks for the active language: the language itself, the translate function and the writing direction. */
 import { useCallback } from 'react';
 import { useApp, useDeps } from '../state/AppContext';
+import { contentDirection } from '../domain/letterDirection';
 import { isRtl, resolveExplanationLanguage, resolveLanguage, type Language } from '../i18n/languages';
 import { translate, type MessageKey, type MessageVars } from '../i18n/translate';
 import { UserError } from '../domain/userError';
@@ -41,6 +42,31 @@ export const useT = (): T => {
  * Writing direction of the active language for the root view of a page.
  */
 export const useDirection = (): 'rtl' | 'ltr' => (isRtl(useLanguage()) ? 'rtl' : 'ltr');
+
+/** Writing direction and the matching physical edge of a text. */
+type TextEdge = { writingDirection: 'ltr' | 'rtl'; textAlign: 'left' | 'right' };
+
+const textEdge = (dir: 'ltr' | 'rtl'): TextEdge => ({ writingDirection: dir, textAlign: dir === 'rtl' ? 'right' : 'left' });
+
+/**
+ * Direction and edge of a shown text from its own letters (original text of a letter, explanation); without letters the app direction.
+ * @param text The text. @param app Direction of the app language.
+ */
+export const contentEdge = (text: string, app: 'ltr' | 'rtl'): TextEdge => textEdge(contentDirection(text, app));
+
+/** Keyboards whose content is a code, number, address or secret: such fields always read left to right. */
+const TECHNICAL_KEYBOARDS = ['email-address', 'url', 'number-pad', 'decimal-pad', 'phone-pad', 'numeric', 'numbers-and-punctuation', 'visible-password'];
+
+/**
+ * Direction and edge of the text in an input: technical fields (keyboard, secret) and `fixedLtr` fields always read left to right,
+ * an empty field follows the app language, a filled one the language of its own text.
+ * @param value Current text. @param options `fixedLtr` and the field's keyboard type or secret flag.
+ */
+export const useInputDirection = (value: string, options: { fixedLtr?: boolean; keyboardType?: string; secureTextEntry?: boolean }): TextEdge => {
+  const app = useDirection();
+  const technical = options.fixedLtr ?? (options.secureTextEntry === true || TECHNICAL_KEYBOARDS.includes(options.keyboardType ?? ''));
+  return technical ? textEdge('ltr') : contentEdge(value, app);
+};
 
 /**
  * Tells whether a string is a known message key.

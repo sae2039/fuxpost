@@ -148,7 +148,7 @@ export const NewLetterScreen = ({ route, navigation }: Props) => {
           <SmallText>{t('newLetter.detected', { name: NEW_TEMPLATE_LABEL[template] })}</SmallText>
           <SectionTitle>{t('newLetter.fieldsLeft', { n: NEW_TEMPLATE_FIELDS[template].length })}</SectionTitle>
           {NEW_TEMPLATE_FIELDS[template].map((f) => (
-            <TextField key={f.id} label={f.label} value={answers[f.id] ?? ''} onChangeText={(v) => setAnswers({ ...answers, [f.id]: v })} />
+            <TextField key={f.id} label={f.label} fixedLtr={f.fixedLtr} value={answers[f.id] ?? ''} onChangeText={(v) => setAnswers({ ...answers, [f.id]: v })} />
           ))}
           <Button label={t('newLetter.write')} icon="write" onPress={() => openEditor({ kind: 'new', template, description, answers })} />
           <SmallText>{NEUTRALITY_NOTE}</SmallText>

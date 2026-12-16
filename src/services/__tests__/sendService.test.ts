@@ -16,7 +16,7 @@ describe('send', () => {
     const deps = await setup();
     await send(deps, draft, 'pdf');
     expect(deps.output.calls.map((c) => c.kind)).toEqual(['pdf', 'share']);
-    expect(deps.output.calls[0].arg).toContain('Ihr Zeichen: KFZ 4711-26');
+    expect(String(deps.output.calls[0].arg).replace(/<[^>]+>/g, '')).toContain('Ihr Zeichen: KFZ 4711-26');
   });
   it('mails the PDF as attachment', async () => {
     const deps = await setup();

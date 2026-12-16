@@ -22,7 +22,7 @@ import { AmountSection } from './AmountSection';
 import { letterStyles as styles } from './letterStyles';
 import { explainInLanguage } from '../../../services/explainService';
 import { isLanguage, LANGUAGE_NATIVE_NAME } from '../../../i18n/languages';
-import { useExplanationLanguage, useT } from '../../i18n';
+import { contentEdge, useDirection, useExplanationLanguage, useT } from '../../i18n';
 
 /**
  * Sender row (opens the sender sheet), title and traffic-light/status badges.
@@ -159,6 +159,8 @@ export const ExplanationCard = ({ letter }: { letter: Letter }) => {
   const [mode, setMode] = useState<ExplainMode>(hasNative ? 'native' : 'letter');
   const { busy, explainAgain } = useExplainAgain(letter.id, active, () => setMode('native'));
   const shown = shownMode(mode, hasNative);
+  const appDirection = useDirection();
+  const shownText = explanationText(letter, shown, t('explain.none'));
   const nativeName = LANGUAGE_NATIVE_NAME[active];
 
   return (
@@ -168,7 +170,7 @@ export const ExplanationCard = ({ letter }: { letter: Letter }) => {
         {hasNative ? <Chip testID="explain-native" label={t('explain.inLanguage', { lang: nativeName })} selected={shown === 'native'} onPress={() => setMode('native')} /> : null}
         <Chip testID="explain-original" label={t('explain.original')} selected={shown === 'original'} onPress={() => setMode('original')} />
       </View>
-      <Text testID="explanation-text" style={[styles.body, styles.explanation, { color: c.text }]}>{explanationText(letter, shown, t('explain.none'))}</Text>
+      <Text testID="explanation-text" style={[styles.body, styles.explanation, { color: c.text }, contentEdge(shownText, appDirection)]}>{shownText}</Text>
       {shown === 'native' && letter.todoNative ? <BodyText>{t('explain.todo', { todo: letter.todoNative })}</BodyText> : null}
       {!sameLanguage && !hasNative ? (
         <Button testID="explain-again" label={busy ? t('explain.busy') : t('explain.again', { lang: nativeName })} variant="secondary" icon="sparkle" disabled={busy} onPress={() => void explainAgain()} />

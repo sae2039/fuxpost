@@ -10,6 +10,7 @@ import { Button } from '../components/Button';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import { useLetter } from '../hooks';
+import { contentEdge, useDirection } from '../i18n';
 
 /**
  * Original sheet.
@@ -22,6 +23,7 @@ export const OriginalSheet = ({ letterId }: { letterId: string }) => {
   const close = useApp((s) => s.closeSheet);
   const showToast = useApp((s) => s.showToast);
   const [pages, setPages] = useState<Page[]>([]);
+  const appDirection = useDirection();
 
   useEffect(() => {
     let alive = true;
@@ -70,7 +72,7 @@ export const OriginalSheet = ({ letterId }: { letterId: string }) => {
       {pages.map((p) => (
         <Image key={p.id} source={{ uri: p.imagePath }} accessibilityLabel={`Seite ${p.number}`} resizeMode="contain" style={[styles.page, { backgroundColor: c.card }]} />
       ))}
-      <Text selectable style={[styles.text, { color: c.text }]}>{parts}</Text>
+      <Text testID="original-text" selectable style={[styles.text, { color: c.text }, contentEdge(text, appDirection)]}>{parts}</Text>
       <Button label="Teilen" icon="send" onPress={() => void share()} />
       <Button label="Speichern" icon="fileText" variant="secondary" onPress={() => void save()} />
     </BottomSheet>

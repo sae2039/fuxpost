@@ -19,7 +19,7 @@ type Question = { id: string; label: string; choices: string[] };
 export type NewTemplate = 'cancellation' | 'defect' | 'address_change' | 'power_of_attorney' | 'objection' | 'installments' | 'free';
 
 /** One text field asked before a new letter is written. */
-type Field = { id: string; label: string; defaultValue: string };
+type Field = { id: string; label: string; defaultValue: string; /** Code-like value (number, date, reference): always read left to right. */ fixedLtr?: boolean };
 
 /** German labels of the reply options. */
 export const REPLY_OPTION_LABEL: Record<ReplyOption, string> = {
@@ -86,7 +86,7 @@ export const REPLY_QUESTIONS: Record<ReplyOption, Question[]> = {
 export const NEW_TEMPLATE_FIELDS: Record<NewTemplate, Field[]> = {
   cancellation: [
     { id: 'company', label: 'Firma', defaultValue: '' },
-    { id: 'customerNo', label: 'Kundennummer', defaultValue: '' },
+    { id: 'customerNo', label: 'Kundennummer', defaultValue: '', fixedLtr: true },
     { id: 'endDate', label: 'Kündigen zum', defaultValue: 'zum nächstmöglichen Termin' },
   ],
   defect: [
@@ -97,7 +97,7 @@ export const NEW_TEMPLATE_FIELDS: Record<NewTemplate, Field[]> = {
   address_change: [
     { id: 'recipient', label: 'Empfänger', defaultValue: '' },
     { id: 'newAddress', label: 'Neue Anschrift', defaultValue: '' },
-    { id: 'from', label: 'Gültig ab', defaultValue: '' },
+    { id: 'from', label: 'Gültig ab', defaultValue: '', fixedLtr: true },
   ],
   power_of_attorney: [
     { id: 'person', label: 'Bevollmächtigte Person', defaultValue: '' },
@@ -105,13 +105,13 @@ export const NEW_TEMPLATE_FIELDS: Record<NewTemplate, Field[]> = {
   ],
   objection: [
     { id: 'recipient', label: 'Behörde / Firma', defaultValue: '' },
-    { id: 'reference', label: 'Aktenzeichen', defaultValue: '' },
-    { id: 'noticeDate', label: 'Bescheid vom', defaultValue: '' },
+    { id: 'reference', label: 'Aktenzeichen', defaultValue: '', fixedLtr: true },
+    { id: 'noticeDate', label: 'Bescheid vom', defaultValue: '', fixedLtr: true },
   ],
   installments: [
     { id: 'recipient', label: 'Gläubiger', defaultValue: '' },
-    { id: 'reference', label: 'Kundennummer / Zeichen', defaultValue: '' },
-    { id: 'rate', label: 'Monatliche Rate', defaultValue: '' },
+    { id: 'reference', label: 'Kundennummer / Zeichen', defaultValue: '', fixedLtr: true },
+    { id: 'rate', label: 'Monatliche Rate', defaultValue: '', fixedLtr: true },
   ],
   free: [{ id: 'recipient', label: 'Empfänger', defaultValue: '' }],
 };

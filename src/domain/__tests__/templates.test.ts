@@ -36,3 +36,10 @@ describe('detectTemplate', () => {
     Object.values(NEW_TEMPLATE_FIELDS).forEach((f) => expect(f.length).toBeLessThanOrEqual(3));
   });
 });
+
+describe('code-like template fields', () => {
+  it('code_like_fields_are_marked_fixed_ltr', () => {
+    const marked = Object.entries(NEW_TEMPLATE_FIELDS).flatMap(([tpl, fields]) => fields.filter((f) => f.fixedLtr).map((f) => `${tpl}.${f.id}`)).sort();
+    expect(marked).toEqual(['address_change.from', 'cancellation.customerNo', 'installments.rate', 'installments.reference', 'objection.noticeDate', 'objection.reference']);
+  });
+});
