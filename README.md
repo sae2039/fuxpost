@@ -6,7 +6,7 @@ Fuxpost ist eine React-Native-App (Expo). Sie fotografiert Briefe, erklärt sie 
 
 - **Local first:** Briefe, Seitenbilder, Profil und Einstellungen liegen nur auf dem Handy, in einer mit SQLCipher verschlüsselten SQLite-Datenbank. Den Schlüssel verwahrt Keychain bzw. Keystore (`expo-secure-store`).
 - **Texterkennung auf dem Gerät:** ML Kit. Im Datenschutz-Modus ersetzt die App vor dem Senden den eigenen Namen und die Anschrift aus dem Profil, E-Mail, Telefon, IBAN, BIC, Kartennummern, Kunden- und Vertragsnummern, Steuer-ID, Sozialversicherungsnummer und Geburtsdatum durch Platzhalter wie `[NAME_1]`. Die Antwort der KI setzt sie danach auf dem Handy wieder mit den echten Werten zusammen.
-- **Eigene KI, kein Fuxpost-Server:** Jeder Nutzer verbindet in der App sein eigenes Modell (Mistral, OpenAI, Google Gemini, Anthropic Claude oder einen eigenen OpenAI-kompatiblen Server wie Ollama). Der API-Schlüssel liegt in Keychain bzw. Keystore, nie in der Datenbank; in die Sicherung kommt er nur im verschlüsselten Snapshot, damit die KI-Verbindung nach dem Wiederherstellen sofort wieder läuft. Ohne Verbindung warten neue Briefe, bis eine eingerichtet ist.
+- **Eigene KI, kein Fuxpost-Server:** Jeder Nutzer verbindet in der App sein eigenes Modell (Groq, Mistral, OpenAI, Google Gemini, Anthropic Claude oder einen eigenen OpenAI-kompatiblen Server wie Ollama); Groq, Gemini und Mistral gehen mit einem kostenlosen Schlüssel (mit Tageslimit). Der API-Schlüssel liegt in Keychain bzw. Keystore, nie in der Datenbank; in die Sicherung kommt er nur im verschlüsselten Snapshot, damit die KI-Verbindung nach dem Wiederherstellen sofort wieder läuft. Ohne Verbindung warten neue Briefe, bis eine eingerichtet ist.
 - **In der App gerechnet:** Ampel, Fristen, Erinnerungen, Ordner-Lernen und Doppelzahlungs-Schutz. Die KI liefert nur Fakten und Texte.
 - **Anmeldung ohne Server:** Beim ersten Start steht die Anmeldung (Sprachwahl inklusive): E-Mail und Passwort mit Registrierung oder Google. Das Konto lebt nur auf dem Handy (scrypt-Hash im Keychain/Keystore). Danach führt ein Assistent durch Angaben (Vorname, Nachname, Straße, PLZ, Ort), Unterschrift und KI-Verbindung; Unterschrift und KI haben „Später“. Bei normalen Starts bleibt man angemeldet (die PIN-/Biometrie-Sperre gilt weiter); „Abmelden“ im Profil bringt die Anmeldung zurück, die Daten bleiben verschlüsselt auf dem Handy.
 - **Automatische Sicherung (freiwillig):** verschlüsselt mit AES-256-GCM. Den Schlüssel leitet scrypt aus dem Sicherungspasswort ab (Zufalls-Salt im Kopf jeder Datei); Google, Cloud-Anbieter und Fuxpost können nichts lesen. Ziele: verstecktes App-Verzeichnis des eigenen Google Drive (`drive.appdata`, nach der Google-Anmeldung vorgewählt), ein Sync-Ordner (Android, z. B. OneDrive, Nextcloud, Dropbox) oder WebDAV. Dazu gibt es einen Datei-Export als Fallback. Auf einem neuen Handy: Anmeldeseite → „Aus Sicherung wiederherstellen“.
@@ -31,6 +31,16 @@ Unter **Brief hinzufügen → Kamera → Netzwerk-Scanner** sucht Fuxpost im eig
 ## KI verbinden
 
 In der App unter **Profil → KI-Verbindung** (oder im letzten Schritt der Einrichtung) Anbieter wählen, eigenen API-Schlüssel eintragen, Modell wählen und „Verbindung testen“ tippen. Der Test schickt einen erfundenen Musterbrief ohne echte Daten.
+
+### Kostenlos starten (ohne bezahlten KI-Zugang)
+
+Wer keinen bezahlten KI-Zugang hat, wählt oben im Assistenten unter „Kostenlos starten“ einen der Anbieter mit Gratis-Tarif: **Groq**, **Google Gemini** oder **Mistral**. Das geht in drei Schritten, eine Kreditkarte ist nicht nötig:
+
+1. Beim Anbieter ein Konto anlegen.
+2. Mit „Schlüssel holen“ die Schlüssel-Seite des Anbieters öffnen und einen Schlüssel erstellen.
+3. Den Schlüssel in der App einfügen und „Verbindung testen“ tippen.
+
+Einschränkungen der Gratis-Tarife: Es gibt ein Tageslimit. Ist es erreicht, warten neue Briefe, bis der Anbieter wieder Anfragen annimmt. Bei Gemini und Mistral dürfen die Anbieter im Gratis-Tarif Eingaben nutzen (Gemini zur Verbesserung ihrer Produkte, Mistral laut Recherche zum Training); bei Groq die Datenschutzbedingungen des Anbieters prüfen. Der Datenschutz-Modus, der Namen und Kennnummern vor dem Senden durch Platzhalter ersetzt, schaltet sich bei der ersten Verbindung ein. Die Angaben zu den Tarifen ändern sich beim Anbieter; die Modellliste fragt die App live beim Anbieter ab.
 
 ## Google-Anmeldung und Sicherung in Google Drive einrichten (einmalig, für Entwickler)
 
