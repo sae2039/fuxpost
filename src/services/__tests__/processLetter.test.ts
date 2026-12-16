@@ -1,4 +1,5 @@
 /** @file processLetter.test.ts — Tests the scan → OCR → redaction → analysis → save pipeline (spec E3, P6, A1, E9). */
+import { decodeEvent } from '../../domain/eventText';
 import { processLetter, retryWaiting } from '../processLetter';
 import { createServiceTestDeps } from '../testing/testDeps';
 import { makeSender, validAnalysis } from '../../domain/__tests__/fixtures';
@@ -56,7 +57,9 @@ describe('processLetter', () => {
     expect((await deps.repo.listPages(id)).map((p) => p.imagePath)).toEqual(input.imagePaths);
     // Copied out of the cache, so the images survive and can be backed up.
     expect(deps.files.persisted).toEqual(input.imagePaths);
-    expect((await deps.repo.listEvents(id))[0]).toMatchObject({ kind: 'received', text: 'Gescannt (Kamera) · lokal geschwärzt' });
+    const first = (await deps.repo.listEvents(id))[0];
+    expect(first.kind).toBe('received');
+    expect(decodeEvent(first.text, 'de')).toBe('Gescannt (Kamera) · lokal geschwärzt');
   });
   it('refuses unreadable photos in privacy mode without calling the AI', async () => {
     const deps = await setup();

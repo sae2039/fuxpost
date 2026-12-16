@@ -6,6 +6,7 @@ import { parseAnalysis, type AnalysisResult } from '../domain/analysisSchema';
 import { resolveFolder } from '../domain/folders';
 import { toIsoDate } from '../domain/dates';
 import { logEvent, type ServiceDeps } from './deps';
+import { encodeEvent } from '../domain/eventText';
 import { AiError, type AiErrorKind } from '../platform/ai/aiErrors';
 import { analysisTask } from '../domain/aiTasks';
 import { resolveExplanationLanguage, resolveLanguage, type Language } from '../i18n/languages';
@@ -184,7 +185,7 @@ const emptyLetter = (deps: ServiceDeps, id: string, senderId: string, text: stri
   confidenceDue: 0,
   confidenceAmount: 0,
   originalText: text,
-  todo: 'Fuxi erklärt diesen Brief, sobald die KI-Verbindung klappt.',
+  todo: 'processing.waitingNote',
   explanation: '',
   letterLanguage: 'de',
   explanationNative: null,
@@ -223,7 +224,7 @@ export const processLetter = async (deps: ServiceDeps, input: CaptureInput): Pro
     const imagePath = await deps.files.persist(path);
     await deps.repo.savePage({ id: deps.ids.next(), letterId, number: i + 1, imagePath, ocrConfidence: ocr.perPage[i].confidence });
   }
-  await logEvent(deps, letterId, 'received', `Gescannt (${input.source})${settings.privacyMode ? ' · lokal geschwärzt' : ''}`);
+  await logEvent(deps, letterId, 'received', encodeEvent('event.scan', settings.privacyMode ? { source: input.source, privacy: '', privacyKey: 'event.privacyLocal' } : { source: input.source, privacy: '' }));
 
   if (!analysis) return { kind: 'waiting', letterId };
   if (letter.letterType === 'advertising') return { kind: 'advertising', letterId };

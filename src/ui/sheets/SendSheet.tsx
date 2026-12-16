@@ -52,10 +52,10 @@ export const SendSheet = ({ outgoing, layout, onSent }: SendSheetProps) => {
 
   if (delivered) {
     return (
-      <BottomSheet title="Hat es geklappt?" fuxi="mailbox" onClose={close} testID="sheet-send">
-        <BodyText muted>Erst wenn du es bestätigst, wird der Brief als gesendet abgelegt. Sonst bleibt er als Entwurf erhalten und du kannst ihn weiter bearbeiten.</BodyText>
-        <Button label="Als gesendet ablegen" icon="check" onPress={() => void markSent()} />
-        <Button label="Weiter bearbeiten" variant="secondary" icon="write" onPress={close} />
+      <BottomSheet title={t('send.confirmTitle')} fuxi="mailbox" onClose={close} testID="sheet-send">
+        <BodyText muted>{t('send.text')}</BodyText>
+        <Button label={t('send.fileSent')} icon="check" onPress={() => void markSent()} />
+        <Button label={t('send.keepEditing')} variant="secondary" icon="write" onPress={close} />
       </BottomSheet>
     );
   }

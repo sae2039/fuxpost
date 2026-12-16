@@ -10,7 +10,7 @@ import { Button } from '../components/Button';
 import { ProviderBadge } from './AiConnectScreen';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
-import { useStoredText } from '../i18n';
+import { useStoredText, useT } from '../i18n';
 
 /**
  * Provider, model and status line; a lasting AI failure shows its message.
@@ -18,6 +18,7 @@ import { useStoredText } from '../i18n';
  */
 const ConnectionStatus = ({ conn, lastError }: { conn: AiConnection; lastError: string | null }) => {
   const c = useTheme();
+  const t = useT();
   const storedText = useStoredText();
   const address = conn.provider === 'custom' ? conn.baseUrl : null;
   return (
@@ -28,14 +29,14 @@ const ConnectionStatus = ({ conn, lastError }: { conn: AiConnection; lastError: 
           <Text style={[styles.name, { color: c.text }]}>{`${AI_PROVIDERS[conn.provider].label} · ${conn.model}`}</Text>
           <View style={styles.status}>
             <View style={[styles.dot, { backgroundColor: lastError ? c.traffic.red.dot : c.traffic.green.dot }]} />
-            <Text style={[styles.meta, { color: c.muted }]}>{lastError ? 'Gestört' : address ?? 'Verbunden'}</Text>
+            <Text style={[styles.meta, { color: c.muted }]}>{lastError ? t('ai.disturbed') : address ?? t('ai.connected')}</Text>
           </View>
         </View>
       </View>
       {lastError ? (
         <View accessibilityLiveRegion="polite" style={[styles.problem, { backgroundColor: c.traffic.red.bg }]}>
           <Text style={[styles.warn, { color: c.traffic.red.fg }]}>{storedText(lastError)}</Text>
-          <Text style={[styles.meta, { color: c.traffic.red.fg }]}>Neue Briefe warten, bis die Verbindung wieder klappt. Prüfe sie unter „Ändern“.</Text>
+          <Text style={[styles.meta, { color: c.traffic.red.fg }]}>{t('ai.waitingHint')}</Text>
         </View>
       ) : null}
     </>
@@ -47,29 +48,30 @@ const ConnectionStatus = ({ conn, lastError }: { conn: AiConnection; lastError: 
  */
 const ConnectionActions = () => {
   const c = useTheme();
+  const t = useT();
   const run = useApp((s) => s.run);
   const nav = useRootNavigation();
   const [confirm, setConfirm] = useState(false);
 
   /** Deletes the key and the connection. */
   const remove = async () => {
-    await run(removeAiConnection, 'KI-Verbindung gelöscht');
+    await run(removeAiConnection, t('ai.deleted'));
     setConfirm(false);
   };
 
   if (!confirm) {
     return (
       <View style={styles.actions}>
-        <Button label="Ändern" variant="secondary" grow onPress={nav.openAiConnect} />
-        <Button label="Verbindung löschen" variant="danger" grow onPress={() => setConfirm(true)} />
+        <Button label={t('letter.change')} variant="secondary" grow onPress={nav.openAiConnect} />
+        <Button label={t('ai.remove')} variant="danger" grow onPress={() => setConfirm(true)} />
       </View>
     );
   }
   return (
     <>
-      <Text style={[styles.warn, { color: c.traffic.red.fg }]}>Verbindung wirklich löschen? Neue Briefe warten dann, bis du wieder eine KI verbindest.</Text>
-      <Button label="Ja, löschen" variant="danger" icon="trash" onPress={() => void remove()} />
-      <Button label="Abbrechen" variant="ghost" onPress={() => setConfirm(false)} />
+      <Text style={[styles.warn, { color: c.traffic.red.fg }]}>{t('ai.removeConfirm')}</Text>
+      <Button label={t('ai.removeYes')} variant="danger" icon="trash" onPress={() => void remove()} />
+      <Button label={t('common.cancel')} variant="ghost" onPress={() => setConfirm(false)} />
     </>
   );
 };
@@ -78,24 +80,25 @@ const ConnectionActions = () => {
  * Profile section for the user's own AI.
  */
 export const AiConnectionSection = () => {
+  const t = useT();
   const conn = useApp((s) => s.settings.aiConnection);
   const lastError = useApp((s) => s.settings.aiLastError);
   const nav = useRootNavigation();
 
   return (
     <>
-      <SectionTitle>KI-Verbindung</SectionTitle>
+      <SectionTitle>{t('ai.connectionTitle')}</SectionTitle>
       <Card>
         {conn ? (
           <>
             <ConnectionStatus conn={conn} lastError={lastError} />
-            <BodyText muted>Der Schlüssel liegt nur im geschützten Speicher dieses Handys.</BodyText>
+            <BodyText muted>{t('ai.keyLocal')}</BodyText>
             <ConnectionActions />
           </>
         ) : (
           <>
-            <BodyText muted>Verbinde deine eigene KI, damit Fuxi deine Briefe erklären kann. Bis dahin warten neue Briefe – Scannen und Archiv funktionieren trotzdem.</BodyText>
-            <Button label="KI verbinden" icon="sparkle" onPress={nav.openAiConnect} />
+            <BodyText muted>{t('ai.connectHint')}</BodyText>
+            <Button label={t('newLetter.connectAi')} icon="sparkle" onPress={nav.openAiConnect} />
           </>
         )}
       </Card>

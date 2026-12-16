@@ -4,6 +4,7 @@ import { ActivityIndicator, Text, TextInput, View, StyleSheet, type TextInputPro
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import { useRevealOnFocus } from '../keyboard';
+import { useInputDirection } from '../i18n';
 
 /**
  * Ref for an input that gives up the focus (and the keyboard) as soon as the field is locked.
@@ -50,10 +51,11 @@ const inputStyle = (c: ReturnType<typeof useTheme>, opts: { multiline: boolean; 
 
 /**
  * Input with a visible label above it.
- * @param props label, value, change handler, optional error text (red frame and text below), optional busy text (locks the field and shows a spinner with it) and further TextInput props.
+ * @param props label, value, change handler, `fixedLtr` (code-like content: always left to right), optional error text (red frame and text below), optional busy text (locks the field and shows a spinner with it) and further TextInput props.
  */
-export const TextField = ({ label, value, onChangeText, multiline = false, error, busyLabel, onFocus, onBlur, ...rest }: { label: string; value: string; onChangeText: (v: string) => void; error?: string | null; busyLabel?: string } & Omit<TextInputProps, 'value' | 'onChangeText'>) => {
+export const TextField = ({ label, value, onChangeText, multiline = false, error, busyLabel, fixedLtr, onFocus, onBlur, ...rest }: { label: string; value: string; onChangeText: (v: string) => void; error?: string | null; busyLabel?: string; fixedLtr?: boolean } & Omit<TextInputProps, 'value' | 'onChangeText'>) => {
   const c = useTheme();
+  const edge = useInputDirection(value, { fixedLtr, keyboardType: rest.keyboardType, secureTextEntry: rest.secureTextEntry });
   const reveal = useRevealOnFocus<ElementRef<typeof View>>();
   const input = useBlurWhenBusy(Boolean(busyLabel));
   const limit = multiline ? reveal.maxHeight : undefined;
@@ -73,7 +75,7 @@ export const TextField = ({ label, value, onChangeText, multiline = false, error
           scrollEnabled={limit === undefined ? undefined : true}
           onFocus={(e) => { reveal.onFocus(); onFocus?.(e); }}
           onBlur={(e) => { reveal.onBlur(); onBlur?.(e); }}
-          style={inputStyle(c, { multiline, limit, hasError: Boolean(error) })}
+          style={[inputStyle(c, { multiline, limit, hasError: Boolean(error) }), edge]}
           {...rest}
         />
         {busyLabel ? <BusyOverlay text={busyLabel} /> : null}

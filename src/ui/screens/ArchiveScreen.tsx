@@ -17,7 +17,7 @@ import { Icon, folderIcon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
 import { useNow } from '../hooks';
-import { SEND_WAY_LABEL } from '../../services/sendService';
+import { SEND_WAY_KEY } from '../../services/sendService';
 import { useRootNavigation } from '../navigation/rootNavigation';
 import { useFolderLabel, useT } from '../i18n';
 import type { MessageKey } from '../../i18n/translate';
@@ -89,7 +89,7 @@ const SentRows = ({ rows }: { rows: SentDraft[] }) => {
           key={d.id}
           icon="send"
           title={d.subject}
-          subtitle={`${t('archive.sentTo', { to: d.to.split('\n')[0] })} · ${formatGerman(new Date(d.sentAt))} · ${SEND_WAY_LABEL[d.way]}`}
+          subtitle={`${t('archive.sentTo', { to: d.to.split('\n')[0] })} · ${formatGerman(new Date(d.sentAt))} · ${t(SEND_WAY_KEY[d.way])}`}
           onPress={() => nav.openSentLetter(d.id)}
         />
       ))}

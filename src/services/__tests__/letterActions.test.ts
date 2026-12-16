@@ -1,4 +1,6 @@
 /** @file letterActions.test.ts — Tests the actions on a letter card (spec H1, H2, H5, E5, A1, E9, O2). */
+import { decodeEvent } from '../../domain/eventText';
+import '../../i18n';
 import {
   confirmFacts, editFacts, markDone, reopen, cycleTrafficLight, setReceivedOn, assignFolder,
   discardAdvertising, keepAdvertising, deleteLetter, InvalidReceivedDate,
@@ -23,14 +25,17 @@ describe('letter actions', () => {
     const deps = await setup();
     await confirmFacts(deps, 'l1');
     expect((await deps.repo.getLetter('l1'))?.verified).toBe(true);
-    expect(await lastEvent(deps)).toMatchObject({ kind: 'verified', text: 'Frist und Betrag vom Nutzer bestätigt' });
+    const e = await lastEvent(deps);
+    expect(e.kind).toBe('verified');
+    expect(decodeEvent(e.text, 'de')).toBe('Frist und Betrag vom Nutzer bestätigt');
+    expect(e.text).toBe('event.verifiedConfirmed');
   });
   it('saves corrected facts and marks them verified', async () => {
     const deps = await setup();
     await editFacts(deps, 'l1', { dueDate: '2026-12-01', amountValue: 1234.56, amountKind: 'to_pay', paymentMethod: 'direct_debit' });
     const l = await deps.repo.getLetter('l1');
     expect(l).toMatchObject({ dueDate: '2026-12-01', dueRelativeDays: null, amountValue: 1234.56, paymentMethod: 'direct_debit', verified: true });
-    expect((await lastEvent(deps)).text).toBe('Frist/Betrag geprüft & angepasst');
+    expect(decodeEvent((await lastEvent(deps)).text, 'de')).toBe('Frist/Betrag geprüft & angepasst');
   });
   it('clears the amount for "Kein Betrag" and allows "Keine Frist"', async () => {
     const deps = await setup();
@@ -58,7 +63,7 @@ describe('letter actions', () => {
     expect((await deps.repo.getLetter('l1'))?.dueDate).toBe('2026-12-10');
     expect(await deps.repo.listReminders('l1')).toEqual([]);
     expect(deps.notifications.scheduled).toEqual([]);
-    expect((await lastEvent(deps)).text).toBe('Erinnerungen entfernt – Mitteilungen sind nicht erlaubt');
+    expect(decodeEvent((await lastEvent(deps)).text, 'de')).toBe('Erinnerungen entfernt – Mitteilungen sind nicht erlaubt');
   });
   it('marks done, cancels reminders and logs the reason', async () => {
     const deps = await setup();
@@ -66,14 +71,17 @@ describe('letter actions', () => {
     await markDone(deps, 'l1', 'paid');
     expect(await deps.repo.getLetter('l1')).toMatchObject({ status: 'done', doneReason: 'paid' });
     expect(deps.notifications.scheduled).toEqual([]);
-    expect(await lastEvent(deps)).toMatchObject({ kind: 'done', text: 'Erledigt: Bezahlt' });
+    const done = await lastEvent(deps);
+    expect(done.kind).toBe('done');
+    expect(decodeEvent(done.text, 'de')).toBe('Erledigt: Bezahlt');
+    expect(decodeEvent(done.text, 'fa')).not.toContain('Bezahlt');
   });
   it('reopens a done letter', async () => {
     const deps = await setup();
     await markDone(deps, 'l1', 'filed');
     await reopen(deps, 'l1');
     expect(await deps.repo.getLetter('l1')).toMatchObject({ status: 'open', doneReason: null });
-    expect((await lastEvent(deps)).text).toBe('Wieder geöffnet');
+    expect(decodeEvent((await lastEvent(deps)).text, 'de')).toBe('Wieder geöffnet');
   });
   it('cycles the traffic light and stores the manual choice', async () => {
     const deps = await setup();

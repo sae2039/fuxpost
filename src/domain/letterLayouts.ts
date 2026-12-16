@@ -1,6 +1,7 @@
 /** @file letterLayouts.ts — The twenty letter layouts (DIN 5008 plus nineteen styled ones) as printable HTML (A4 or A3, upright or across) for PDF and print. */
 import type { DraftContent, Profile } from './types';
-import { escapeHtml, renderDin5008Html } from './din5008';
+import { escapeHtml, isolated, isolatedLines, renderDin5008Html } from './din5008';
+import { htmlAttributes, referenceLabel } from './letterDirection';
 import { formatGerman } from './dates';
 import { DEFAULT_PAPER, paperMm, paperPoints, type PaperFormat } from './paper';
 import { PAGE_MARGIN_MM, scaleUnits, sheetCss, sheetScale, viewportMeta } from './sheetCss';
@@ -43,7 +44,7 @@ const signatureSvg = (path: string | null): string =>
  */
 const placeAndDate = (p: Profile, date: Date): string => {
   const town = p.city.replace(/^\d{4,5}\s*/, '').trim();
-  return `${town ? `${escapeHtml(town)}, ` : ''}${formatGerman(date)}`;
+  return `${town ? `${isolated(town)}, ` : ''}${formatGerman(date)}`;
 };
 
 /** How the sender block at the top looks. */
@@ -97,10 +98,10 @@ export const LAYOUT_LOOK: Record<LetterLayout, LayoutLook> = {
  * @param style Layout style. @param p Profile.
  */
 const header = (style: LayoutStyle, p: Profile): string => {
-  const contact = escapeHtml([p.street, p.city, p.phone, p.email].filter(Boolean).join(' · '));
-  const name = escapeHtml(p.name);
+  const contact = [p.street, p.city, p.phone, p.email].filter(Boolean).map(isolated).join(' · ');
+  const name = isolated(p.name);
   if (style.header === 'bar') return `<div class="bar"><div class="name">${name}</div><div class="contact">${contact}</div></div>`;
-  if (style.header === 'plain') return `<div class="from">${lines([p.name, p.street, p.city].filter(Boolean).join('\n'))}</div>`;
+  if (style.header === 'plain') return `<div class="from">${isolatedLines([p.name, p.street, p.city].filter(Boolean).join('\n'))}</div>`;
   return `<div class="head"><div class="name">${name}</div><div class="contact">${contact}</div></div>`;
 };
 
@@ -111,7 +112,7 @@ const HEAD_CSS: Record<HeaderForm, (accent: string) => string> = {
   side: () => '',
   line: (a) => `border-bottom: 0.6pt solid ${a}; padding-bottom: 4mm;`,
   center: (a) => `text-align: center; border-bottom: 0.6pt solid ${a}; padding-bottom: 4mm;`,
-  right: (a) => `text-align: right; border-bottom: 0.6pt solid ${a}; padding-bottom: 4mm;`,
+  right: (a) => `text-align: start; border-bottom: 0.6pt solid ${a}; padding-bottom: 4mm;`,
   frame: (a) => `text-align: center; border: 0.8pt solid ${a}; padding: 4mm;`,
 };
 
@@ -127,7 +128,7 @@ const styleSheet = (s: LayoutStyle, paper: PaperFormat): string => {
   return `
 ${sheetCss(paper)}
 body { margin: 0; font-family: ${s.font}; color: ${s.ink}; background: #FFFFFF; font-size: ${u(s.size)}; position: relative; ${side ? `min-height: ${sheet.height - 2 * PAGE_MARGIN_MM}mm;` : ''} }
-${side ? `body::before { content: ''; position: absolute; top: 0; bottom: 0; left: ${u('12mm')}; border-left: 3pt solid ${s.accent}; }` : ''}
+${side ? `body::before { content: ''; position: absolute; top: 0; bottom: 0; inset-inline-start: ${u('12mm')}; border-inline-start: 3pt solid ${s.accent}; }` : ''}
 .bar { background: ${s.accent}; color: #FFFFFF; padding: ${u('12mm 20mm 8mm 25mm')}; }
 .bar .name { font-size: ${u('20pt')}; font-weight: bold; }
 .bar .contact { font-size: ${u('9pt')}; margin-top: 2mm; }
@@ -137,8 +138,8 @@ ${side ? `body::before { content: ''; position: absolute; top: 0; bottom: 0; lef
 .head .contact { font-size: ${u('8.5pt')}; color: ${s.accent}; margin-top: 1.5mm; }
 .from { font-size: ${u('9pt')}; color: #5B6475; line-height: 1.4; }
 .to { margin-top: 10mm; min-height: 28mm; line-height: 1.4; }
-.meta { text-align: right; font-size: ${u('9pt')}; color: #5B6475; margin: 6mm 0 8mm; }
-.subject { font-weight: bold; font-size: 1.15em; border-left: 3pt solid ${s.accent}; padding-left: 3mm; margin-bottom: 8mm; }
+.meta { text-align: start; font-size: ${u('9pt')}; color: #5B6475; margin: 6mm 0 8mm; }
+.subject { font-weight: bold; font-size: 1.15em; border-inline-start: 3pt solid ${s.accent}; padding-inline-start: 3mm; margin-bottom: 8mm; }
 .body { line-height: ${s.spacing}; }
 `;
 };
@@ -147,10 +148,10 @@ ${side ? `body::before { content: ''; position: absolute; top: 0; bottom: 0; lef
  * Renders one styled layout.
  * @param style Layout style. @param d Draft. @param p Profile. @param sig Signature path. @param date Date. @param reference Their reference.
  */
-const renderStyled = (style: LayoutStyle, d: DraftContent, p: Profile, sig: string | null, date: Date, reference: string | null, paper: PaperFormat): string => `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">${viewportMeta(paper)}<style>${styleSheet(style, paper)}</style></head><body>
+const renderStyled = (style: LayoutStyle, d: DraftContent, p: Profile, sig: string | null, date: Date, reference: string | null, paper: PaperFormat): string => `<!DOCTYPE html><html ${htmlAttributes(d)}><head><meta charset="utf-8">${viewportMeta(paper)}<style>${styleSheet(style, paper)}</style></head><body>
 ${style.header === 'bar' ? header(style, p) : ''}<div class="page">${style.header === 'bar' ? '' : header(style, p)}
-<div class="to">${lines(d.to)}</div>
-<div class="meta">${reference ? `Ihr Zeichen: ${escapeHtml(reference)} · ` : ''}${placeAndDate(p, date)}</div>
+<div class="to">${isolatedLines(d.to)}</div>
+<div class="meta">${reference ? `${escapeHtml(referenceLabel(d))}: ${isolated(reference)} · ` : ''}${placeAndDate(p, date)}</div>
 <div class="subject">${escapeHtml(d.subject)}</div><div class="body">${lines(d.body)}</div>${signatureSvg(sig)}</div>
 </body></html>`;
 

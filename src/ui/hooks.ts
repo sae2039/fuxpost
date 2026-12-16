@@ -1,32 +1,35 @@
 /** @file hooks.ts — Small UI hooks: current date from the injected clock, a letter with its sender, opening the editor, shared labels. */
+import { useState } from 'react';
 import { useApp, useDeps } from '../state/AppContext';
 import type { Letter, LetterStatus, Sender } from '../domain/types';
 import { hasSenderData, type DraftSource } from './draftSource';
 import { useRootNavigation } from './navigation/rootNavigation';
+import type { MessageKey } from '../i18n/translate';
+import type { DraftContent } from '../domain/types';
 
-/** German status words used in lists and the sender sheet. */
-export const STATUS_LABEL: Record<LetterStatus, string> = {
-  open: 'Offen',
-  in_progress: 'In Arbeit',
-  done: 'Erledigt',
-  waiting_for_connection: 'Wartet auf Verbindung',
+/** Message keys of the status words used in lists and the sender sheet. */
+export const STATUS_LABEL_KEY: Record<LetterStatus, MessageKey> = {
+  open: 'archive.openOnly',
+  in_progress: 'status.inProgress',
+  done: 'letter.done',
+  waiting_for_connection: 'status.waiting',
 };
 
-/** German words for the meaning of an amount (spec H6). */
-export const AMOUNT_KIND_LABEL: Record<Letter['amountKind'], string> = {
-  to_pay: 'Zu zahlen',
-  refund: 'Erstattung',
-  installment_info: 'Rate (nur Info)',
-  threatened: 'Angedroht',
-  none: 'Kein Betrag',
+/** Message keys of the meaning of an amount (spec H6). */
+export const AMOUNT_KIND_LABEL_KEY: Record<Letter['amountKind'], MessageKey> = {
+  to_pay: 'amountKind.toPay',
+  refund: 'amountKind.refund',
+  installment_info: 'amountKind.installmentInfo',
+  threatened: 'amountKind.threatened',
+  none: 'letter.noAmount',
 };
 
-/** German words for the payment way (spec H6). */
-export const PAYMENT_METHOD_LABEL: Record<Letter['paymentMethod'], string> = {
-  transfer: 'Überweisung',
-  direct_debit: 'Lastschrift',
-  already_paid: 'Schon bezahlt',
-  none: 'Keine Zahlung',
+/** Message keys of the payment way (spec H6). */
+export const PAYMENT_METHOD_LABEL_KEY: Record<Letter['paymentMethod'], MessageKey> = {
+  transfer: 'letter.transfer',
+  direct_debit: 'payment.directDebit',
+  already_paid: 'payment.alreadyPaid',
+  none: 'payment.none',
 };
 
 /**
@@ -84,3 +87,23 @@ export const useSheetAction = () => {
  * @param id Sender id (may be undefined while the letter is missing).
  */
 export const useSender = (id: string | undefined): Sender | undefined => useApp((s) => s.senders.find((x) => x.id === id));
+
+/**
+ * Lets the user's AI write a letter and opens it in the editor; without an AI connection it only raises `needAi`.
+ * @returns Whether it works, whether the connection is missing, and `write(make, toSource)`.
+ */
+export const useAiLetter = () => {
+  const connected = useApp((s) => Boolean(s.settings.aiConnection));
+  const run = useApp((s) => s.run);
+  const openEditor = useOpenEditor();
+  const [busy, setBusy] = useState(false);
+  const [needAi, setNeedAi] = useState(false);
+  const write = async (make: (deps: Parameters<Parameters<typeof run>[0]>[0]) => Promise<DraftContent>, toSource: (draft: DraftContent) => DraftSource): Promise<void> => {
+    if (!connected) { setNeedAi(true); return; }
+    setBusy(true);
+    const draft = await run(make);
+    setBusy(false);
+    if (draft) openEditor(toSource(draft));
+  };
+  return { busy, needAi, write };
+};

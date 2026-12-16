@@ -11,7 +11,7 @@ import { Fuxi } from '../icons/Fuxi';
 import { Icon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
-import { useT } from '../i18n';
+import { useDirection, useT } from '../i18n';
 import type { MessageKey } from '../../i18n/translate';
 
 /** The four steps shown while processing. */
@@ -34,6 +34,7 @@ export const ProcessingScreen = ({ route, navigation }: Props) => {
   const { imagePaths, source } = route.params;
   const c = useTheme();
   const t = useT();
+  const direction = useDirection();
   const insets = useSafeAreaInsets();
   const deps = useDeps();
   const refresh = useApp((s) => s.refresh);
@@ -66,7 +67,7 @@ export const ProcessingScreen = ({ route, navigation }: Props) => {
 
   if (failure) {
     return (
-      <View testID="screen-processing" style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 40 }]}>
+      <View testID="screen-processing" style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 40, direction }]}>
         <Icon name="alert" size={48} color={c.traffic.yellow.dot} />
         <Text style={[styles.title, { color: c.text }]}>{t(FAILURE_TEXT[failure])}</Text>
         <Button label={t('processing.again')} icon="camera" onPress={() => { navigation.goBack(); openSheet({ kind: 'import' }); }} />
@@ -76,7 +77,7 @@ export const ProcessingScreen = ({ route, navigation }: Props) => {
   }
 
   return (
-    <View testID="screen-processing" style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 40 }]}>
+    <View testID="screen-processing" style={[styles.root, { backgroundColor: c.bg, paddingTop: insets.top + 40, direction }]}>
       <Fuxi mood="reading" size={140} />
       <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('processing.title')}</Text>
       <View style={styles.steps}>

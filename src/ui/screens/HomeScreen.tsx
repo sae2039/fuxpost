@@ -8,7 +8,9 @@ import { calcDueDate } from '../../domain/dueDate';
 import { daysBetween, formatGermanShort, relativeDueText, weekdayShort } from '../../domain/dates';
 import type { Letter } from '../../domain/types';
 import { Screen, SectionTitle, BodyText, SmallText } from '../components/Screen';
-import { useT } from '../i18n';
+import { useLanguage, useT } from '../i18n';
+import { translate } from '../../i18n/translate';
+import type { Language } from '../../i18n/languages';
 import { Button, IconButton } from '../components/Button';
 import { TrafficDot } from '../components/TrafficLightChip';
 import { Fuxi } from '../icons/Fuxi';
@@ -22,12 +24,12 @@ type Hero = ReturnType<typeof heroSummary>;
 
 /**
  * Second line of a todo row: sender and deadline or state.
- * @param l Letter. @param senderName Name of the sender. @param today Current date.
+ * @param l Letter. @param senderName Name of the sender. @param today Current date. @param lang Active language.
  */
-const rowDetail = (l: Letter, senderName: string, today: Date): string => {
-  if (l.status === 'waiting_for_connection') return `${senderName} · Fuxi wartet auf Internet`;
+const rowDetail = (l: Letter, senderName: string, today: Date, lang: Language): string => {
+  if (l.status === 'waiting_for_connection') return `${senderName} · ${translate(lang, 'home.waitingInternet')}`;
   const due = calcDueDate(l);
-  return due ? `${senderName} · ${relativeDueText(daysBetween(today, due))}` : `${senderName} · ohne Frist`;
+  return `${senderName} · ${due ? relativeDueText(daysBetween(today, due), lang) : translate(lang, 'due.none')}`;
 };
 
 /**
@@ -54,6 +56,7 @@ const HomeActions = ({ openCount }: { openCount: number }) => {
 const HeroCard = ({ hero }: { hero: Hero }) => {
   const c = useTheme();
   const t = useT();
+  const lang = useLanguage();
   const nav = useRootNavigation();
   if (hero.openCount === 0) return null;
   const urgentId = hero.mostUrgentId;
@@ -62,7 +65,7 @@ const HeroCard = ({ hero }: { hero: Hero }) => {
       <View style={styles.heroTexts}>
         <Text style={[styles.heroCount, { color: c.onHero }]}>{hero.openCount === 1 ? t('home.openOne') : t('home.openMany', { n: hero.openCount })}</Text>
         <Text style={[styles.small, { color: c.onHero }]}>
-          {hero.nextDue ? t('home.nextDue', { date: `${weekdayShort(hero.nextDue)}, ${formatGermanShort(hero.nextDue)}` }) : t('home.noDue')}
+          {hero.nextDue ? t('home.nextDue', { date: `${weekdayShort(hero.nextDue, lang)}, ${formatGermanShort(hero.nextDue)}` }) : t('home.noDue')}
         </Text>
         {urgentId ? <Button label={t('home.doNow')} onPress={() => nav.openLetter(urgentId)} /> : null}
       </View>
@@ -78,6 +81,7 @@ const HeroCard = ({ hero }: { hero: Hero }) => {
 const TodoRow = ({ letter, senderName, today }: { letter: Letter; senderName: string; today: Date }) => {
   const c = useTheme();
   const t = useT();
+  const lang = useLanguage();
   const openSheet = useApp((s) => s.openSheet);
   const nav = useRootNavigation();
   return (
@@ -86,7 +90,7 @@ const TodoRow = ({ letter, senderName, today }: { letter: Letter; senderName: st
         <TrafficDot light={calcTrafficLight(letter, today)} />
         <View style={styles.rowTexts}>
           <Text testID="todo-title" style={[styles.rowTitle, { color: c.text }]}>{letter.title}</Text>
-          <Text style={[styles.small, { color: c.muted }]}>{rowDetail(letter, senderName, today)}</Text>
+          <Text style={[styles.small, { color: c.muted }]}>{rowDetail(letter, senderName, today, lang)}</Text>
         </View>
       </Pressable>
       <Pressable onPress={() => openSheet({ kind: 'done', letterId: letter.id })} accessibilityRole="button" accessibilityLabel={t('home.done', { title: letter.title })} style={[styles.check, { borderColor: c.border }]}>
@@ -101,6 +105,7 @@ const TodoRow = ({ letter, senderName, today }: { letter: Letter; senderName: st
  */
 export const HomeScreen = () => {
   const t = useT();
+  const lang = useLanguage();
   const { today, letters, senders } = useLetterData();
   const profileName = useApp((s) => s.settings.profile.name);
   const todo = useMemo(() => sortTodo(letters, today), [letters, today.getTime()]);
@@ -110,7 +115,7 @@ export const HomeScreen = () => {
 
   return (
     <Screen testID="screen-home" title={hello} right={<HomeActions openCount={hero.openCount} />}>
-      <SmallText>{`${weekdayShort(today)}, ${formatGermanShort(today)}`}</SmallText>
+      <SmallText>{`${weekdayShort(today, lang)}, ${formatGermanShort(today)}`}</SmallText>
       <HeroCard hero={hero} />
       <SectionTitle>{t('home.todo')}</SectionTitle>
       {todo.length === 0 ? (

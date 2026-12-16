@@ -1,4 +1,5 @@
 /** @file AppRoot.tsx — App shell: creates the store, loads data, then shows onboarding, the lock screen or the navigator with sheets and toast. */
+import { translate } from '../i18n/translate';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef, DefaultTheme, DarkTheme, type InitialState, type NavigationState } from '@react-navigation/native';
@@ -97,7 +98,7 @@ export const AppRoot = ({ deps, backupDelayMs }: { deps: AppDeps; backupDelayMs?
     return () => clearInterval(timer);
   }, [store]);
   useEffect(() => deps.network.onOnline(() => {
-    void store.getState().run((d) => retryWaiting({ ...d, confirmSend: store.getState().confirmSend }), (n) => (n > 0 ? `Fuxi hat ${n} wartende${n === 1 ? 'n Brief' : ' Briefe'} erklärt` : null));
+    void store.getState().run((d) => retryWaiting({ ...d, confirmSend: store.getState().confirmSend }), (n) => (n === 0 ? null : n === 1 ? translate(store.getState().language(), 'toast.queuedExplainedOne') : translate(store.getState().language(), 'toast.queuedExplainedMany', { n })));
     if (store.getState().settings.backup.enabled) void store.getState().backupNow(true);
   }), [deps, store]);
 

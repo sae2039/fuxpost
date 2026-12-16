@@ -12,7 +12,7 @@ import { Chip } from '../../components/Chip';
 import { TextField } from '../../components/TextField';
 import { Icon } from '../../icons/Icon';
 import { useTheme } from '../../theme/useTheme';
-import { useT } from '../../i18n';
+import { useLanguage, useT } from '../../i18n';
 import { CheckBadge } from './CheckBadge';
 import { letterStyles as styles } from './letterStyles';
 
@@ -81,6 +81,7 @@ const ReceivedPicker = ({ letter, today }: { letter: Letter; today: Date }) => {
 export const DeadlineSection = ({ letter, today }: { letter: Letter; today: Date }) => {
   const c = useTheme();
   const t = useT();
+  const lang = useLanguage();
   const due = calcDueDate(letter);
   const isRelative = !letter.dueDate && letter.dueRelativeDays !== null;
   const hints = due ? dueHints(due, letter.letterType, isRelative) : null;
@@ -93,8 +94,8 @@ export const DeadlineSection = ({ letter, today }: { letter: Letter; today: Date
           <Text style={[styles.label, { color: c.muted }]}>{t('letter.deadline')}</Text>
           {due ? (
             <>
-              <Text style={[styles.factValue, { color: c.text }]}>{formatWeekdayDate(due)}</Text>
-              <Text style={[styles.small, { color: c.muted }]}>{relativeDueText(daysBetween(today, due))}</Text>
+              <Text style={[styles.factValue, { color: c.text }]}>{formatWeekdayDate(due, lang)}</Text>
+              <Text style={[styles.small, { color: c.muted }]}>{relativeDueText(daysBetween(today, due), lang)}</Text>
             </>
           ) : <Text style={[styles.factValue, { color: c.text }]}>{t('letter.noDeadline')}</Text>}
           {letter.dueSource ? <Text style={[styles.quote, { color: c.muted }]}>{t('letter.inLetter', { quote: letter.dueSource })}</Text> : null}
@@ -102,8 +103,8 @@ export const DeadlineSection = ({ letter, today }: { letter: Letter; today: Date
         {due ? <CheckBadge verified={letter.verified} confidence={letter.confidenceDue} /> : null}
       </View>
       {isRelative ? <ReceivedPicker letter={letter} today={today} /> : null}
-      {hints?.weekendOrHoliday ? <Text style={[styles.hint, { color: c.muted }]}>Hinweis: Fällt auf ein Wochenende/Feiertag – Fuxpost verschiebt die Frist nicht. Erledige es im Zweifel vorher.</Text> : null}
-      {hints?.deliveryFiction ? <Text style={[styles.hint, { color: c.muted }]}>Bei Bescheiden von Behörden gilt oft die 4-Tages-Zugangsfiktion: Der Brief gilt am 4. Tag nach dem Datum im Brief als zugestellt. Prüfe die Frist im Original.</Text> : null}
+      {hints?.weekendOrHoliday ? <Text style={[styles.hint, { color: c.muted }]}>{t('deadline.weekendNote')}</Text> : null}
+      {hints?.deliveryFiction ? <Text style={[styles.hint, { color: c.muted }]}>{t('deadline.fictionNote')}</Text> : null}
     </>
   );
 };

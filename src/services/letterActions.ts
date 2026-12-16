@@ -1,4 +1,7 @@
 /** @file letterActions.ts — Actions on a letter card: confirm/edit facts, done/reopen, traffic light, receipt date, folder, advertising (spec H1, H2, H5, E5, A1, E9). */
+import { UserError } from '../domain/userError';
+import { encodeEvent } from '../domain/eventText';
+import type { MessageKey } from '../i18n/translate';
 import type { AmountKind, DoneReason, PaymentMethod, ReminderDefaults, TrafficLight } from '../domain/types';
 import { calcTrafficLight, nextTrafficLight } from '../domain/trafficLight';
 import { calcDueDate, validateReceivedOn } from '../domain/dueDate';
@@ -7,19 +10,19 @@ import { learnFolder, STANDARD_FOLDERS, SENT_FOLDER } from '../domain/folders';
 import { logEvent, requireLetter, type ServiceDeps } from './deps';
 import { cancelReminders, setReminders, NotificationPermissionDenied } from './reminderService';
 
-/** German words of the done reasons. */
-export const DONE_REASON_LABEL: Record<DoneReason, string> = {
-  paid: 'Bezahlt',
-  answered: 'Beantwortet',
-  nothing_to_do: 'Nichts zu tun',
-  filed: 'Nur abgelegt',
+/** Message keys of the words of the done reasons. */
+export const DONE_REASON_KEY: Record<DoneReason, MessageKey> = {
+  paid: 'done.paid',
+  answered: 'done.answered',
+  nothing_to_do: 'done.nothingToDo',
+  filed: 'done.filed',
 };
 
 /** Thrown for an invalid or future receipt date. */
-export class InvalidReceivedDate extends Error {
+export class InvalidReceivedDate extends UserError {
   /** Creates the error with a user-facing message. */
   constructor() {
-    super('Das Datum darf nicht in der Zukunft liegen.');
+    super('error.futureDate');
     this.name = 'InvalidReceivedDate';
   }
 }
@@ -34,7 +37,7 @@ type FactsForm = { dueDate: string | null; amountValue: number | null; amountKin
 export const confirmFacts = async (deps: ServiceDeps, id: string): Promise<void> => {
   const l = await requireLetter(deps, id);
   await deps.repo.saveLetter({ ...l, verified: true });
-  await logEvent(deps, id, 'verified', 'Frist und Betrag vom Nutzer bestätigt');
+  await logEvent(deps, id, 'verified', encodeEvent('event.verifiedConfirmed'));
 };
 
 /**
@@ -54,14 +57,14 @@ export const editFacts = async (deps: ServiceDeps, id: string, f: FactsForm): Pr
     paymentMethod: noAmount ? 'none' : f.paymentMethod,
     verified: true,
   });
-  await logEvent(deps, id, 'verified', 'Frist/Betrag geprüft & angepasst');
+  await logEvent(deps, id, 'verified', encodeEvent('event.verifiedAdjusted'));
   if (!chosenSlots) return;
   try {
     await setReminders(deps, id, chosenSlots);
   } catch (e) {
     if (!(e instanceof NotificationPermissionDenied)) throw e;
     await cancelReminders(deps, id);
-    await logEvent(deps, id, 'reminder', 'Erinnerungen entfernt – Mitteilungen sind nicht erlaubt');
+    await logEvent(deps, id, 'reminder', encodeEvent('event.reminderRemoved'));
   }
 };
 
@@ -86,7 +89,7 @@ export const markDone = async (deps: ServiceDeps, id: string, reason: DoneReason
   const l = await requireLetter(deps, id);
   await cancelReminders(deps, id);
   await deps.repo.saveLetter({ ...l, status: 'done', doneReason: reason });
-  await logEvent(deps, id, 'done', `Erledigt: ${DONE_REASON_LABEL[reason]}`);
+  await logEvent(deps, id, 'done', encodeEvent('event.done', { reasonKey: DONE_REASON_KEY[reason] }));
 };
 
 /**
@@ -96,7 +99,7 @@ export const markDone = async (deps: ServiceDeps, id: string, reason: DoneReason
 export const reopen = async (deps: ServiceDeps, id: string): Promise<void> => {
   const l = await requireLetter(deps, id);
   await deps.repo.saveLetter({ ...l, status: 'open', doneReason: null });
-  await logEvent(deps, id, 'reopened', 'Wieder geöffnet');
+  await logEvent(deps, id, 'reopened', encodeEvent('event.reopened'));
 };
 
 /**
@@ -137,10 +140,10 @@ export const assignFolder = async (deps: ServiceDeps, id: string, folder: string
 };
 
 /** Thrown when the title or the sender of a letter is saved empty. */
-class InvalidLetterDetails extends Error {
+class InvalidLetterDetails extends UserError {
   /** Creates the error with a user-facing message. */
   constructor() {
-    super('Titel und Absender dürfen nicht leer sein.');
+    super('error.emptyDetails');
     this.name = 'InvalidLetterDetails';
   }
 }
@@ -163,7 +166,7 @@ export const editLetterDetails = async (deps: ServiceDeps, id: string, f: Detail
   if (!known) await deps.repo.saveSender(sender);
   const todo = f.todo.trim();
   await deps.repo.saveLetter({ ...l, title, todo, todoNative: todo === l.todo ? l.todoNative : null, senderId: sender.id });
-  await logEvent(deps, id, 'verified', 'Angaben geändert');
+  await logEvent(deps, id, 'verified', encodeEvent('event.detailsChanged'));
 };
 
 /**

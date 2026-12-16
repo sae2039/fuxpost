@@ -1,4 +1,5 @@
 /** @file reminderService.test.ts — Tests scheduling and cancelling of local reminders (spec H4, P6). */
+import { decodeEvent } from '../../domain/eventText';
 import { setReminders, setQuickReminder, cancelReminders, NotificationPermissionDenied } from '../reminderService';
 import { createServiceTestDeps } from '../testing/testDeps';
 import { makeLetter } from '../../domain/__tests__/fixtures';
@@ -19,7 +20,9 @@ describe('setReminders', () => {
     expect(deps.notifications.scheduled.map((n) => n.at)).toEqual([new Date(2026, 10, 18, 8), new Date(2026, 10, 23, 8), new Date(2026, 10, 25, 8)]);
     expect(await deps.repo.listReminders('l1')).toHaveLength(3);
     const events = await deps.repo.listEvents('l1');
-    expect(events[events.length - 1]).toMatchObject({ kind: 'reminder', text: 'Erinnerungen aktiv: 18.11., 23.11., 25.11.' });
+    const last = events[events.length - 1];
+    expect(last.kind).toBe('reminder');
+    expect(decodeEvent(last.text, 'de')).toBe('Erinnerungen aktiv: 18.11., 23.11., 25.11.');
   });
   it('replaces earlier reminders instead of doubling them', async () => {
     const deps = await setup();
@@ -50,7 +53,7 @@ describe('setReminders', () => {
     const deps = await setup();
     await setReminders(deps, 'l1', { d7: false, d2: false, d0: false });
     const events = await deps.repo.listEvents('l1');
-    expect(events[events.length - 1].text).toBe('Erinnerungen aktiv: keine');
+    expect(decodeEvent(events[events.length - 1].text, 'de')).toBe('Erinnerungen aktiv: keine');
   });
 });
 
@@ -61,7 +64,7 @@ describe('setQuickReminder and cancelReminders', () => {
     const at = await setQuickReminder(deps, 'l1', 'in3days');
     expect(at).toEqual(new Date(2026, 10, 18, 8));
     const events = await deps.repo.listEvents('l1');
-    expect(events[0].text).toBe('Erinnerung gesetzt für 18.11.2026');
+    expect(decodeEvent(events[0].text, 'de')).toBe('Erinnerung gesetzt für 18.11.2026');
   });
   it('cancels every scheduled notification of a letter', async () => {
     const deps = await setup();

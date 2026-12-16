@@ -1,6 +1,7 @@
 /** @file Icon.tsx — The 2-px line icon system (24×24 grid, round caps) taken over from the demo. */
 import React from 'react';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
+import { useDirection } from '../i18n';
 
 type Shape =
   | { p: string }
@@ -74,16 +75,23 @@ const FOLDER_ICONS: Record<string, IconName> = {
  */
 export const folderIcon = (folder: string): IconName => FOLDER_ICONS[folder] ?? 'folderStar';
 
+/** Icons that point along the reading direction and flip in right-to-left languages. */
+const MIRRORED: IconName[] = ['back', 'chevronRight'];
+
 /**
  * Draws one line icon (decorative, hidden from screen readers).
  * @param props name, size (default 22), color, strokeWidth (default 2).
  */
-export const Icon = ({ name, size = 22, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    {(ICONS[name] as Shape[]).map((s, i) => {
-      if ('p' in s) return <Path key={i} d={s.p} />;
-      if ('c' in s) return <Circle key={i} cx={s.c[0]} cy={s.c[1]} r={s.c[2]} />;
-      return <Rect key={i} x={s.r[0]} y={s.r[1]} width={s.r[2]} height={s.r[3]} rx={s.r[4]} />;
-    })}
-  </Svg>
-);
+export const Icon = ({ name, size = 22, color, strokeWidth = 2 }: { name: IconName; size?: number; color: string; strokeWidth?: number }) => {
+  const rtl = useDirection() === 'rtl';
+  const mirrored = rtl && MIRRORED.includes(name);
+  return (
+    <Svg testID={`icon-${name}`} style={mirrored ? { transform: [{ scaleX: -1 }] } : undefined} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {(ICONS[name] as Shape[]).map((s, i) => {
+        if ('p' in s) return <Path key={i} d={s.p} />;
+        if ('c' in s) return <Circle key={i} cx={s.c[0]} cy={s.c[1]} r={s.c[2]} />;
+        return <Rect key={i} x={s.r[0]} y={s.r[1]} width={s.r[2]} height={s.r[3]} rx={s.r[4]} />;
+      })}
+    </Svg>
+  );
+};

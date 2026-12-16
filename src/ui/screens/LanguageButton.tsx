@@ -7,7 +7,7 @@ import { Button } from '../components/Button';
 import { LanguagePicker } from '../components/LanguagePicker';
 import { useTheme } from '../theme/useTheme';
 import { MIN_TOUCH, TYPE } from '../theme/tokens';
-import { useLanguage, useT } from '../i18n';
+import { useDirection, useLanguage, useT } from '../i18n';
 
 /**
  * Language button with its choice window.
@@ -16,6 +16,7 @@ export const LanguageButton = () => {
   const c = useTheme();
   const t = useT();
   const language = useLanguage();
+  const direction = useDirection();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   return (
@@ -29,7 +30,7 @@ export const LanguageButton = () => {
         <Text style={[styles.label, { color: c.muted }]}>{LANGUAGE_NATIVE_NAME[language]}</Text>
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <View style={styles.backdrop}>
+        <View testID="language-modal-root" style={[styles.backdrop, { direction }]}>
           <View style={[styles.sheet, { backgroundColor: c.bg, paddingBottom: insets.bottom + 16 }]}>
             <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('auth.languageButton')}</Text>
             <LanguagePicker />

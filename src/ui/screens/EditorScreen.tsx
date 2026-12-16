@@ -124,7 +124,7 @@ const EditPane = ({ draftId, draft, onChange, style, onRewrite, onRegenerate, bu
       ) : (
         <>
           <ReviseBar owner={draftId} draft={draft} onApply={(revised, usedTone) => { onChange(revised); if (usedTone) onTone(usedTone); }} />
-          {onRegenerate ? <Button label={writing ? t('reply.customBusy') : 'Neu generieren (ersetzt den Text)'} icon="sparkle" variant="secondary" disabled={busy} onPress={onRegenerate} /> : null}
+          {onRegenerate ? <Button label={writing ? t('reply.customBusy') : t('editor.regenerate')} icon="sparkle" variant="secondary" disabled={busy} onPress={onRegenerate} /> : null}
         </>
       )}
       <SmallText>{t('editor.note')}</SmallText>
@@ -343,7 +343,7 @@ export const EditorScreen = ({ route, navigation }: Props) => {
       {preview
         ? <PreviewPane layout={layout} draft={draft} today={today} reference={reference} />
         : <EditPane draftId={draftId} draft={draft} onChange={setDraft} onTone={setTone} style={style} onRewrite={rewrite} onRegenerate={regenerate} busy={busy} writing={writing} />}
-      <DeleteButton label="Entwurf löschen" question="Diesen Entwurf endgültig löschen?" onConfirm={() => void removeDraft()} />
+      <DeleteButton label={t('draft.delete')} question={t('draft.deleteQ')} onConfirm={() => void removeDraft()} />
     </Screen>
   );
 };

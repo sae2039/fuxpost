@@ -4,6 +4,8 @@ import { addDays, daysBetween } from './dates';
 import { calcDueDate } from './dueDate';
 import { formatEuro } from './amount';
 import { isOpen } from './todaySort';
+import { translate } from '../i18n/translate';
+import type { Language } from '../i18n/languages';
 
 const REMINDER_HOUR = 8;
 
@@ -39,22 +41,21 @@ export const quickReminder = (kind: QuickReminderKind, now: Date): Date => {
 
 /**
  * Builds the push text; with lock-screen privacy the euro amount is left out.
- * @param l Letter. @param due Deadline. @param today Day the push fires. @param hideAmounts Lock-screen privacy on.
+ * @param l Letter. @param due Deadline. @param today Day the push fires. @param hideAmounts Lock-screen privacy on. @param lang Language of the text.
  */
-export const pushText = (l: Letter, due: Date, today: Date, hideAmounts: boolean): string => {
+export const pushText = (l: Letter, due: Date, today: Date, hideAmounts: boolean, lang: Language = 'de'): string => {
   const days = daysBetween(today, due);
-  const when = days <= 0 ? 'Frist heute' : days === 1 ? 'Frist morgen' : `Frist in ${days} Tagen`;
-  const base = `${when}: ${l.title}`;
+  const base = days <= 0 ? translate(lang, 'push.today', { title: l.title }) : days === 1 ? translate(lang, 'push.tomorrow', { title: l.title }) : translate(lang, 'push.inDays', { days, title: l.title });
   if (hideAmounts || !l.amountValue || l.amountKind !== 'to_pay') return base;
   return `${base} · ${formatEuro(l.amountValue)}`;
 };
 
 /**
  * Builds the daily summary line ("3 Briefe offen, 2 mit Frist").
- * @param letters All letters.
+ * @param letters All letters. @param lang Language of the text.
  */
-export const dailySummary = (letters: Letter[]): string => {
+export const dailySummary = (letters: Letter[], lang: Language = 'de'): string => {
   const open = letters.filter(isOpen);
-  const withDue = open.filter((l) => calcDueDate(l) !== null).length;
-  return `${open.length} ${open.length === 1 ? 'Brief' : 'Briefe'} offen, ${withDue} mit Frist`;
+  const due = open.filter((l) => calcDueDate(l) !== null).length;
+  return open.length === 1 ? translate(lang, 'summary.dailyOne', { due }) : translate(lang, 'summary.daily', { open: open.length, due });
 };

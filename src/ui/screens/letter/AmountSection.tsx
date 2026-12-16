@@ -7,7 +7,7 @@ import { formatEuro, paymentGuard } from '../../../domain/amount';
 import { Badge } from '../../components/Badge';
 import { Icon } from '../../icons/Icon';
 import { useTheme } from '../../theme/useTheme';
-import { AMOUNT_KIND_LABEL } from '../../hooks';
+import { AMOUNT_KIND_LABEL_KEY } from '../../hooks';
 import { useT } from '../../i18n';
 import { CheckBadge } from './CheckBadge';
 import { letterStyles as styles } from './letterStyles';
@@ -17,8 +17,9 @@ import { letterStyles as styles } from './letterStyles';
  * @param props Letter.
  */
 const AmountKindBadge = ({ letter }: { letter: Letter }) => {
+  const t = useT();
   if (letter.amountKind === 'none' || letter.amountKind === 'to_pay') return null;
-  return <Badge text={AMOUNT_KIND_LABEL[letter.amountKind]} tone={letter.amountKind === 'refund' ? 'ok' : 'info'} />;
+  return <Badge text={t(AMOUNT_KIND_LABEL_KEY[letter.amountKind])} tone={letter.amountKind === 'refund' ? 'ok' : 'info'} />;
 };
 
 /**
@@ -33,7 +34,7 @@ const TransferData = ({ letter }: { letter: Letter }) => {
     <View style={[styles.pay, { backgroundColor: c.bg }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[styles.small, { flex: 1, color: c.muted }]}>{t('letter.transfer')}</Text><Fuxi mood="giro" size={48} /></View>
       {letter.iban ? <Text selectable style={[styles.body, { color: c.text }]}>{`IBAN: ${letter.iban}`}</Text> : null}
-      {letter.paymentReference ? <Text selectable style={[styles.body, { color: c.text }]}>{`Verwendungszweck: ${letter.paymentReference}`}</Text> : null}
+      {letter.paymentReference ? <Text selectable style={[styles.body, { color: c.text }]}>{t('amount.paymentRef', { ref: letter.paymentReference })}</Text> : null}
     </View>
   );
 };

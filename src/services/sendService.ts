@@ -1,4 +1,6 @@
 /** @file sendService.ts — Prints, shares or mails a letter (deliverLetter) and, on the user's explicit step, writes the send log (recordSent) (spec W9, W10). */
+import { encodeEvent } from '../domain/eventText';
+import type { MessageKey } from '../i18n/translate';
 import type { DraftContent } from '../domain/types';
 import { renderLetterHtml, type LetterLayout } from '../domain/letterLayouts';
 import type { PaperFormat } from '../domain/paper';
@@ -8,15 +10,11 @@ import { logEvent, type ServiceDeps } from './deps';
 /** Letter to send; letterId links a reply to its received letter, draftId the stored work draft. */
 export type OutgoingLetter = DraftContent & { letterId: string | null; draftId?: string };
 
-/** German past tense of each way, used in the timeline ("Antwort als PDF geteilt"). */
-export const SEND_WAY_PAST: Record<SendWay, string> = { print: 'gedruckt', pdf: 'als PDF geteilt', email: 'per E-Mail gesendet' };
+/** Message keys of the timeline text of each way ("Antwort als PDF geteilt"). */
+const SEND_WAY_EVENT_KEY: Record<SendWay, MessageKey> = { print: 'event.reply.print', pdf: 'event.reply.pdf', email: 'event.reply.email' };
 
-/** German name of each way for the send log. */
-export const SEND_WAY_LABEL: Record<SendWay, string> = {
-  print: 'WLAN-Drucker / AirPrint (DIN 5008)',
-  pdf: 'Als DIN-5008-PDF geteilt',
-  email: 'Über Mail-App gesendet',
-};
+/** Message keys of the name of each way for the send log. */
+export const SEND_WAY_KEY: Record<SendWay, MessageKey> = { print: 'sendWay.print', pdf: 'sendWay.pdf', email: 'sendWay.email' };
 
 /**
  * Hands the letter to the chosen output; only after the user's explicit tap.
@@ -59,7 +57,7 @@ export const recordSent = async (deps: ServiceDeps, draft: OutgoingLetter, way: 
     if (workDraftId) await deps.repo.deleteWorkDraft(workDraftId);
     if (letter) {
       if (letter.status === 'open') await deps.repo.saveLetter({ ...letter, status: 'in_progress' });
-      await logEvent(deps, letter.id, 'reply', `Antwort ${SEND_WAY_PAST[way]}: ${draft.subject}`);
+      await logEvent(deps, letter.id, 'reply', encodeEvent(SEND_WAY_EVENT_KEY[way], { subject: draft.subject }));
     }
   });
   return record;

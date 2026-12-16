@@ -1,5 +1,6 @@
 /** @file trafficLight.test.ts — Tests for the automatic traffic light (spec E5). */
-import { calcTrafficLight, nextTrafficLight, TRAFFIC_LIGHT_LABEL } from '../trafficLight';
+import { calcTrafficLight, nextTrafficLight, TRAFFIC_LIGHT_KEY } from '../trafficLight';
+import { translate } from '../../i18n/translate';
 import { makeLetter, day } from './fixtures';
 
 const today = day(2026, 11, 15);
@@ -35,6 +36,7 @@ describe('nextTrafficLight and labels', () => {
     expect(nextTrafficLight('green')).toBe('red');
   });
   it('uses the German words', () => {
-    expect(TRAFFIC_LIGHT_LABEL).toEqual({ red: 'Dringend', yellow: 'Bald erledigen', green: 'Nur Info' });
+    expect(TRAFFIC_LIGHT_KEY).toEqual({ red: 'traffic.red', yellow: 'traffic.yellow', green: 'traffic.green' });
+    expect([translate('de', 'traffic.red'), translate('de', 'traffic.yellow'), translate('de', 'traffic.green')]).toEqual(['Dringend', 'Bald erledigen', 'Nur Info']);
   });
 });

@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Pressable, Text, View, StyleSheet } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { replyOptionsFor, REPLY_OPTION_LABEL, REPLY_QUESTIONS, NEUTRALITY_NOTE, type ReplyOption } from '../../domain/templates';
+import { replyOptionsFor, REPLY_OPTION_KEY, REPLY_QUESTIONS, NEUTRALITY_KEY, CHOICE_KEY, type ReplyOption } from '../../domain/templates';
 import type { RootStackParamList } from '../navigation/types';
 import { useApp } from '../../state/AppContext';
 import { writeLetterWithAi } from '../../services/letterWriter';
@@ -16,7 +16,7 @@ import { Chip } from '../components/Chip';
 import { Icon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { TYPE } from '../theme/tokens';
-import { useLetter, useOpenEditor, useSender } from '../hooks';
+import { useAiLetter, useLetter, useOpenEditor, useSender } from '../hooks';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Reply'>;
 
@@ -26,22 +26,13 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Reply'>;
  */
 const CustomReply = ({ letter }: { letter: Letter }) => {
   const t = useT();
-  const connected = useApp((s) => Boolean(s.settings.aiConnection));
-  const run = useApp((s) => s.run);
-  const openEditor = useOpenEditor();
   const nav = useRootNavigation();
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [needAi, setNeedAi] = useState(false);
+  const { busy, needAi, write: writeWithAi } = useAiLetter();
+  const reply = { title: letter.title, text: letter.originalText };
 
   /** Writes the letter from the user's text and opens it in the editor. */
-  const write = async () => {
-    if (!connected) { setNeedAi(true); return; }
-    setBusy(true);
-    const draft = await run((d) => writeLetterWithAi(d, text, { title: letter.title, text: letter.originalText }));
-    setBusy(false);
-    if (draft) openEditor({ kind: 'ai', draft, letterId: letter.id, request: { description: text, reply: { title: letter.title, text: letter.originalText } } });
-  };
+  const write = () => writeWithAi((d) => writeLetterWithAi(d, text, reply), (draft) => ({ kind: 'ai', draft, letterId: letter.id, request: { description: text, reply } }));
 
   return (
     <Card>
@@ -70,7 +61,7 @@ export const ReplyScreen = ({ route, navigation }: Props) => {
   const openEditor = useOpenEditor();
   const [option, setOption] = useState<ReplyOption | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  if (!letter) return <Screen testID="screen-reply" title={t('letter.reply')} onBack={() => navigation.goBack()}><Text style={{ color: c.text }}>Dieser Brief ist nicht mehr da.</Text></Screen>;
+  if (!letter) return <Screen testID="screen-reply" title={t('letter.reply')} onBack={() => navigation.goBack()}><Text style={{ color: c.text }}>{t('reply.missing')}</Text></Screen>;
 
   const questions = option ? REPLY_QUESTIONS[option] : [];
   const ready = option !== null && questions.every((q) => Boolean(answers[q.id]));
@@ -83,33 +74,33 @@ export const ReplyScreen = ({ route, navigation }: Props) => {
 
   return (
     <Screen testID="screen-reply" title={t('letter.reply')} onBack={back} fuxi="reply">
-      <Text style={[styles.small, { color: c.muted }]}>{`An ${sender?.name ?? 'Absender'} · ${letter.title}`}</Text>
+      <Text style={[styles.small, { color: c.muted }]}>{`${t('archive.sentTo', { to: sender?.name ?? t('common.senderField') })} · ${letter.title}`}</Text>
       {!option ? (
         <>
-          <Text style={[styles.title, { color: c.text }]}>Was möchtest du antworten?</Text>
+          <Text style={[styles.title, { color: c.text }]}>{t('reply.whatToAnswer')}</Text>
           {replyOptionsFor(letter.letterType).map((o) => (
             <Pressable key={o} onPress={() => setOption(o)} accessibilityRole="button" style={[styles.option, { backgroundColor: c.card, borderColor: c.border }]}>
-              <Text style={[styles.optionText, { color: c.text }]}>{REPLY_OPTION_LABEL[o]}</Text>
+              <Text style={[styles.optionText, { color: c.text }]}>{t(REPLY_OPTION_KEY[o])}</Text>
               <Icon name="chevronRight" color={c.muted} />
             </Pressable>
           ))}
           <CustomReply letter={letter} />
-          <Text style={[styles.small, { color: c.muted }]}>{NEUTRALITY_NOTE}</Text>
+          <Text style={[styles.small, { color: c.muted }]}>{t(NEUTRALITY_KEY)}</Text>
         </>
       ) : (
         <>
-          <Text style={[styles.title, { color: c.text }]}>{REPLY_OPTION_LABEL[option]}</Text>
+          <Text style={[styles.title, { color: c.text }]}>{t(REPLY_OPTION_KEY[option])}</Text>
           {questions.map((q) => (
             <Card key={q.id}>
-              <Text style={[styles.question, { color: c.text }]}>{q.label}</Text>
+              <Text style={[styles.question, { color: c.text }]}>{t(q.labelKey)}</Text>
               <View style={styles.chips}>
                 {q.choices.map((ch) => (
-                  <Chip key={ch} label={ch} selected={answers[q.id] === ch} onPress={() => setAnswers({ ...answers, [q.id]: ch })} />
+                  <Chip key={ch} label={CHOICE_KEY[ch] ? t(CHOICE_KEY[ch]) : ch} selected={answers[q.id] === ch} onPress={() => setAnswers({ ...answers, [q.id]: ch })} />
                 ))}
               </View>
             </Card>
           ))}
-          <Button label="Brief schreiben lassen" icon="write" disabled={!ready} onPress={() => openEditor({ kind: 'reply', letterId: letter.id, option, answers })} />
+          <Button label={t('newLetter.write')} icon="write" disabled={!ready} onPress={() => openEditor({ kind: 'reply', letterId: letter.id, option, answers })} />
         </>
       )}
     </Screen>

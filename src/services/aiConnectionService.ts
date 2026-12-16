@@ -88,7 +88,7 @@ export const testAiConnection = async (conn: AiConnection, key: string, fetchFn:
  */
 export const saveAiConnection = async (deps: ServiceDeps, conn: AiConnection, key: string, candidates: string[] = []): Promise<number> => {
   const error = validateConnection(conn, key);
-  if (error) throw new Error(error);
+  if (error) throw new UserError(error);
   const probe = await testAiConnection(conn, key, deps.fetch, candidates);
   if (!probe.ok) throw new ConnectionTestError(probe.key, probe.detail, probe.tech);
   const trimmed = key.trim();

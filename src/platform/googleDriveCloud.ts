@@ -1,5 +1,6 @@
 /** @file googleDriveCloud.ts — Google Drive REST client for the hidden app folder (scope drive.appdata): the user cannot see or change these files in Drive, other apps cannot read them. */
 import type { BackupCloudPort } from './ports';
+import { UserError } from '../domain/userError';
 
 const API = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -20,11 +21,11 @@ type DriveFile = { id: string; name: string };
 type FileList = { files: DriveFile[]; nextPageToken?: string };
 
 /**
- * German error for a failed Drive call.
+ * Error for a failed Drive call.
  * @param status HTTP status.
  */
 const driveError = (status: number): Error =>
-  new Error(status === 403 ? 'Google Drive ist voll oder der Zugriff wurde verweigert.' : `Google Drive antwortet mit Fehler ${status}.`);
+  status === 403 ? new UserError('error.driveFull') : new UserError('error.driveStatus', { status });
 
 /**
  * Creates the Drive client.

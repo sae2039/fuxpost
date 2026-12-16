@@ -7,6 +7,9 @@ import { DEFAULT_SETTINGS } from '../data/letterRepository';
 import { decryptBackup, encryptBackup, keyFromPassword, readBackupSalt } from '../domain/backupCrypto';
 import { validateBackupPin, hashPassword } from '../domain/account';
 import { UserError } from '../domain/userError';
+import { storedFailure } from '../domain/eventText';
+import { translate } from '../i18n/translate';
+import { resolveLanguage } from '../i18n/languages';
 import { packBundle, unpackBundle } from '../domain/backupBundle';
 import type { ProviderConfig } from '../platform/ports';
 import { calcDueDate } from '../domain/dueDate';
@@ -49,10 +52,10 @@ export type RestoreStage = 'files' | 'database';
 export type BackupResult = 'done' | 'off' | 'offline' | 'failed';
 
 /** Thrown when the cloud holds no Fuxpost backup. */
-export class NoBackupFound extends Error {
+export class NoBackupFound extends UserError {
   /** Creates the error with a user-facing message. */
   constructor() {
-    super('Hier gibt es keine Fuxpost-Sicherung.');
+    super('error.noBackup');
     this.name = 'NoBackupFound';
   }
 }
@@ -212,7 +215,7 @@ export const runBackup = async (deps: ServiceDeps): Promise<BackupResult> => {
     snapshot = await buildSnapshot(deps);
     snapshotBlob = await writeLocalMirror(deps, keys, snapshot);
   } catch (e) {
-    await saveBackupState(deps, { lastError: e instanceof Error ? e.message : 'Sicherung fehlgeschlagen.' });
+    await saveBackupState(deps, { lastError: storedFailure(e, 'toast.backupFailed') });
     return 'failed';
   }
   if (!(await deps.network.isOnline())) return 'offline';
@@ -226,7 +229,7 @@ export const runBackup = async (deps: ServiceDeps): Promise<BackupResult> => {
     await saveBackupState(deps, { lastBackupAt: snapshot.createdAt, lastError: null });
     return 'done';
   } catch (e) {
-    await saveBackupState(deps, { lastError: e instanceof Error ? e.message : 'Sicherung fehlgeschlagen.' });
+    await saveBackupState(deps, { lastError: storedFailure(e, 'toast.backupFailed') });
     return 'failed';
   }
 };
@@ -250,6 +253,7 @@ const restorePages = async (deps: ServiceDeps, source: FileSource, key: Uint8Arr
  */
 const rescheduleReminders = async (deps: ServiceDeps, snap: Snapshot): Promise<void> => {
   const now = deps.clock.now();
+  const language = resolveLanguage(snap.settings.language, deps.locale);
   const future = snap.reminders.filter((r) => new Date(r.at) > now);
   if (future.length === 0 || !(await deps.notifications.requestPermission())) return;
   for (const r of future) {
@@ -257,7 +261,7 @@ const rescheduleReminders = async (deps: ServiceDeps, snap: Snapshot): Promise<v
     if (!letter || letter.status === 'done') continue;
     const at = new Date(r.at);
     const due = calcDueDate(letter);
-    const body = due ? pushText(letter, due, at, snap.settings.hideAmountsOnLockScreen) : `Erinnerung: ${letter.title}`;
+    const body = due ? pushText(letter, due, at, snap.settings.hideAmountsOnLockScreen, language) : translate(language, 'push.reminder', { title: letter.title });
     const notificationId = await deps.notifications.schedule(at, NOTIFICATION_TITLE, body, letter.id);
     await deps.repo.saveReminder({ id: deps.ids.next(), letterId: letter.id, at: r.at, channel: 'push', notificationId });
   }

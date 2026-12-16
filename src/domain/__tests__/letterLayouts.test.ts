@@ -111,3 +111,46 @@ describe('Papier A5 und Ränder', () => {
     expect(size(a5)).toBeLessThan(size(a4));
   });
 });
+
+const PERSIAN = { to: 'Meyer GmbH\nHauptstraße 12a', subject: 'لغو قرارداد', body: 'سلام، لطفاً قرارداد را لغو کنید' };
+const GERMAN = { to: 'Firma\nStraße 1', subject: 'Kündigung', body: 'Sehr geehrte Damen und Herren, ich kündige.' };
+const css = (html: string): string => /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? '';
+const textOf = (html: string): string => html.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<[^>]+>/g, '');
+
+describe('Richtung der gestalteten Layouts', () => {
+  it.each(LETTER_LAYOUTS)('%s_html_dir_and_lang', (layout) => {
+    expect(renderLetterHtml(layout, GERMAN, sampleProfile, null, DATE, null)).toMatch(/<html dir="ltr" lang="de">/);
+    expect(renderLetterHtml(layout, PERSIAN, sampleProfile, null, DATE, null)).toMatch(/<html dir="rtl" lang="fa">/);
+    expect(renderLetterHtml(layout, { to: 'X', subject: '', body: '' }, sampleProfile, null, DATE, null)).not.toContain('lang=');
+  });
+  it.each(LETTER_LAYOUTS)('%s_no_fixed_right_or_left_edges', (layout) => {
+    const style = css(renderLetterHtml(layout, GERMAN, sampleProfile, null, DATE, null));
+    expect(style).not.toMatch(/text-align: right/);
+    if (layout !== 'din5008') expect(style).not.toMatch(/border-left|padding-left/);
+  });
+  it('right_header_starts_at_letter_start_and_center_stays', () => {
+    expect(css(renderLetterHtml('magazin', GERMAN, sampleProfile, null, DATE, null))).toMatch(/\.head \{ text-align: start;/);
+    expect(css(renderLetterHtml('klassisch', GERMAN, sampleProfile, null, DATE, null))).toMatch(/\.head \{ text-align: center;/);
+    expect(css(renderLetterHtml('rahmen', GERMAN, sampleProfile, null, DATE, null))).toMatch(/\.head \{ text-align: center;/);
+  });
+  it('rtl_meta_start', () => {
+    const out = renderLetterHtml('nordisch', PERSIAN, sampleProfile, null, DATE, null);
+    expect(out).toContain('dir="rtl"');
+    expect(css(out)).toMatch(/\.meta \{ text-align: start;/);
+  });
+  it('side_accent_follows_start', () => {
+    expect(css(renderLetterHtml('seitenband', PERSIAN, sampleProfile, null, DATE, null))).toContain('inset-inline-start');
+    expect(css(renderLetterHtml('akzentlinie', GERMAN, sampleProfile, null, DATE, null))).toContain('border-inline-start');
+  });
+  it.each(LETTER_LAYOUTS)('%s_mixed_script_kept', (layout) => {
+    const profile = { ...sampleProfile, name: 'Meyer GmbH', street: 'Hauptstraße 12a', email: 'info@example.de' };
+    const out = renderLetterHtml(layout, PERSIAN, profile, null, DATE, 'AZ-17/26');
+    const plainHeader = ['minimal', 'kompakt', 'sachlich', 'schreibmaschine'].includes(layout); // sender block without e-mail line
+    for (const v of ['Meyer GmbH', 'Hauptstraße 12a', plainHeader ? '' : 'info@example.de', 'AZ-17/26']) expect(textOf(out)).toContain(v);
+    expect(out).toContain('<bdi>AZ-17/26</bdi>');
+  });
+  it.each(LETTER_LAYOUTS.filter((l) => l !== 'din5008'))('%s_reference_prefix_per_language', (layout) => {
+    expect(textOf(renderLetterHtml(layout, GERMAN, sampleProfile, null, DATE, 'AZ 1'))).toContain('Ihr Zeichen: AZ 1');
+    expect(textOf(renderLetterHtml(layout, PERSIAN, sampleProfile, null, DATE, 'AZ 1'))).toContain('شمارهٔ ارجاع شما: AZ 1');
+  });
+});

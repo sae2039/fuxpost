@@ -14,6 +14,7 @@ import { signInGoogle, completeGoogleSignUp, signOut, type GoogleResult } from '
 import type { ProviderConfig, StoredAccount } from '../platform/ports';
 import { UserError } from '../domain/userError';
 import { translate } from '../i18n/translate';
+import { decodeEvent, encodeEvent } from '../domain/eventText';
 import { SignInCancelled } from '../platform/ports';
 import { resolveLanguage, type Language } from '../i18n/languages';
 import type { Tone } from '../domain/tone';
@@ -35,14 +36,21 @@ type StoreOptions = { backupDelayMs?: number };
 
 /**
  * Toast for a manual backup.
- * @param result Outcome. @param error Stored error text.
+ * @param result Outcome. @param error Stored error text. @param lang Active language.
  */
-const backupToast = (result: BackupResult, error: string | null): string | null => {
-  if (result === 'done') return 'Gesichert';
-  if (result === 'offline') return 'Offline – die Sicherung folgt, sobald du online bist';
-  if (result === 'failed') return error ?? 'Sicherung fehlgeschlagen.';
+const backupToast = (result: BackupResult, error: string | null, lang: Language): string | null => {
+  if (result === 'done') return translate(lang, 'toast.backedUp');
+  if (result === 'offline') return translate(lang, 'toast.offlineBackup');
+  if (result === 'failed') return error ? decodeEvent(error, lang) : translate(lang, 'toast.backupFailed');
   return null;
 };
+
+/**
+ * Toast after a restore.
+ * @param lang Active language. @param letters Number of restored letters.
+ */
+const restoredToast = (lang: Language, letters: number): string =>
+  letters === 1 ? translate(lang, 'toast.restoredOne') : translate(lang, 'toast.restoredMany', { n: letters });
 
 /**
  * Text of a failed action in the user's language (errors with a key are translated).
@@ -50,7 +58,7 @@ const backupToast = (result: BackupResult, error: string | null): string | null 
  */
 const errorText = (e: unknown, lang: Language): string => {
   if (e instanceof UserError) return translate(lang, e.key, e.vars);
-  return e instanceof Error ? e.message : 'Etwas ist schiefgelaufen.';
+  return e instanceof Error ? e.message : translate(lang, 'common.error');
 };
 
 /** The one bottom sheet that can be open at a time. */
@@ -192,7 +200,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     const idleTooLong = (): boolean => lastActive !== null && deps.clock.now().getTime() - lastActive > RELOCK_AFTER_MS;
 
     /** The system confirmation (fingerprint, Face ID or device lock); a phone without one needs none. */
-    const confirmOwner = async (): Promise<boolean> => !(await deps.biometrics.isAvailable()) || deps.biometrics.authenticate();
+    const confirmOwner = async (): Promise<boolean> => !(await deps.biometrics.isAvailable()) || deps.biometrics.authenticate(translate(get().language(), 'lock.prompt'));
 
     /** Stops a planned backup. */
     const cancelPlannedBackup = (): void => {
@@ -209,6 +217,16 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
 
     /** Remembers the restore step for the restore page. */
     const onStage = (stage: RestoreStage): void => { set({ restoreStage: stage }); };
+    /** Runs a restore, opens the app unlocked and says how many letters came back. */
+    const restoreAndOpen = async (restore: () => Promise<{ letters: number }>): Promise<void> => {
+      try {
+        const { letters } = await restore();
+        set({ startLetterId: null, startOnScan: false, locked: false });
+        get().showToast(restoredToast(get().language(), letters));
+      } finally {
+        set({ restoreStage: null });
+      }
+    };
 
     return {
     ready: false,
@@ -341,7 +359,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       const { letter, sender } = createSampleLetter(deps.clock.now());
       await deps.repo.saveSender(sender);
       await deps.repo.saveLetter(letter);
-      await deps.repo.addEvent({ id: deps.ids.next(), letterId: letter.id, date: letter.receivedOn, kind: 'received', text: 'Musterbrief geladen' });
+      await deps.repo.addEvent({ id: deps.ids.next(), letterId: letter.id, date: letter.receivedOn, kind: 'received', text: encodeEvent('event.sample') });
       await get().refresh();
       scheduleBackup();
       return letter.id;
@@ -349,7 +367,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
 
     /** Unlocks with fingerprint, Face ID or the device lock. */
     async unlockWithBiometrics() {
-      const ok = await deps.biometrics.authenticate();
+      const ok = await deps.biometrics.authenticate(translate(get().language(), 'lock.prompt'));
       if (ok) {
         set({ locked: false });
         markActive(true);
@@ -409,7 +427,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       backupRunning = (async () => { result = await runBackup(deps); })();
       try { await backupRunning; } finally { backupRunning = null; }
       await get().refresh();
-      const msg = backupToast(result, get().settings.backup.lastError);
+      const msg = backupToast(result, get().settings.backup.lastError, get().language());
       if (!quiet && msg) get().showToast(msg);
     },
 
@@ -457,13 +475,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
 
     async restoreFromMirror(pin) {
       return get().form(async () => {
-        try {
-          const { letters } = await restoreFromMirrorService(deps, pin, onStage);
-          set({ startLetterId: null, startOnScan: false, locked: false });
-          get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
-        } finally {
-          set({ restoreStage: null });
-        }
+        await restoreAndOpen(() => restoreFromMirrorService(deps, pin, onStage));
       });
     },
 
@@ -478,26 +490,14 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     /** Restores the backup and opens the app unlocked (the password proves it is the owner). */
     async restoreFromCloud(config, password) {
       const error = await get().form(async () => {
-        try {
-          const { letters } = await restoreBackup(deps, config, password, onStage);
-          set({ startLetterId: null, startOnScan: false, locked: false });
-          get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
-        } finally {
-          set({ restoreStage: null });
-        }
+        await restoreAndOpen(() => restoreBackup(deps, config, password, onStage));
       });
       return error;
     },
 
     async restoreFromFile(bytes, password) {
       return get().form(async () => {
-        try {
-          const { letters } = await importBackup(deps, bytes, password, onStage);
-          set({ startLetterId: null, startOnScan: false, locked: false });
-          get().showToast(`${letters} ${letters === 1 ? 'Brief' : 'Briefe'} wiederhergestellt`);
-        } finally {
-          set({ restoreStage: null });
-        }
+        await restoreAndOpen(() => importBackup(deps, bytes, password, onStage));
       });
     },
 

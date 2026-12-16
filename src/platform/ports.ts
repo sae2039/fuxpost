@@ -1,4 +1,5 @@
 /** @file ports.ts — Interfaces to device features (scanner, OCR, notifications, …) so services stay testable without native modules. */
+import { UserError } from '../domain/userError';
 import type { ComponentType } from 'react';
 import type { AiTask } from '../domain/aiTasks';
 import type { BackupProvider } from '../domain/types';
@@ -34,7 +35,7 @@ export type NotificationPort = {
 };
 
 /** Face ID / fingerprint / device credential. */
-export type BiometricsPort = { isAvailable(): Promise<boolean>; authenticate(): Promise<boolean> };
+export type BiometricsPort = { isAvailable(): Promise<boolean>; authenticate(prompt: string): Promise<boolean> };
 
 /** Printing, PDF creation, sharing and mail composing. */
 export type DocumentOutputPort = {
@@ -67,10 +68,10 @@ export type FilePort = {
 };
 
 /** Thrown when the user closes the Google sign-in. */
-export class SignInCancelled extends Error {
+export class SignInCancelled extends UserError {
   /** Creates the error with a user-facing message. */
   constructor() {
-    super('Anmeldung bei Google abgebrochen.');
+    super('error.signInCancelled');
     this.name = 'SignInCancelled';
   }
 }

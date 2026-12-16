@@ -11,7 +11,7 @@ import { ChatThread } from '../components/ChatThread';
 import { useRootNavigation } from '../navigation/rootNavigation';
 import type { RootStackParamList } from '../navigation/types';
 import { Screen, Card, BodyText } from '../components/Screen';
-import { useFolderLabel, useT } from '../i18n';
+import { useFolderLabel, useStoredText, useT } from '../i18n';
 import { Button } from '../components/Button';
 import { Icon, folderIcon } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
@@ -29,12 +29,14 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Letter'>;
  */
 const useFollowUpAfterScan = ({ route, navigation }: Props) => {
   const { letterId, askFolder, learnedFolder, advertising } = route.params;
+  const t = useT();
+  const folderLabel = useFolderLabel();
   const openSheet = useApp((s) => s.openSheet);
   const showToast = useApp((s) => s.showToast);
   useEffect(() => {
     if (advertising) openSheet({ kind: 'advertising', letterId });
     else if (askFolder) openSheet({ kind: 'folder', letterId });
-    if (learnedFolder) showToast(`Automatisch in „${learnedFolder}“ abgelegt`);
+    if (learnedFolder) showToast(t('toast.filedAuto', { folder: folderLabel(learnedFolder) }));
     if (advertising || askFolder || learnedFolder) navigation.setParams({ advertising: false, askFolder: false, learnedFolder: null });
   }, []);
 };
@@ -45,19 +47,20 @@ const useFollowUpAfterScan = ({ route, navigation }: Props) => {
  */
 const SampleNote = ({ letter, onRemoved }: { letter: Letter; onRemoved: () => void }) => {
   const c = useTheme();
+  const t = useT();
   const run = useApp((s) => s.run);
   if (!letter.isSample) return null;
 
   /** Removes the sample letter (after the confirmation). */
   const remove = async () => {
-    await run((d) => deleteLetter(d, letter.id), 'Musterbrief entfernt');
+    await run((d) => deleteLetter(d, letter.id), t('toast.sampleRemoved'));
     onRemoved();
   };
 
   return (
     <Card style={{ backgroundColor: c.tint }}>
-      <BodyText>Das ist ein Musterbrief zum Ausprobieren.</BodyText>
-      <DeleteButton label="Musterbrief entfernen" question="Den Musterbrief mit allen Antworten, die du dazu geschrieben hast, endgültig entfernen?" onConfirm={() => void remove()} />
+      <BodyText>{t('letter.sampleNote')}</BodyText>
+      <DeleteButton label={t('letter.removeSample')} question={t('letter.removeSampleQ')} onConfirm={() => void remove()} />
     </Card>
   );
 };
@@ -67,6 +70,7 @@ const SampleNote = ({ letter, onRemoved }: { letter: Letter; onRemoved: () => vo
  * @param props Letter id.
  */
 const OpenDrafts = ({ letterId }: { letterId: string }) => {
+  const t = useT();
   const all = useApp((s) => s.workDrafts);
   const drafts = useMemo(() => all.filter((d) => d.letterId === letterId), [all, letterId]);
   const openEditor = useOpenEditor();
@@ -75,8 +79,8 @@ const OpenDrafts = ({ letterId }: { letterId: string }) => {
     <>
       {drafts.map((d) => (
         <Card key={d.id}>
-          <BodyText>{`Entwurf: ${d.content.subject || 'ohne Betreff'}`}</BodyText>
-          <Button label="Entwurf fortsetzen" icon="write" variant="secondary" onPress={() => openEditor(d.source, d.id)} />
+          <BodyText>{t('letter.draftLine', { subject: d.content.subject || t('draft.noSubject') })}</BodyText>
+          <Button label={t('letter.continueDraft')} icon="write" variant="secondary" onPress={() => openEditor(d.source, d.id)} />
         </Card>
       ))}
     </>
@@ -88,15 +92,16 @@ const OpenDrafts = ({ letterId }: { letterId: string }) => {
  * @param props Letter and what to do after deleting.
  */
 const ManageLetter = ({ letter, onDeleted }: { letter: Letter; onDeleted: () => void }) => {
+  const t = useT();
   const run = useApp((s) => s.run);
   const openSheet = useApp((s) => s.openSheet);
   return (
     <>
-      <Button label="Angaben ändern" variant="ghost" icon="write" onPress={() => openSheet({ kind: 'editDetails', letterId: letter.id })} />
+      <Button label={t('letter.editDetails')} variant="ghost" icon="write" onPress={() => openSheet({ kind: 'editDetails', letterId: letter.id })} />
       <DeleteButton
-        label="Brief löschen"
-        question="Diesen Brief mit Scan, Erinnerungen und allen Antworten endgültig löschen?"
-        onConfirm={() => void run((d) => deleteLetter(d, letter.id), 'Brief gelöscht').then(onDeleted)}
+        label={t('letter.deleteLetter')}
+        question={t('letter.deleteLetterQ')}
+        onConfirm={() => void run((d) => deleteLetter(d, letter.id), t('toast.letterDeleted')).then(onDeleted)}
       />
     </>
   );
@@ -109,6 +114,7 @@ const ManageLetter = ({ letter, onDeleted }: { letter: Letter; onDeleted: () => 
 export const LetterScreen = (props: Props) => {
   const { navigation } = props;
   const { letterId } = props.route.params;
+  const storedText = useStoredText();
   const c = useTheme();
   const t = useT();
   const folderLabel = useFolderLabel();
@@ -135,7 +141,7 @@ export const LetterScreen = (props: Props) => {
       <LetterHead letter={letter} today={today} />
       <Card>
         <Text style={[styles.label, { color: c.muted }]}>{t('letter.todo')}</Text>
-        <Text style={[styles.todo, { color: c.text }]}>{letter.todo}</Text>
+        <Text style={[styles.todo, { color: c.text }]}>{storedText(letter.todo)}</Text>
       </Card>
       <OpenDrafts letterId={letter.id} />
       <DebitBanner letter={letter} />

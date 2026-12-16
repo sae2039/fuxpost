@@ -1,4 +1,5 @@
 /** @file sendFlow.test.ts — Two-step sending: output first, log only on the user's explicit step; full address kept (A4, K8). */
+import { decodeEvent } from '../../domain/eventText';
 import { deliverLetter, recordSent } from '../sendService';
 import { createServiceTestDeps } from '../testing/testDeps';
 import { makeLetter } from '../../domain/__tests__/fixtures';
@@ -41,6 +42,8 @@ describe('recordSent', () => {
     expect(await deps.repo.getWorkDraft('w1')).toBeNull();
     expect((await deps.repo.getLetter('l1'))?.status).toBe('in_progress');
     const events = await deps.repo.listEvents('l1');
-    expect(events[events.length - 1]).toMatchObject({ kind: 'reply', text: 'Antwort gedruckt: Betreff' });
+    const last = events[events.length - 1];
+    expect(last.kind).toBe('reply');
+    expect(decodeEvent(last.text, 'de')).toBe('Antwort gedruckt: Betreff');
   });
 });

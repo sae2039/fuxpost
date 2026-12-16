@@ -7,7 +7,7 @@ import type { Letter, TimelineEvent } from '../../../domain/types';
 import { calcTrafficLight } from '../../../domain/trafficLight';
 import { paymentGuard } from '../../../domain/amount';
 import { formatGermanShort, parseIsoDate } from '../../../domain/dates';
-import { confirmFacts, cycleTrafficLight, reopen, DONE_REASON_LABEL } from '../../../services/letterActions';
+import { confirmFacts, cycleTrafficLight, reopen, DONE_REASON_KEY } from '../../../services/letterActions';
 import { Card, BodyText } from '../../components/Screen';
 import { Button } from '../../components/Button';
 import { Chip } from '../../components/Chip';
@@ -22,7 +22,7 @@ import { AmountSection } from './AmountSection';
 import { letterStyles as styles } from './letterStyles';
 import { explainInLanguage } from '../../../services/explainService';
 import { isLanguage, LANGUAGE_NATIVE_NAME } from '../../../i18n/languages';
-import { useExplanationLanguage, useT } from '../../i18n';
+import { contentEdge, useDirection, useExplanationLanguage, useStoredText, useT } from '../../i18n';
 
 /**
  * Sender row (opens the sender sheet), title and traffic-light/status badges.
@@ -30,21 +30,22 @@ import { useExplanationLanguage, useT } from '../../i18n';
  */
 export const LetterHead = ({ letter, today }: { letter: Letter; today: Date }) => {
   const c = useTheme();
+  const t = useT();
   const sender = useSender(letter.senderId);
   const run = useApp((s) => s.run);
   const openSheet = useApp((s) => s.openSheet);
   return (
     <>
-      <Pressable onPress={() => openSheet({ kind: 'sender', senderId: letter.senderId })} accessibilityRole="button" accessibilityLabel={`Absender ${sender?.name ?? 'unbekannt'}`} style={styles.senderRow}>
+      <Pressable onPress={() => openSheet({ kind: 'sender', senderId: letter.senderId })} accessibilityRole="button" accessibilityLabel={t('letter.senderAria', { name: sender?.name ?? t('common.unknownLower') })} style={styles.senderRow}>
         <View style={[styles.avatar, { backgroundColor: c.hero }]}><Text style={[styles.avatarText, { color: c.onHero }]}>{sender?.shortName ?? '?'}</Text></View>
-        <Text style={[styles.sender, { color: c.muted }]}>{sender?.name ?? 'Unbekannter Absender'}</Text>
+        <Text style={[styles.sender, { color: c.muted }]}>{sender?.name ?? t('common.unknownSender')}</Text>
         <Icon name="chevronRight" size={18} color={c.muted} />
       </Pressable>
       <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{letter.title}</Text>
       <View style={styles.badges}>
         <TrafficLightChip light={calcTrafficLight(letter, today)} onPress={() => void run((d) => cycleTrafficLight(d, letter.id))} />
-        {letter.status === 'waiting_for_connection' ? <Badge text="Wartet auf Verbindung" tone="warn" /> : null}
-        {letter.status === 'in_progress' ? <Badge text="In Arbeit" tone="info" /> : null}
+        {letter.status === 'waiting_for_connection' ? <Badge text={t('status.waiting')} tone="warn" /> : null}
+        {letter.status === 'in_progress' ? <Badge text={t('status.inProgress')} tone="info" /> : null}
       </View>
     </>
   );
@@ -92,7 +93,7 @@ const FactsActions = ({ letter }: { letter: Letter }) => {
   const openSheet = useApp((s) => s.openSheet);
   return (
     <View style={styles.chips}>
-      {!letter.verified ? <Button label={t('letter.confirm')} icon="check" variant="secondary" onPress={() => void run((d) => confirmFacts(d, letter.id), 'Danke – als geprüft markiert')} /> : null}
+      {!letter.verified ? <Button label={t('letter.confirm')} icon="check" variant="secondary" onPress={() => void run((d) => confirmFacts(d, letter.id), t('toast.markedChecked'))} /> : null}
       <Button label={t('letter.change')} variant="ghost" icon="write" onPress={() => openSheet({ kind: 'editFacts', letterId: letter.id })} />
     </View>
   );
@@ -147,6 +148,30 @@ const useExplainAgain = (letterId: string, active: Parameters<typeof explainInLa
 };
 
 /**
+ * The three chips that choose which explanation is shown.
+ * @param props Chosen mode, setter and the labels (no native label hides that chip).
+ */
+const ExplainChips = ({ shown, setMode, letterLabel, nativeLabel }: { shown: ExplainMode; setMode: (m: ExplainMode) => void; letterLabel: string; nativeLabel: string | null }) => {
+  const t = useT();
+  return (
+    <View style={styles.chips}>
+      <Chip testID="explain-letter" label={letterLabel} selected={shown === 'letter'} onPress={() => setMode('letter')} />
+      {nativeLabel ? <Chip testID="explain-native" label={nativeLabel} selected={shown === 'native'} onPress={() => setMode('native')} /> : null}
+      <Chip testID="explain-original" label={t('explain.original')} selected={shown === 'original'} onPress={() => setMode('original')} />
+    </View>
+  );
+};
+
+/**
+ * "Explain again in my language" button.
+ * @param props Busy flag, the own language name and the press handler.
+ */
+const ExplainAgainButton = ({ busy, langName, onPress }: { busy: boolean; langName: string; onPress: () => void }) => {
+  const t = useT();
+  return <Button testID="explain-again" label={busy ? t('explain.busy') : t('explain.again', { lang: langName })} variant="secondary" icon="sparkle" disabled={busy} onPress={onPress} />;
+};
+
+/**
  * Explanation in the letter language, in the own language or the original text, plus the original view.
  * @param props Letter.
  */
@@ -159,20 +184,16 @@ export const ExplanationCard = ({ letter }: { letter: Letter }) => {
   const [mode, setMode] = useState<ExplainMode>(hasNative ? 'native' : 'letter');
   const { busy, explainAgain } = useExplainAgain(letter.id, active, () => setMode('native'));
   const shown = shownMode(mode, hasNative);
+  const appDirection = useDirection();
+  const shownText = explanationText(letter, shown, t('explain.none'));
   const nativeName = LANGUAGE_NATIVE_NAME[active];
 
   return (
     <Card>
-      <View style={styles.chips}>
-        <Chip testID="explain-letter" label={sameLanguage ? t('explain.simple') : t('explain.inLanguage', { lang: letterLangName })} selected={shown === 'letter'} onPress={() => setMode('letter')} />
-        {hasNative ? <Chip testID="explain-native" label={t('explain.inLanguage', { lang: nativeName })} selected={shown === 'native'} onPress={() => setMode('native')} /> : null}
-        <Chip testID="explain-original" label={t('explain.original')} selected={shown === 'original'} onPress={() => setMode('original')} />
-      </View>
-      <Text testID="explanation-text" style={[styles.body, styles.explanation, { color: c.text }]}>{explanationText(letter, shown, t('explain.none'))}</Text>
+      <ExplainChips shown={shown} setMode={setMode} letterLabel={sameLanguage ? t('explain.simple') : t('explain.inLanguage', { lang: letterLangName })} nativeLabel={hasNative ? t('explain.inLanguage', { lang: nativeName }) : null} />
+      <Text testID="explanation-text" style={[styles.body, styles.explanation, { color: c.text }, contentEdge(shownText, appDirection)]}>{shownText}</Text>
       {shown === 'native' && letter.todoNative ? <BodyText>{t('explain.todo', { todo: letter.todoNative })}</BodyText> : null}
-      {!sameLanguage && !hasNative ? (
-        <Button testID="explain-again" label={busy ? t('explain.busy') : t('explain.again', { lang: nativeName })} variant="secondary" icon="sparkle" disabled={busy} onPress={() => void explainAgain()} />
-      ) : null}
+      {!sameLanguage && !hasNative ? <ExplainAgainButton busy={busy} langName={nativeName} onPress={() => void explainAgain()} /> : null}
       <Button label={t('letter.originalLetter')} variant="secondary" icon="fileText" onPress={() => openSheet({ kind: 'original', letterId: letter.id })} />
     </Card>
   );
@@ -185,12 +206,13 @@ export const ExplanationCard = ({ letter }: { letter: Letter }) => {
 export const TimelineCard = ({ events }: { events: TimelineEvent[] }) => {
   const c = useTheme();
   const t = useT();
+  const storedText = useStoredText();
   if (events.length === 0) return null;
   return (
     <Card>
       <Text style={[styles.label, { color: c.muted }]}>{t('letter.timeline')}</Text>
       {events.map((e) => (
-        <Text key={e.id} style={[styles.small, { color: c.text }]}>{`${formatGermanShort(parseIsoDate(e.date))} · ${e.text}`}</Text>
+        <Text key={e.id} style={[styles.small, { color: c.text }]}>{`${formatGermanShort(parseIsoDate(e.date))} · ${storedText(e.text)}`}</Text>
       ))}
     </Card>
   );
@@ -211,8 +233,8 @@ export const ActionBar = ({ letter }: { letter: Letter }) => {
     <View testID="letter-action-bar" style={[styles.actionBar, { backgroundColor: c.card, borderColor: c.border, paddingBottom: insets.bottom + 10 }]}>
       {letter.status === 'done' ? (
         <>
-          <Text style={[styles.doneText, { color: c.traffic.green.fg }]}>{`Erledigt: ${letter.doneReason ? DONE_REASON_LABEL[letter.doneReason] : ''}`}</Text>
-          <Button label={t('letter.reopen')} variant="secondary" onPress={() => void run((d) => reopen(d, letter.id), 'Wieder geöffnet')} />
+          <Text style={[styles.doneText, { color: c.traffic.green.fg }]}>{t('done.label', { reason: letter.doneReason ? t(DONE_REASON_KEY[letter.doneReason]) : '' })}</Text>
+          <Button label={t('letter.reopen')} variant="secondary" onPress={() => void run((d) => reopen(d, letter.id), t('toast.reopened'))} />
         </>
       ) : (
         <>

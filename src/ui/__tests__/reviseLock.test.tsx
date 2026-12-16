@@ -174,6 +174,21 @@ describe('gegenseitige Sperre', () => {
   });
 });
 
+describe('Schaltfläche der Überarbeitung', () => {
+  it('chip_zeigt_busy_nur_im_lauf_und_ist_danach_vor_uebernehmen_wieder_bedienbar', async () => {
+    const deps = await aiDeps();
+    const release = holdAnswers(deps);
+    await writeOwn(deps);
+    await fireEvent.press(screen.getByText('Korrigieren'));
+    await waitFor(() => expect(screen.getByLabelText('Fuxi überarbeitet …').props.accessibilityState.disabled).toBe(true));
+    await act(async () => { release(); });
+    expect(await screen.findByText('Überarbeiteter Brief')).toBeTruthy();
+    expect(screen.queryByLabelText('Fuxi überarbeitet …')).toBeNull();
+    expect(screen.getByLabelText('Korrigieren').props.accessibilityState.disabled).not.toBe(true);
+    expect(screen.getByText('Übernehmen')).toBeTruthy();
+  });
+});
+
 describe('Wechsel der Ansicht', () => {
   it('eingaben_sperre_und_vorschlag_ueberleben_den_tabwechsel', async () => {
     const deps = await aiDeps();

@@ -1,10 +1,11 @@
 /** @file LetterPreview.tsx — Always-light paper preview of a letter in one of the ten layouts; mirrors renderLetterHtml of the PDF. */
-import React, { useState } from 'react';
-import { Text, View, StyleSheet, type TextStyle, type ViewStyle } from 'react-native';
+import React, { createContext, useContext, useState } from 'react';
+import { Text, View, StyleSheet, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import type { DraftContent, Profile } from '../../domain/types';
 import { DEFAULT_PAPER, LAYOUT_LOOK, MODERN_ACCENT, paperMm, type HeaderForm, type LetterLayout, type LookFamily, type PaperFormat } from '../../domain/letterLayouts';
 import { formatGerman } from '../../domain/dates';
+import { letterDirection, referenceLabel, type Dir } from '../../domain/letterDirection';
 import { SIGNATURE_BOX } from './SignaturePad';
 
 const INK = '#1F2A44';
@@ -30,6 +31,36 @@ const placeDate = (p: Profile, date: Date): string => {
   return `${town ? `${town}, ` : ''}${formatGerman(date)}`;
 };
 
+/** Writing direction of the letter on the paper (from its own text, not from the app language). */
+const DirContext = createContext<Dir>('ltr');
+
+/**
+ * Text that starts at the start edge of the letter: left for left-to-right letters, right for right-to-left ones.
+ * @param props Text props; a later style (for example centered) wins.
+ */
+const T = ({ style, ...rest }: TextProps) => {
+  const dir = useContext(DirContext);
+  return <Text {...rest} style={[{ textAlign: dir === 'rtl' ? 'right' : 'left', writingDirection: dir }, style]} />;
+};
+
+/**
+ * Joins parts of one line (contact data): " · " in left-to-right letters, one part per line in right-to-left ones so Latin values keep their order.
+ * @param parts Parts without empty ones. @param dir Letter direction.
+ */
+const joinParts = (parts: string[], dir: Dir): string => parts.join(dir === 'rtl' ? '\n' : ' · ');
+
+/**
+ * Line with the reference of the answered letter ("Ihr Zeichen: AZ 1"), in the language of the letter.
+ * @param draft Letter. @param reference Reference or null.
+ */
+const referenceLine = (draft: DraftContent, reference: string | null): string | null => (reference ? `${referenceLabel(draft)}: ${reference}` : null);
+
+/**
+ * Reference and place/date for the styled layouts.
+ * @param draft Letter. @param reference Reference or null. @param placed Place and date. @param dir Letter direction.
+ */
+const metaLine = (draft: DraftContent, reference: string | null, placed: string, dir: Dir): string => joinParts([referenceLine(draft, reference), placed].filter((x): x is string => Boolean(x)), dir);
+
 /**
  * Drawn signature under the text.
  * @param props SVG path or null.
@@ -43,71 +74,77 @@ const Signature = ({ path }: { path: string | null }) => (path ? (
 ) : null);
 
 /**
- * Subject, body and signature, shared by all layouts.
- * @param props Draft, signature and an optional subject accent.
+ * Accent bar at the start edge of the subject.
+ * @param color Accent colour.
  */
-const LetterBody = ({ draft, signaturePath, accent }: { draft: DraftContent; signaturePath: string | null; accent?: boolean }) => (
+const accentEdge = (color: string): TextStyle => ({ borderStartWidth: 3, borderStartColor: color, paddingStart: 8 });
+
+/**
+ * Subject, body and signature, shared by all layouts.
+ * @param props Draft, signature and the optional accent colour of the subject.
+ */
+const LetterBody = ({ draft, signaturePath, accent }: { draft: DraftContent; signaturePath: string | null; accent?: string }) => (
   <>
-    <Text style={[styles.subject, accent ? styles.subjectAccent : null]}>{draft.subject}</Text>
-    <Text style={styles.body}>{draft.body}</Text>
+    <T style={[styles.subject, accent ? accentEdge(accent) : null]}>{draft.subject}</T>
+    <T style={styles.body}>{draft.body}</T>
     <Signature path={signaturePath} />
   </>
 );
 
 /**
- * DIN 5008: return line, address window, sender block on the right.
+ * DIN 5008: return line and address window stay at the physical left (window envelope), the sender block at the right; only the text follows the letter.
  * @param props Preview inputs.
  */
-const Din5008 = ({ draft, profile, signaturePath, date, reference }: PreviewProps) => (
-  <View testID="preview-din5008" style={styles.paper}>
-    <Text style={styles.returnLine}>{[profile.name, profile.street, profile.city].filter(Boolean).join(' · ')}</Text>
-    <View style={styles.head}>
-      <Text style={styles.address}>{draft.to}</Text>
-      <View style={styles.senderBlock}>
-        {[profile.name, profile.street, profile.city, profile.phone, profile.email].filter(Boolean).map((line, i) => (
-          <Text key={i} style={styles.senderLine}>{line}</Text>
-        ))}
-        <Text style={[styles.senderLine, styles.date]}>{placeDate(profile, date)}</Text>
-        {reference ? <Text style={[styles.senderLine, styles.bold]}>{`Ihr Zeichen: ${reference}`}</Text> : null}
-      </View>
-    </View>
-    <LetterBody draft={draft} signaturePath={signaturePath} />
-  </View>
-);
-
-/**
- * Modern: orange head bar with the sender, accent line at the subject.
- * @param props Preview inputs.
- */
-const Modern = ({ draft, profile, signaturePath, date, reference }: PreviewProps) => (
-  <View testID="preview-modern" style={[styles.paper, styles.noPad]}>
-    <View style={styles.bar}>
-      <Text style={styles.barName}>{profile.name}</Text>
-      <Text style={styles.barLine}>{[profile.street, profile.city, profile.phone, profile.email].filter(Boolean).join(' · ')}</Text>
-    </View>
-    <View style={styles.inner}>
-      <View style={styles.head}>
-        <Text style={styles.addressPlain}>{draft.to}</Text>
-        <View style={styles.senderBlock}>
-          <Text style={styles.senderLine}>{placeDate(profile, date)}</Text>
-          {reference ? <Text style={[styles.senderLine, styles.bold]}>{`Ihr Zeichen: ${reference}`}</Text> : null}
+const Din5008 = ({ draft, profile, signaturePath, date, reference, dir }: PreviewProps & { dir: Dir }) => {
+  const refLine = referenceLine(draft, reference);
+  return (
+    <View testID="preview-din5008" style={[styles.paper, { direction: dir }]}>
+      <View testID="preview-din5008-window" style={styles.window}>
+        <T testID="preview-din5008-return" style={styles.returnLine}>{[profile.name, profile.street, profile.city].filter(Boolean).join(' · ')}</T>
+        <View testID="preview-din5008-head" style={styles.head}>
+          <T style={styles.address}>{draft.to}</T>
+          <View style={[styles.senderBlock, { alignItems: dir === 'rtl' ? 'flex-end' : 'flex-start' }]}>
+            {[profile.name, profile.street, profile.city, profile.phone, profile.email].filter(Boolean).map((line, i) => (
+              <T key={i} style={styles.senderLine}>{line}</T>
+            ))}
+            <T style={[styles.senderLine, styles.date]}>{placeDate(profile, date)}</T>
+            {refLine ? <T style={[styles.senderLine, styles.bold]}>{refLine}</T> : null}
+          </View>
         </View>
       </View>
-      <LetterBody draft={draft} signaturePath={signaturePath} accent />
+      <LetterBody draft={draft} signaturePath={signaturePath} />
+    </View>
+  );
+};
+
+/**
+ * Modern: coloured head bar with the sender, recipient, then reference and date, accent line at the subject (same order as the PDF).
+ * @param props Preview inputs.
+ */
+const Modern = ({ draft, profile, signaturePath, date, reference, dir }: PreviewProps & { dir: Dir }) => (
+  <View testID="preview-modern" style={[styles.paper, styles.noPad, { direction: dir }]}>
+    <View style={styles.bar}>
+      <T style={styles.barName}>{profile.name}</T>
+      <T style={styles.barLine}>{joinParts([profile.street, profile.city, profile.phone, profile.email].filter(Boolean), dir)}</T>
+    </View>
+    <View style={styles.inner}>
+      <T style={styles.addressPlain}>{draft.to}</T>
+      <T testID="preview-modern-meta" style={styles.senderLine}>{metaLine(draft, reference, placeDate(profile, date), dir)}</T>
+      <LetterBody draft={draft} signaturePath={signaturePath} accent={MODERN_ACCENT} />
     </View>
   </View>
 );
 
 /**
- * Schlicht: sender at the top left, recipient, date, no lines or colour.
+ * Schlicht: sender at the top, recipient, date, no bar.
  * @param props Preview inputs.
  */
-const Minimal = ({ draft, profile, signaturePath, date, reference }: PreviewProps) => (
-  <View testID="preview-minimal" style={styles.paper}>
-    <Text style={styles.minimalSender}>{[profile.name, profile.street, profile.city].filter(Boolean).join('\n')}</Text>
-    <Text style={styles.addressPlain}>{draft.to}</Text>
-    <Text style={[styles.senderLine, styles.left]}>{`${placeDate(profile, date)}${reference ? ` · Ihr Zeichen: ${reference}` : ''}`}</Text>
-    <LetterBody draft={draft} signaturePath={signaturePath} />
+const Minimal = ({ draft, profile, signaturePath, date, reference, dir }: PreviewProps & { dir: Dir }) => (
+  <View testID="preview-minimal" style={[styles.paper, { direction: dir }]}>
+    <T style={styles.minimalSender}>{[profile.name, profile.street, profile.city].filter(Boolean).join('\n')}</T>
+    <T style={styles.addressPlain}>{draft.to}</T>
+    <T style={styles.senderLine}>{metaLine(draft, reference, placeDate(profile, date), dir)}</T>
+    <LetterBody draft={draft} signaturePath={signaturePath} accent={LAYOUT_LOOK.minimal.accent} />
   </View>
 );
 
@@ -121,7 +158,7 @@ const HEAD_STYLE: Record<HeaderForm, (accent: string) => ViewStyle> = {
   line: () => ({}),
   side: () => ({}),
   center: () => ({ alignItems: 'center' }),
-  right: () => ({ alignItems: 'flex-end' }),
+  right: () => ({ alignItems: 'flex-start' }),
   frame: (a) => ({ borderWidth: 1, borderColor: a, padding: 8, alignItems: 'center' }),
 };
 
@@ -129,25 +166,26 @@ const HEAD_STYLE: Record<HeaderForm, (accent: string) => ViewStyle> = {
  * The other styled layouts (Klassisch, Elegant, Nordisch, Kompakt, Dezent, Akzentlinie, Formell): header form, accent colour and font come from LAYOUT_LOOK.
  * @param props Preview inputs.
  */
-const Styled = ({ layout, draft, profile, signaturePath, date, reference }: PreviewProps) => {
+const Styled = ({ layout, draft, profile, signaturePath, date, reference, dir }: PreviewProps & { dir: Dir }) => {
   const look = LAYOUT_LOOK[layout];
   const font = FAMILY_STYLE[look.family];
   const text = { fontSize: Math.round(12 * look.scale * 10) / 10, lineHeight: Math.round(18 * look.scale) };
-  const contact = [profile.street, profile.city, profile.phone, profile.email].filter(Boolean).join(' · ');
+  const contact = joinParts([profile.street, profile.city, profile.phone, profile.email].filter(Boolean), dir);
+  const centered = look.header === 'center' || look.header === 'frame' ? styles.centerText : null;
   return (
-    <View testID={`preview-${layout}`} style={[styles.paper, look.header === 'side' ? { borderLeftWidth: 4, borderLeftColor: look.accent } : null]}>
+    <View testID={`preview-${layout}`} style={[styles.paper, { direction: dir }, look.header === 'side' ? { borderStartWidth: 4, borderStartColor: look.accent } : null]}>
       {look.header === 'plain' ? (
-        <Text style={[styles.minimalSender, font]}>{[profile.name, profile.street, profile.city].filter(Boolean).join('\n')}</Text>
+        <T style={[styles.minimalSender, font]}>{[profile.name, profile.street, profile.city].filter(Boolean).join('\n')}</T>
       ) : (
         <View style={[styles.styledHead, { borderBottomColor: look.accent }, HEAD_STYLE[look.header](look.accent)]}>
-          <Text style={[styles.styledName, font, look.header === 'bar' ? { color: '#FFFFFF' } : null]}>{profile.name}</Text>
-          <Text style={[styles.styledContact, { color: look.header === 'bar' ? '#FFFFFF' : look.accent }]}>{contact}</Text>
+          <T style={[styles.styledName, font, centered, look.header === 'bar' ? { color: '#FFFFFF' } : null]}>{profile.name}</T>
+          <T style={[styles.styledContact, centered, { color: look.header === 'bar' ? '#FFFFFF' : look.accent }]}>{contact}</T>
         </View>
       )}
-      <Text style={[styles.addressPlain, font]}>{draft.to}</Text>
-      <Text style={[styles.senderLine, font]}>{`${placeDate(profile, date)}${reference ? ` · Ihr Zeichen: ${reference}` : ''}`}</Text>
-      <Text style={[styles.subject, font, { borderLeftWidth: 3, borderColor: look.accent, paddingLeft: 8 }]}>{draft.subject}</Text>
-      <Text style={[styles.body, font, text]}>{draft.body}</Text>
+      <T style={[styles.addressPlain, font]}>{draft.to}</T>
+      <T style={[styles.senderLine, font]}>{metaLine(draft, reference, placeDate(profile, date), dir)}</T>
+      <T style={[styles.subject, font, accentEdge(look.accent)]}>{draft.subject}</T>
+      <T style={[styles.body, font, text]}>{draft.body}</T>
       <Signature path={signaturePath} />
     </View>
   );
@@ -158,10 +196,14 @@ const Styled = ({ layout, draft, profile, signaturePath, date, reference }: Prev
  * @param props Preview inputs.
  */
 const Sheet = (props: PreviewProps) => {
-  if (props.layout === 'modern') return <Modern {...props} />;
-  if (props.layout === 'minimal') return <Minimal {...props} />;
-  if (props.layout !== 'din5008') return <Styled {...props} />;
-  return <Din5008 {...props} />;
+  const dir = letterDirection(props.draft);
+  const body = (() => {
+    if (props.layout === 'modern') return <Modern {...props} dir={dir} />;
+    if (props.layout === 'minimal') return <Minimal {...props} dir={dir} />;
+    if (props.layout !== 'din5008') return <Styled {...props} dir={dir} />;
+    return <Din5008 {...props} dir={dir} />;
+  })();
+  return <DirContext.Provider value={dir}>{body}</DirContext.Provider>;
 };
 
 /**
@@ -179,16 +221,17 @@ export const LetterPreview = (props: PreviewProps) => {
 };
 
 const styles = StyleSheet.create({
-  paper: { flexGrow: 1, backgroundColor: '#FFFFFF', borderRadius: 8, borderWidth: 1, borderColor: '#E6DCD0', padding: 22, gap: 12, direction: 'ltr' },
+  paper: { flexGrow: 1, backgroundColor: '#FFFFFF', borderRadius: 8, borderWidth: 1, borderColor: '#E6DCD0', padding: 22, gap: 12 },
+  window: { gap: 12, direction: 'ltr' },
   noPad: { padding: 0, overflow: 'hidden' },
   inner: { padding: 22, gap: 12 },
   returnLine: { fontSize: 9, color: MUTED, borderBottomWidth: 1, borderColor: '#C9CED8', alignSelf: 'flex-start', paddingBottom: 2 },
-  head: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  head: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, direction: 'ltr' },
   address: { fontSize: 12, lineHeight: 17, color: INK, width: 170, minHeight: 68, borderWidth: 1, borderStyle: 'dashed', borderColor: '#E6DCD0', padding: 6 },
   addressPlain: { fontSize: 12, lineHeight: 17, color: INK, flexShrink: 1 },
-  senderBlock: { alignItems: 'flex-end', flexShrink: 1 },
-  senderLine: { fontSize: 11, lineHeight: 16, color: '#3A4458', textAlign: 'right' },
-  left: { textAlign: 'left' },
+  senderBlock: { flexShrink: 1 },
+  senderLine: { fontSize: 11, lineHeight: 16, color: '#3A4458' },
+  centerText: { textAlign: 'center' },
   date: { marginTop: 8 },
   bold: { fontWeight: '800' },
   bar: { backgroundColor: MODERN_ACCENT, paddingHorizontal: 22, paddingVertical: 14, gap: 2 },
@@ -199,7 +242,6 @@ const styles = StyleSheet.create({
   styledContact: { fontSize: 10 },
   minimalSender: { fontSize: 11, lineHeight: 16, color: MUTED },
   subject: { fontSize: 13, fontWeight: '800', color: INK, marginTop: 6 },
-  subjectAccent: { borderLeftWidth: 3, borderColor: MODERN_ACCENT, paddingLeft: 8 },
   body: { fontSize: 12, lineHeight: 18, color: INK },
   signature: { marginTop: -4 },
 });

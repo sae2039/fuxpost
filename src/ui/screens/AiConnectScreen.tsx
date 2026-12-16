@@ -16,6 +16,7 @@ import { Fuxi } from '../icons/Fuxi';
 import { Icon, type IconName } from '../icons/Icon';
 import { useTheme } from '../theme/useTheme';
 import { useErrorText, useT } from '../i18n';
+import type { MessageKey } from '../../i18n/translate';
 import { TYPE } from '../theme/tokens';
 
 /** Providers in the order the assistant lists them. */
@@ -59,25 +60,26 @@ export const ProviderBadge = ({ provider, size = 44 }: { provider: AiProvider; s
  */
 const ProviderList = ({ onPick }: { onPick: (p: AiProvider) => void }) => {
   const c = useTheme();
+  const t = useT();
   return (
     <>
       <View style={styles.intro}>
         <Fuxi mood="help" size={150} />
-        <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>Welche KI soll Fuxi nutzen?</Text>
-        <BodyText muted>Du verbindest dein eigenes Konto. Namen, Anschrift, IBAN und Kennnummern ersetzt Fuxpost vorher auf dem Handy durch Platzhalter.</BodyText>
+        <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{t('ai.which')}</Text>
+        <BodyText muted>{t('ai.ownAccount')}</BodyText>
       </View>
       {PROVIDER_ORDER.map((p) => (
         <Pressable
           key={p}
           onPress={() => onPick(p)}
           accessibilityRole="button"
-          accessibilityLabel={`${AI_PROVIDERS[p].label}. ${AI_PROVIDERS[p].hint}`}
+          accessibilityLabel={`${AI_PROVIDERS[p].label}. ${t(AI_PROVIDERS[p].hint)}`}
           style={({ pressed }) => [styles.providerCard, { backgroundColor: c.card, borderColor: c.border, transform: [{ scale: pressed ? 0.98 : 1 }] }]}
         >
           <ProviderBadge provider={p} />
           <View style={styles.providerText}>
             <Text style={[styles.providerName, { color: c.text }]}>{AI_PROVIDERS[p].label}</Text>
-            <Text style={[styles.providerHint, { color: c.muted }]} numberOfLines={2}>{AI_PROVIDERS[p].hint}</Text>
+            <Text style={[styles.providerHint, { color: c.muted }]} numberOfLines={2}>{t(AI_PROVIDERS[p].hint)}</Text>
           </View>
           <Icon name="chevronRight" color={c.muted} />
         </Pressable>
@@ -92,10 +94,11 @@ const ProviderList = ({ onPick }: { onPick: (p: AiProvider) => void }) => {
  */
 const ServerCard = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => {
   const c = useTheme();
+  const t = useT();
   return (
     <Card>
-      <TextField label="Adresse (URL)" value={value} onChangeText={onChange} placeholder="http://192.168.0.10:11434/v1" keyboardType="url" autoCapitalize="none" autoCorrect={false} />
-      <Text style={[styles.help, { color: c.muted }]}>Die Adresse deines OpenAI-kompatiblen Servers, meist mit /v1 am Ende.</Text>
+      <TextField label={t('ai.url')} value={value} onChangeText={onChange} placeholder="http://192.168.0.10:11434/v1" keyboardType="url" autoCapitalize="none" autoCorrect={false} />
+      <Text style={[styles.help, { color: c.muted }]}>{t('ai.urlHelp')}</Text>
     </Card>
   );
 };
@@ -106,32 +109,33 @@ const ServerCard = ({ value, onChange }: { value: string; onChange: (v: string) 
  */
 const KeyCard = ({ provider, value, onChange, stored }: { provider: AiProvider; value: string; onChange: (v: string) => void; stored: boolean }) => {
   const c = useTheme();
+  const t = useT();
   const info = AI_PROVIDERS[provider];
   const [visible, setVisible] = useState(false);
   return (
     <Card>
       {info.keyUrl ? (
         <>
-          <Text style={[styles.step, { color: c.text }]}>So bekommst du deinen Schlüssel</Text>
-          <BodyText muted>Melde dich beim Anbieter an, lege einen API-Schlüssel an und kopiere ihn hierher.</BodyText>
-          <Button label="Schlüssel holen" variant="secondary" icon="key" onPress={() => void Linking.openURL(info.keyUrl ?? '')} />
+          <Text style={[styles.step, { color: c.text }]}>{t('ai.keyHow')}</Text>
+          <BodyText muted>{t('ai.keyHowText')}</BodyText>
+          <Button label={t('ai.getKey')} variant="secondary" icon="key" onPress={() => void Linking.openURL(info.keyUrl ?? '')} />
         </>
       ) : null}
       <View style={styles.keyRow}>
         <View style={styles.keyField}>
           <TextField
-            label={info.keyRequired ? 'API-Schlüssel' : 'API-Schlüssel (optional)'}
+            label={info.keyRequired ? t('ai.apiKey') : t('ai.apiKeyOptional')}
             value={value}
             onChangeText={onChange}
-            placeholder={stored ? 'Gespeichert – zum Ändern neu eingeben' : undefined}
+            placeholder={stored ? t('ai.keyStored') : undefined}
             secureTextEntry={!visible}
             autoCapitalize="none"
             autoCorrect={false}
           />
         </View>
-        <IconButton icon={visible ? 'eyeOff' : 'eye'} label={visible ? 'Schlüssel verbergen' : 'Schlüssel anzeigen'} onPress={() => setVisible(!visible)} />
+        <IconButton icon={visible ? 'eyeOff' : 'eye'} label={visible ? t('ai.hideKey') : t('ai.showKey')} onPress={() => setVisible(!visible)} />
       </View>
-      <Text style={[styles.help, { color: c.muted }]}>Der Schlüssel bleibt im geschützten Speicher deines Handys. Er landet nie in einer Sicherung.</Text>
+      <Text style={[styles.help, { color: c.muted }]}>{t('ai.keyNeverBackup')}</Text>
     </Card>
   );
 };
@@ -148,19 +152,20 @@ type ModelList = { models: string[]; state: 'idle' | 'loading' | 'ok' | 'failed'
  */
 const ModelCard = ({ provider, value, onChange, list }: { provider: AiProvider; value: string; onChange: (v: string) => void; list: ModelList }) => {
   const c = useTheme();
+  const t = useT();
   const models = list.state === 'ok' && list.models.length > 0 ? list.models : AI_PROVIDERS[provider].models;
   const shown = [...new Set([...models.slice(0, MAX_MODEL_CHIPS), ...(models.includes(value) ? [value] : [])])];
   return (
     <Card>
-      <Text style={[styles.step, { color: c.text }]}>Modell</Text>
-      {list.state === 'loading' ? <Text style={[styles.help, { color: c.muted }]}>Modelle werden geladen …</Text> : null}
-      {list.state === 'failed' ? <Text style={[styles.help, { color: c.muted }]}>{`Die Modellliste konnte nicht geladen werden. Trage den Modellnamen selbst ein.${list.reason ? ` ${list.reason}` : ''}`}</Text> : null}
+      <Text style={[styles.step, { color: c.text }]}>{t('ai.modelLabel')}</Text>
+      {list.state === 'loading' ? <Text style={[styles.help, { color: c.muted }]}>{t('ai.modelsLoading')}</Text> : null}
+      {list.state === 'failed' ? <Text style={[styles.help, { color: c.muted }]}>{`${t('ai.modelListFailed')}${list.reason ? ` ${list.reason}` : ''}`}</Text> : null}
       {shown.length > 0 ? (
         <View style={styles.chips}>
           {shown.map((m) => <Chip key={m} label={m} selected={value === m} onPress={() => onChange(m)} />)}
         </View>
       ) : null}
-      <TextField label="Modellname" value={value} onChangeText={onChange} autoCapitalize="none" autoCorrect={false} placeholder={provider === 'custom' ? 'z. B. llama3.1' : undefined} />
+      <TextField label={t('ai.modelName')} value={value} onChangeText={onChange} autoCapitalize="none" autoCorrect={false} placeholder={provider === 'custom' ? t('ai.modelExample') : undefined} />
     </Card>
   );
 };
@@ -191,7 +196,7 @@ const useModelList = (conn: AiConnection, typedKey: string, stored: boolean, onF
           setList({ models, state: 'ok' });
           if (models.length > 0) onFirst(models[0]);
         } catch (e) {
-          if (!cancelled) setList({ models: [], state: 'failed', reason: e instanceof AiError ? `${AI_ERROR_MESSAGES[e.kind]}${e.tech ? ` (${e.tech})` : ''}` : undefined });
+          if (!cancelled) setList({ models: [], state: 'failed', reason: modelListReason(e) });
         }
       })();
     }, LIST_DELAY_MS);
@@ -201,11 +206,47 @@ const useModelList = (conn: AiConnection, typedKey: string, stored: boolean, onF
 };
 
 /**
+ * Short reason why the model list failed.
+ * @param e What was thrown.
+ */
+const modelListReason = (e: unknown): string | undefined =>
+  e instanceof AiError ? `${AI_ERROR_MESSAGES[e.kind]}${e.tech ? ` (${e.tech})` : ''}` : undefined;
+
+/**
+ * Provider answer and technical line of a failed probe.
+ * @param props Failed probe and its text colour.
+ */
+const ProbeDetails = ({ detail, tech, color }: { detail: string | null; tech: string | null; color: string }) => {
+  const t = useT();
+  return (
+    <>
+      {detail ? <Text style={[styles.help, { color }]}>{t('ai.providerAnswer', { detail })}</Text> : null}
+      {tech ? <Text style={[styles.help, { color }]}>{t('ai.technical', { detail: tech })}</Text> : null}
+    </>
+  );
+};
+
+/**
+ * Title line of the probe result: icon and "works" or "failed".
+ * @param props Success flag and text colour.
+ */
+const ProbeHead = ({ ok, color }: { ok: boolean; color: string }) => {
+  const t = useT();
+  return (
+    <View style={styles.resultHead}>
+      <Icon name={ok ? 'check' : 'alert'} color={color} size={20} />
+      <Text style={[styles.resultTitle, { color }]}>{ok ? t('ai.probeOk') : t('ai.probeFailed')}</Text>
+    </View>
+  );
+};
+
+/**
  * Result card of "Verbindung testen": a failure shows the sad Fuxi and a warning icon, only a success shows the tick.
  * @param props Finished probe.
  */
 const ProbeResult = ({ probe }: { probe: Probe }) => {
   const c = useTheme();
+  const t = useT();
   if (probe.state !== 'ok' && probe.state !== 'failed') return null;
   const ok = probe.state === 'ok';
   const tone = ok ? c.traffic.green : c.traffic.red;
@@ -213,13 +254,9 @@ const ProbeResult = ({ probe }: { probe: Probe }) => {
     <View accessibilityLiveRegion="polite" testID={ok ? 'probe-ok' : 'probe-failed'} style={[styles.result, { backgroundColor: tone.bg }]}>
       <Fuxi mood={ok ? 'hero' : 'sad'} size={56} />
       <View style={styles.providerText}>
-        <View style={styles.resultHead}>
-          <Icon name={ok ? 'check' : 'alert'} color={tone.fg} size={20} />
-          <Text style={[styles.resultTitle, { color: tone.fg }]}>{ok ? 'Verbindung klappt' : 'Das hat nicht geklappt'}</Text>
-        </View>
-        <Text style={[styles.help, { color: tone.fg }]}>{probe.state === 'failed' ? probe.message : 'Fuxi hat den Probebrief verstanden.'}</Text>
-        {probe.state === 'failed' && probe.detail ? <Text style={[styles.help, { color: tone.fg }]}>{`Antwort des Anbieters: ${probe.detail}`}</Text> : null}
-        {probe.state === 'failed' && probe.tech ? <Text style={[styles.help, { color: tone.fg }]}>{`Technisch: ${probe.tech}`}</Text> : null}
+        <ProbeHead ok={ok} color={tone.fg} />
+        <Text style={[styles.help, { color: tone.fg }]}>{probe.state === 'failed' ? probe.message : t('ai.probeUnderstood')}</Text>
+        {probe.state === 'failed' ? <ProbeDetails detail={probe.detail} tech={probe.tech} color={tone.fg} /> : null}
       </View>
     </View>
   );
@@ -227,11 +264,11 @@ const ProbeResult = ({ probe }: { probe: Probe }) => {
 
 /**
  * Toast after saving.
- * @param count Waiting letters that were explained.
+ * @param count Waiting letters that were explained. @param t Translate function.
  */
-const savedToast = (count: number): string => {
-  if (count === 0) return 'KI verbunden';
-  return `KI verbunden – Fuxi erklärt jetzt ${count === 1 ? 'einen wartenden Brief' : `${count} wartende Briefe`}`;
+const savedToast = (count: number, t: ReturnType<typeof useT>): string => {
+  if (count === 0) return t('ai.savedToast');
+  return count === 1 ? t('ai.savedToastOne') : t('ai.savedToastMany', { n: count });
 };
 
 /**
@@ -246,7 +283,7 @@ const useConnectionActions = (conn: AiConnection, typedKey: string, stored: bool
   const errorText = useErrorText();
   const run = useApp((s) => s.run);
   const confirmSend = useApp((s) => s.confirmSend);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<MessageKey | null>(null);
   const [probe, setProbe] = useState<Probe>({ state: 'idle' });
   const [saving, setSaving] = useState(false);
 
@@ -283,7 +320,7 @@ const useConnectionActions = (conn: AiConnection, typedKey: string, stored: bool
         setProbe({ state: 'failed', message: errorText(e), detail: e instanceof ConnectionTestError ? e.detail : null, tech: e instanceof ConnectionTestError ? e.tech : null });
         throw e;
       }
-    }, savedToast);
+    }, (count) => savedToast(count, t));
     setSaving(false);
     if (n !== undefined) onSaved();
   };
@@ -292,11 +329,22 @@ const useConnectionActions = (conn: AiConnection, typedKey: string, stored: bool
 };
 
 /**
+ * Message of a form that could not be saved.
+ * @param props Message key or null.
+ */
+const FormError = ({ error }: { error: MessageKey | null }) => {
+  const c = useTheme();
+  const t = useT();
+  return error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{t(error)}</Text> : null;
+};
+
+/**
  * Step 2: key, model and (for own servers) address; test and save.
  * @param props Chosen provider, the stored connection (when changing it), whether the preview sheet can open, and onSaved.
  */
 const ConnectionForm = ({ provider, current, canPreview, onSaved }: { provider: AiProvider; current: AiConnection | null; canPreview: boolean; onSaved: () => void }) => {
   const c = useTheme();
+  const t = useT();
   const info = AI_PROVIDERS[provider];
   const same = current?.provider === provider ? current : null;
   const [model, setModel] = useState(same?.model ?? info.defaultModel);
@@ -314,9 +362,9 @@ const ConnectionForm = ({ provider, current, canPreview, onSaved }: { provider: 
       {provider === 'custom' ? <ServerCard value={baseUrl} onChange={setBaseUrl} /> : null}
       <KeyCard provider={provider} value={key} onChange={setKey} stored={same !== null} />
       <ModelCard provider={provider} value={model} onChange={pickModel} list={list} />
-      {actions.error ? <Text accessibilityLiveRegion="assertive" style={[styles.error, { color: c.traffic.red.fg }]}>{actions.error}</Text> : null}
+      <FormError error={actions.error} />
       <ProbeResult probe={actions.probe} />
-      <Text style={[styles.help, { color: c.muted }]}>Vor dem Speichern schickt Fuxpost einen erfundenen Probebrief an die KI und prüft, ob sie ihn richtig liest.</Text>
+      <Text style={[styles.help, { color: c.muted }]}>{t('ai.probeNote')}</Text>
       <FormButtons {...actions} />
     </>
   );
@@ -328,13 +376,14 @@ const ConnectionForm = ({ provider, current, canPreview, onSaved }: { provider: 
  */
 const FormHead = ({ provider }: { provider: AiProvider }) => {
   const c = useTheme();
+  const t = useT();
   const info = AI_PROVIDERS[provider];
   return (
     <View style={styles.formHead}>
       <ProviderBadge provider={provider} size={56} />
       <View style={styles.providerText}>
         <Text accessibilityRole="header" style={[styles.title, { color: c.text }]}>{info.label}</Text>
-        <BodyText muted>{info.hint}</BodyText>
+        <BodyText muted>{t(info.hint)}</BodyText>
       </View>
     </View>
   );
@@ -345,11 +394,12 @@ const FormHead = ({ provider }: { provider: AiProvider }) => {
  * @param props Probe state, saving flag, test and save.
  */
 const FormButtons = ({ probe, saving, test, save }: Pick<ReturnType<typeof useConnectionActions>, 'probe' | 'saving' | 'test' | 'save'>) => {
+  const t = useT();
   const busy = probe.state === 'busy';
   return (
     <View style={styles.actions}>
-      <Button label={busy ? 'Teste …' : 'Verbindung testen'} variant="secondary" icon="check" disabled={busy || saving} grow onPress={() => void test()} />
-      <Button label={saving ? 'Prüft …' : 'Speichern'} disabled={saving} grow onPress={() => void save()} />
+      <Button label={busy ? t('ai.testing') : t('ai.test')} variant="secondary" icon="check" disabled={busy || saving} grow onPress={() => void test()} />
+      <Button label={saving ? t('ai.checking') : t('common.save')} disabled={saving} grow onPress={() => void save()} />
     </View>
   );
 };
@@ -359,12 +409,13 @@ const FormButtons = ({ probe, saving, test, save }: Pick<ReturnType<typeof useCo
  * @param props onDone after saving, onExit when the user leaves the provider list, canPreview false where no sheet can open.
  */
 export const AiConnectAssistant = ({ onDone, onExit, canPreview = true }: { onDone: () => void; onExit: () => void; canPreview?: boolean }) => {
+  const t = useT();
   const current = useApp((s) => s.settings.aiConnection);
   const [provider, setProvider] = useState<AiProvider | null>(current?.provider ?? null);
   return (
     <Screen
       testID="screen-aiConnect"
-      title={provider ? 'KI verbinden' : 'KI wählen'}
+      title={provider ? t('newLetter.connectAi') : t('ai.choose')}
       onBack={() => (provider ? setProvider(null) : onExit())}
     >
       {provider
