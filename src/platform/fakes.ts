@@ -239,12 +239,15 @@ export class FakeAiClient implements AiClient {
   /** Answers per task name; they win over response. */
   responses: Partial<Record<AiTask['name'], unknown>> = {};
   error: Error | null = null;
+  /** While set, every call waits for it (tests hold an answer back to look at the waiting state). */
+  hold: Promise<void> | null = null;
   received: string[] = [];
   tasks: AiTask[] = [];
   /** Records the task and returns the preset answer. */
   async generateJson(task: AiTask): Promise<unknown> {
     this.tasks.push(task);
     this.received.push(task.user);
+    if (this.hold) await this.hold;
     if (this.error) throw this.error;
     return task.name in this.responses ? this.responses[task.name] : this.response;
   }

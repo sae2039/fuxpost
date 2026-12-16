@@ -9,19 +9,20 @@ import { MIN_TOUCH, TYPE } from '../theme/tokens';
  * Pill button that can be selected.
  * @param props Label, selected state, action, optional icon and accessibility label.
  */
-export const Chip = ({ label, selected = false, onPress, icon, accessibilityLabel, testID }: {
-  label: string; selected?: boolean; onPress: () => void; icon?: IconName; accessibilityLabel?: string; testID?: string;
+export const Chip = ({ label, selected = false, onPress, icon, accessibilityLabel, testID, disabled = false }: {
+  label: string; selected?: boolean; onPress: () => void; icon?: IconName; accessibilityLabel?: string; testID?: string; disabled?: boolean;
 }) => {
   const c = useTheme();
   const fg = selected ? c.onAccent : c.text;
   return (
     <Pressable
       testID={testID}
-      onPress={onPress}
+      onPress={disabled ? undefined : onPress}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ selected }}
-      style={[styles.chip, { backgroundColor: selected ? c.accent : c.card, borderColor: selected ? c.accent : c.border }]}
+      accessibilityState={{ selected, disabled }}
+      style={[styles.chip, disabled ? styles.off : null, { backgroundColor: selected ? c.accent : c.card, borderColor: selected ? c.accent : c.border }]}
     >
       {icon ? <Icon name={icon} size={18} color={fg} /> : null}
       <Text style={[styles.label, { color: fg }]}>{label}</Text>
@@ -32,4 +33,5 @@ export const Chip = ({ label, selected = false, onPress, icon, accessibilityLabe
 const styles = StyleSheet.create({
   chip: { minHeight: MIN_TOUCH - 4, borderRadius: 999, borderWidth: 1, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
   label: { fontSize: TYPE.small, fontWeight: '600' },
+  off: { opacity: 0.5 },
 });

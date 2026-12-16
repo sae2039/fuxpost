@@ -436,6 +436,7 @@ export const tr: Dictionary = {
   'revise.apply': 'Uygula',
   'revise.discard': 'Vazgeç',
   'revise.busy': 'Fuxi düzeltiyor …',
+  'revise.working': 'FuxPost çalışıyor …',
   'revise.result': 'Düzeltilmiş mektup',
   'tone.polite': 'kibar',
   'tone.professional': 'profesyonel',

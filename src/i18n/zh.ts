@@ -436,6 +436,7 @@ export const zh: Dictionary = {
   'revise.apply': '采用',
   'revise.discard': '放弃',
   'revise.busy': 'Fuxi 正在修改 …',
+  'revise.working': 'FuxPost 正在处理 …',
   'revise.result': '修改后的信件',
   'tone.polite': '礼貌',
   'tone.professional': '专业',

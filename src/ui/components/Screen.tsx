@@ -8,6 +8,7 @@ import type { FuxiMood } from '../icons/fuxiArt';
 import { ScreenHeader } from './ScreenHeader';
 import { HeroBanner } from './HeroBanner';
 import { useDirection } from '../i18n';
+import { KeyboardContext, useKeyboardLayout } from '../keyboard';
 
 type ScreenProps = {
   testID: string;
@@ -26,6 +27,17 @@ type ScreenProps = {
 };
 
 /**
+ * The scrolling (or fixed) body of a page.
+ * @param props Whether it scrolls, the keyboard layout, the hero banner, whether a footer follows, children.
+ */
+const ScreenBody = ({ scroll, keyboard, hero, withFooter, children }: { scroll: boolean; keyboard: ReturnType<typeof useKeyboardLayout>; hero: React.ReactNode; withFooter: boolean; children: React.ReactNode }) => {
+  if (!scroll) return <View style={styles.fixed}>{children}</View>;
+  return (
+    <ScrollView ref={keyboard.scrollRef} testID="screen-body" onLayout={keyboard.onScrollLayout} contentContainerStyle={[styles.content, withFooter ? styles.withFooter : null]} keyboardShouldPersistTaps="handled">{hero}{children}</ScrollView>
+  );
+};
+
+/**
  * Full page with theme background, shared header and a scrolling body.
  * @param props Test id, header parts, footer, children.
  */
@@ -33,15 +45,16 @@ export const Screen = ({ testID, title, onBack, right, fuxi, footer, scroll = tr
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const direction = useDirection();
+  const keyboard = useKeyboardLayout();
   const hero = scroll && !onBack && title !== undefined && fuxi ? <HeroBanner title={title} fuxi={fuxi} /> : null;
   return (
-    <View testID={testID} style={{ flex: 1, backgroundColor: c.bg, paddingTop: hero ? 0 : insets.top, direction }}>
-      {title !== undefined && !hero ? <ScreenHeader title={title} onBack={onBack} right={right} fuxi={fuxi} /> : null}
-      {scroll
-        ? <ScrollView contentContainerStyle={[styles.content, footer ? styles.withFooter : null]} keyboardShouldPersistTaps="handled">{hero}{children}</ScrollView>
-        : <View style={styles.fixed}>{children}</View>}
-      {footer}
-    </View>
+    <KeyboardContext.Provider value={keyboard.context}>
+      <View ref={keyboard.rootRef} testID={testID} style={{ flex: 1, backgroundColor: c.bg, paddingTop: hero ? 0 : insets.top, paddingBottom: keyboard.overlap, direction }}>
+        {title !== undefined && !hero ? <ScreenHeader title={title} onBack={onBack} right={right} fuxi={fuxi} /> : null}
+        <ScreenBody scroll={scroll} keyboard={keyboard} hero={hero} withFooter={Boolean(footer)}>{children}</ScreenBody>
+        {footer}
+      </View>
+    </KeyboardContext.Provider>
   );
 };
 

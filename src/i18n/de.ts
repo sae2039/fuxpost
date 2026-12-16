@@ -435,6 +435,7 @@ export const de = {
   'revise.apply': 'Übernehmen',
   'revise.discard': 'Verwerfen',
   'revise.busy': 'Fuxi überarbeitet …',
+  'revise.working': 'FuxPost arbeitet …',
   'revise.result': 'Überarbeiteter Brief',
   'tone.polite': 'höflich',
   'tone.professional': 'professionell',

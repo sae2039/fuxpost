@@ -1,6 +1,7 @@
 /** @file ArchiveScreen.tsx — Archive: literal full-text search with snippets, combinable quick filters, folder chips incl. "Gesendet"; "Alle" also lists sent letters (spec A4–A6, S5, K3, K4). */
 import React, { useMemo, useState } from 'react';
-import { ScrollView, TextInput, View, StyleSheet } from 'react-native';
+import { ScrollView, View, StyleSheet } from 'react-native';
+import { RevealTextInput } from '../components/RevealTextInput';
 import { useApp } from '../../state/AppContext';
 import { searchLetters, applyFilters, type ArchiveFilters } from '../../domain/search';
 import { STANDARD_FOLDERS, SENT_FOLDER } from '../../domain/folders';
@@ -62,7 +63,7 @@ const SearchField = ({ query, onChange }: { query: string; onChange: (q: string)
   return (
     <View style={[styles.search, { backgroundColor: c.card, borderColor: c.border }]}>
       <Icon name="search" color={c.muted} />
-      <TextInput
+      <RevealTextInput
         value={query}
         onChangeText={onChange}
         placeholder={t('archive.search')}
