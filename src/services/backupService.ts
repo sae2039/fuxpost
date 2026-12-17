@@ -185,7 +185,7 @@ export const cloudHasBackup = (deps: ServiceDeps, config: ProviderConfig): Promi
  * Switches the automatic backup on: new salt, key from the password, first run. The pages of an older key stay in the cloud until the new set is complete, so a failed run never costs the last backup.
  * @param deps Services. @param config Provider and target (WebDAV password only here). @param password Backup PIN (four digits). @param onProgress Progress of the first run.
  */
-export const setupBackup = (deps: ServiceDeps, config: ProviderConfig, password: string, onProgress?: ReportProgress): Promise<BackupResult> => withBackupLock(async () => {
+export const setupBackup = (deps: ServiceDeps, config: ProviderConfig, password: string, onProgress?: ReportProgress, lockHeld = false): Promise<BackupResult> => (lockHeld ? (run: () => Promise<BackupResult>) => run() : withBackupLock)(async () => {
   const invalid = validateBackupPin(password);
   if (invalid) throw new UserError(invalid);
   selectProvider(deps, config);
@@ -570,8 +570,8 @@ export const restoreFromMirror = (deps: ServiceDeps, pin: string, onStage?: (sta
  * Deletes the files of the Fuxpost backup in the cloud (used when the account is deleted): the snapshot, the tagged page files and the untagged page files of known pages. Other files stay.
  * @param deps Services.
  */
-export const deleteCloudBackup = async (deps: ServiceDeps): Promise<void> => {
-  selectProvider(deps, await configOf(deps, (await deps.repo.getSettings()).backup));
+export const deleteCloudBackup = async (deps: ServiceDeps, config?: ProviderConfig): Promise<void> => {
+  selectProvider(deps, config ?? await configOf(deps, (await deps.repo.getSettings()).backup));
   await deps.cloud.signIn();
   const legacy = new Set((await deps.repo.listAllPages()).map((p) => legacyPageFile(p.id)));
   for (const name of await deps.cloud.list()) if (name === SNAPSHOT_FILE || TAGGED_PAGE_FILE.test(name) || legacy.has(name)) await deps.cloud.remove(name);

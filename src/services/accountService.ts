@@ -60,14 +60,14 @@ export const signInGoogle = async (deps: ServiceDeps): Promise<GoogleResult> => 
  * @param deps Services. @param backupPassword New backup PIN. @param onProgress Progress of the first backup run.
  * @returns How the first backup run ended.
  */
-export const completeGoogleSignUp = async (deps: ServiceDeps, backupPassword: string, onProgress?: (p: BackupProgress) => void): Promise<BackupResult> => {
+export const completeGoogleSignUp = async (deps: ServiceDeps, backupPassword: string, onProgress?: (p: BackupProgress) => void, lockHeld = false): Promise<BackupResult> => {
   const invalid = validateBackupPin(backupPassword);
   if (invalid) throw new UserError(invalid);
   deps.cloud.use(GOOGLE);
   const email = normalizeEmail(await deps.cloud.signIn());
   await deps.account.set({ email, provider: 'google', hash: null, salt: null });
   await setSignedIn(deps, true);
-  return setupBackup(deps, GOOGLE, backupPassword, onProgress);
+  return setupBackup(deps, GOOGLE, backupPassword, onProgress, lockHeld);
 };
 
 /**

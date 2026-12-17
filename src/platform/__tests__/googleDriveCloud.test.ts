@@ -100,3 +100,14 @@ describe('createGoogleDriveCloud', () => {
     await expect(cloud.upload('snapshot.fxb', bytes('x'))).rejects.toThrow('Google Drive ist voll oder der Zugriff wurde verweigert.');
   });
 });
+
+describe('createGoogleDriveCloud: interrupted upload', () => {
+  it('failed_content_upload_removes_the_empty_entry_so_it_is_not_skipped_later', async () => {
+    const files = new Map<string, Uint8Array>();
+    const drive = fakeDrive(files, { PATCH: 500 });
+    const cloud = createGoogleDriveCloud(fakeAuth(), drive.fetchFn);
+    await expect(cloud.upload('page-p1.fxb', bytes('bild'))).rejects.toBeTruthy();
+    expect(drive.calls.some((c) => c.method === 'DELETE')).toBe(true);
+    expect(await cloud.list()).not.toContain('page-p1.fxb');
+  });
+});

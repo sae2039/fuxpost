@@ -8,7 +8,7 @@ import { createSampleLetter } from '../domain/sampleLetter';
 import type { AppDeps } from './appDeps';
 import type { OutgoingLetter } from '../services/sendService';
 import type { LetterLayout } from '../domain/letterLayouts';
-import { runBackup, restoreBackup, setupBackup, importBackup, exportBackup, restoreFromMirror as restoreFromMirrorService, deleteCloudBackup, type BackupProgress, type BackupResult, type RestoreStage } from '../services/backupService';
+import { withBackupLock, runBackup, restoreBackup, setupBackup, importBackup, exportBackup, restoreFromMirror as restoreFromMirrorService, deleteCloudBackup, type BackupProgress, type BackupResult, type RestoreStage } from '../services/backupService';
 import { folderLabel } from '../domain/backupName';
 import type { MessageKey } from '../i18n/translate';
 import { deleteAccountEverywhere } from '../services/accountDeletion';
@@ -148,7 +148,7 @@ export type AppState = {
   /** Sets a new backup PIN after the system confirmation (fingerprint, Face ID or device lock); the backup is written again. */
   changeBackupPin(pin: string): Promise<string | null>;
   /** Forgotten PIN on a phone without data: deletes the old backup, then sets the new PIN. */
-  startOverWithNewPin(pin: string): Promise<string | null>;
+  startOverWithNewPin(pin: string, target?: ProviderConfig): Promise<string | null>;
   handleAppState(state: string): void;
   /** Runs a form action and returns its error text, or null. */
   form(action: () => Promise<void>): Promise<string | null>;
@@ -447,15 +447,18 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       return failed;
     },
 
-    async startOverWithNewPin(pin) {
+    async startOverWithNewPin(pin, target) {
       const invalid = validateBackupPin(pin);
       if (invalid) return translate(get().language(), invalid);
       if (get().backupBusy) return busyText();
       let result: BackupResult = 'done';
       const error = await get().form(async () => {
-        await deleteCloudBackup(deps);
-        await deps.mirror.clear();
-        result = await track('progress.backup', (report) => completeGoogleSignUp(deps, pin, report));
+        // Deleting, clearing the copy and setting up again run under the backup lock, so no automatic run publishes in between.
+        result = await track('progress.backup', (report) => withBackupLock(async () => {
+          await deleteCloudBackup(deps, target);
+          await deps.mirror.clear();
+          return completeGoogleSignUp(deps, pin, report, true);
+        }));
       });
       return error ?? outcomeError(result);
     },

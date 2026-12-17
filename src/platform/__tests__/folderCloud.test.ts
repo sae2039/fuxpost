@@ -32,3 +32,17 @@ describe('folder cloud upload', () => {
     expect(files.get('urlaub.jpg')).toEqual(new Uint8Array([9]));
   });
 });
+
+describe('folder cloud: interrupted replacement', () => {
+  it('last_write_fails_restore_still_gets_the_new_snapshot', async () => {
+    const { files, saf } = fakeSaf();
+    let writes = 0;
+    const flaky: SafAccess = { ...saf, write: async (dir, name, data) => { writes += 1; if (writes === 2) throw new Error('Abbruch'); return saf.write(dir, name, data); } };
+    const cloud = createFolderCloud(flaky, 'saf://dir');
+    await expect(cloud.upload('snapshot.fxb', new Uint8Array([2]))).rejects.toThrow('Abbruch');
+    expect(files.has('snapshot.fxb')).toBe(false);
+    expect(await cloud.list()).toContain('snapshot.fxb');
+    expect(await cloud.list()).not.toContain('snapshot.fxb.neu');
+    expect(await cloud.download('snapshot.fxb')).toEqual(new Uint8Array([2]));
+  });
+});

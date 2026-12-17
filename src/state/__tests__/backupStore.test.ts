@@ -317,3 +317,28 @@ describe('round trip per way (A13)', () => {
     await expectRestored(phone);
   });
 });
+
+describe('forgotten PIN deletes only the named target', () => {
+  it('start_over_uses_the_confirmed_target_not_the_saved_one', async () => {
+    const deps = await createTestDependencies();
+    deps.cloud.files.set('snapshot.fxb', new Uint8Array([1]));
+    const removedAt: string[] = [];
+    const remove = deps.cloud.remove.bind(deps.cloud);
+    deps.cloud.remove = async (name: string) => { removedAt.push(deps.cloud.used?.provider ?? 'none'); return remove(name); };
+    const store = createAppStore(deps, { backupDelayMs: DELAY });
+    await store.getState().load();
+    await store.getState().startOverWithNewPin(PASSWORD, { provider: 'webdav', webdavUrl: 'https://x.de/dav', webdavUser: 'u', webdavPassword: 'p' });
+    expect(removedAt[0]).toBe('webdav');
+  });
+  it('start_over_waits_for_a_running_backup_action', async () => {
+    const deps = await createTestDependencies();
+    deps.cloud.files.set('snapshot.fxb', new Uint8Array([1]));
+    const hold = withBackupLock(() => new Promise<void>((r) => setTimeout(r, 40)));
+    const store = createAppStore(deps, { backupDelayMs: DELAY });
+    await store.getState().load();
+    const started = Date.now();
+    await store.getState().startOverWithNewPin(PASSWORD, { provider: 'google' });
+    expect(Date.now() - started).toBeGreaterThanOrEqual(30);
+    await hold;
+  });
+});

@@ -84,6 +84,7 @@ export const createGoogleDriveCloud = (auth: GoogleAuth, fetchFn: typeof fetch =
     /** Creates the file (metadata first) if needed, then uploads the bytes as its content. */
     async upload(name, data) {
       let id = await findId(name);
+      const created = !id;
       if (!id) {
         const created = await call(API, {
           method: 'POST',
@@ -92,7 +93,13 @@ export const createGoogleDriveCloud = (auth: GoogleAuth, fetchFn: typeof fetch =
         });
         id = ((await created.json()) as { id: string }).id;
       }
-      await call(`${UPLOAD_API}/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(data) });
+      try {
+        await call(`${UPLOAD_API}/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(data) });
+      } catch (e) {
+        // An entry without content must not stay: the next run would take the name for a finished upload.
+        if (created) await call(`${API}/${id}`, { method: 'DELETE' }).catch(() => undefined);
+        throw e;
+      }
     },
 
     /** Content of a file, or null when it does not exist. */

@@ -111,7 +111,7 @@ const useRestoreForm = (initial: RestoreKind) => {
   };
 
   return {
-    kind, dav, setDav, password, setPassword, error, busy, submit,
+    config: toConfig(kind, folderUri, dav), kind, dav, setDav, password, setPassword, error, busy, submit,
     folderChosen: Boolean(folderUri), fileChosen: Boolean(file),
     choose: (k: RestoreKind) => { setKind(k); setError(null); },
     pickFolder: () => void attempt(async () => setFolderUri(await picker.pickBackupFolder())),
@@ -143,7 +143,7 @@ export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial
   if (forgot) {
     return (
       <Screen testID="screen-restore" title={t('forgot.link')} onBack={() => setForgot(false)} fuxi="help">
-        <ForgotPinFlow hasLocalData={hasLocalData} onDone={onBack} target={t(`restore.${f.kind}`)} />
+        <ForgotPinFlow hasLocalData={hasLocalData} onDone={onBack} target={t(`restore.${f.kind}`)} config={f.config} />
       </Screen>
     );
   }
