@@ -5,9 +5,9 @@ import type { ServiceDeps } from './deps';
  * Irreversibly deletes all local data; the UI asks twice before calling this.
  * @param deps Services.
  */
-export const wipeEverything = async (deps: ServiceDeps): Promise<void> => {
+export const wipeEverything = async (deps: ServiceDeps, options: { keepFiles?: boolean } = {}): Promise<void> => {
   for (const r of await deps.repo.listAllReminders()) await deps.notifications.cancel(r.notificationId);
-  for (const p of await deps.repo.listAllPages()) await deps.files.delete(p.imagePath);
+  if (!options.keepFiles) for (const p of await deps.repo.listAllPages()) await deps.files.delete(p.imagePath);
   await deps.repo.wipeAll();
   // Without the key the empty phone can never overwrite the backup in Google Drive.
   await deps.backupKey.clear();

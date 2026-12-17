@@ -25,10 +25,18 @@ export const createFolderCloud = (saf: SafAccess, folderUri: string): BackupClou
     signOut: async () => undefined,
     signedInName: () => null,
     list: async () => (await saf.list(folderUri)).map((f) => f.name),
+    /** Writes the new content under a temporary name first, so a failure leaves the old file as it was; only then the old file is replaced. */
     async upload(name, data) {
       const existing = await find(name);
-      if (existing) await saf.remove(existing.uri);
+      if (!existing) { await saf.write(folderUri, name, data); return; }
+      const temp = `${name}.neu`;
+      const leftover = await find(temp);
+      if (leftover) await saf.remove(leftover.uri);
+      await saf.write(folderUri, temp, data);
+      await saf.remove(existing.uri);
       await saf.write(folderUri, name, data);
+      const written = await find(temp);
+      if (written) await saf.remove(written.uri);
     },
     async download(name) {
       const file = await find(name);

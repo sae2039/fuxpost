@@ -718,6 +718,8 @@ export const tr: Dictionary = {
   'error.driveFull': 'Google Drive dolu ya da erişim reddedildi.',
   'error.driveStatus': 'Google Drive {status} hatasıyla yanıt veriyor.',
   'error.noBackup': 'Burada Fuxpost yedeği yok.',
+  'error.backupIncomplete': 'Yedek eksik: sayfa görselleri yok. Hiçbir şey değiştirilmedi.',
+  'error.backupUnsupported': 'Bu yedek uygulamanın daha yeni bir sürümünden geliyor. Lütfen Fuxpost’u güncelle.',
   'lock.prompt': 'Fuxpost kilidini aç',
   'editFacts.amountLabel': 'Tutar (€, boş = tutar yok)',
   'toast.backedUp': 'Yedeklendi',

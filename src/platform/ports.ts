@@ -61,6 +61,8 @@ export type FilePort = {
   read(path: string): Promise<Uint8Array>;
   /** Writes bytes as a new file in permanent app storage and returns its path. */
   write(name: string, data: Uint8Array): Promise<string>;
+  /** Writes bytes exactly as given (no device key, no suffix), for files that leave the phone such as the exported backup; returns the path. */
+  writeRaw(name: string, data: Uint8Array): Promise<string>;
   /** A path a picture view or the print dialog can open: the file itself, or a temporary readable copy of an encrypted file. */
   view(path: string): Promise<string>;
   /** Removes all temporary readable copies (called when the app locks). */

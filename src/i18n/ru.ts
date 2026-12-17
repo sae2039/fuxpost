@@ -718,6 +718,8 @@ export const ru: Dictionary = {
   'error.driveFull': 'Google Drive заполнен или доступ отклонён.',
   'error.driveStatus': 'Google Drive отвечает ошибкой {status}.',
   'error.noBackup': 'Здесь нет резервной копии Fuxpost.',
+  'error.backupIncomplete': 'Резервная копия неполная: нет изображений страниц. Ничего не изменено.',
+  'error.backupUnsupported': 'Эта копия создана в более новой версии приложения. Обнови Fuxpost.',
   'lock.prompt': 'Разблокировать Fuxpost',
   'editFacts.amountLabel': 'Сумма в € (пусто = без суммы)',
   'toast.backedUp': 'Сохранено в резервной копии',

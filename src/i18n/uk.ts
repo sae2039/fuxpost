@@ -718,6 +718,8 @@ export const uk: Dictionary = {
   'error.driveFull': 'Google Drive заповнений або доступ відхилено.',
   'error.driveStatus': 'Google Drive відповідає помилкою {status}.',
   'error.noBackup': 'Тут немає резервної копії Fuxpost.',
+  'error.backupIncomplete': 'Резервна копія неповна: немає зображень сторінок. Нічого не змінено.',
+  'error.backupUnsupported': 'Цю копію створено в новішій версії застосунку. Онови Fuxpost.',
   'lock.prompt': 'Розблокувати Fuxpost',
   'editFacts.amountLabel': 'Сума в € (порожньо = без суми)',
   'toast.backedUp': 'Збережено в резервній копії',

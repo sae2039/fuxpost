@@ -125,6 +125,16 @@ export const expoFiles: FilePort = {
     await target.write(data);
     return target.uri;
   },
+  /** Writes the bytes unchanged into the export folder of the app storage. */
+  async writeRaw(name, data) {
+    const dir = new Directory(Paths.document, 'exports');
+    dir.create({ intermediates: true, idempotent: true });
+    const target = new File(dir, name);
+    if (target.exists) target.delete();
+    target.create();
+    await target.write(data);
+    return target.uri;
+  },
   /** Plain files are viewed as they are. */
   async view(path) {
     return path;

@@ -126,6 +126,12 @@ export class FakeFiles implements FilePort {
     this.contents.set(path, data);
     return path;
   }
+  /** Stores the bytes unchanged under file://export/. */
+  async writeRaw(name: string, data: Uint8Array): Promise<string> {
+    const path = `file://export/${name}`;
+    this.contents.set(path, data);
+    return path;
+  }
   /** Plain files are viewed as they are. */
   async view(path: string): Promise<string> { return path; }
   viewsCleared = 0;

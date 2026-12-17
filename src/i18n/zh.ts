@@ -718,6 +718,8 @@ export const zh: Dictionary = {
   'error.driveFull': 'Google Drive 已满或访问被拒绝。',
   'error.driveStatus': 'Google Drive 返回错误 {status}。',
   'error.noBackup': '这里没有 Fuxpost 备份。',
+  'error.backupIncomplete': '备份不完整：缺少页面图片。未做任何更改。',
+  'error.backupUnsupported': '此备份来自更新版本的应用。请更新 Fuxpost。',
   'lock.prompt': '解锁 Fuxpost',
   'editFacts.amountLabel': '金额（欧元，留空 = 无金额）',
   'toast.backedUp': '已备份',

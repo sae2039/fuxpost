@@ -79,7 +79,7 @@ describe('restore from a file', () => {
     const old = await seededDeps();
     await old.repo.saveSender(makeSender());
     await old.repo.saveLetter(makeLetter());
-    const bytes = old.files.contents.get(await exportBackup(old, PASSWORD)) as Uint8Array;
+    const bytes = old.files.contents.get((await exportBackup(old, PASSWORD)).path) as Uint8Array;
     const phone = await createTestDependencies();
     phone.picker.backupFile = bytes;
     await renderApp(phone);

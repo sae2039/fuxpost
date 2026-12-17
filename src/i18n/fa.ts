@@ -718,6 +718,8 @@ export const fa: Dictionary = {
   'error.driveFull': 'Google Drive پر است یا دسترسی رد شد.',
   'error.driveStatus': 'Google Drive با خطای {status} پاسخ می‌دهد.',
   'error.noBackup': 'اینجا نسخهٔ پشتیبان Fuxpost وجود ندارد.',
+  'error.backupIncomplete': 'نسخهٔ پشتیبان ناقص است: تصاویر صفحه‌ها نیست. چیزی تغییر نکرد.',
+  'error.backupUnsupported': 'این نسخه از نسخهٔ جدیدتر برنامه است. لطفاً Fuxpost را به‌روز کن.',
   'lock.prompt': 'باز کردن قفل Fuxpost',
   'editFacts.amountLabel': 'مبلغ به یورو (خالی = بدون مبلغ)',
   'toast.backedUp': 'پشتیبان‌گیری شد',

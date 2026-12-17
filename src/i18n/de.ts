@@ -717,6 +717,8 @@ export const de = {
   'error.driveFull': 'Google Drive ist voll oder der Zugriff wurde verweigert.',
   'error.driveStatus': 'Google Drive antwortet mit Fehler {status}.',
   'error.noBackup': 'Hier gibt es keine Fuxpost-Sicherung.',
+  'error.backupIncomplete': 'Die Sicherung ist unvollständig: Seitenbilder fehlen. Es wurde nichts geändert.',
+  'error.backupUnsupported': 'Diese Sicherung stammt aus einer neueren Version der App. Bitte aktualisiere Fuxpost.',
   'lock.prompt': 'Fuxpost entsperren',
   'editFacts.amountLabel': 'Betrag in € (leer = kein Betrag)',
   'toast.backedUp': 'Gesichert',

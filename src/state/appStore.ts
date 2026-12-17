@@ -507,7 +507,7 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
 
     async exportBackupFile(password) {
       try {
-        return { path: await exportBackup(deps, password) };
+        return { path: (await exportBackup(deps, password)).path };
       } catch (e) {
         return { error: errorText(e, get().language()) };
       }

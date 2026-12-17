@@ -718,6 +718,8 @@ export const en: Dictionary = {
   'error.driveFull': 'Google Drive is full or access was denied.',
   'error.driveStatus': 'Google Drive answers with error {status}.',
   'error.noBackup': 'There is no Fuxpost backup here.',
+  'error.backupIncomplete': 'The backup is incomplete: page images are missing. Nothing was changed.',
+  'error.backupUnsupported': 'This backup comes from a newer version of the app. Please update Fuxpost.',
   'lock.prompt': 'Unlock Fuxpost',
   'editFacts.amountLabel': 'Amount in € (empty = no amount)',
   'toast.backedUp': 'Backed up',

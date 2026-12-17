@@ -718,6 +718,8 @@ export const ar: Dictionary = {
   'error.driveFull': 'Google Drive ممتلئ أو رُفض الوصول.',
   'error.driveStatus': 'يردّ Google Drive بالخطأ {status}.',
   'error.noBackup': 'لا توجد نسخة احتياطية من Fuxpost هنا.',
+  'error.backupIncomplete': 'النسخة الاحتياطية غير مكتملة: صور الصفحات مفقودة. لم يتغير شيء.',
+  'error.backupUnsupported': 'هذه النسخة من إصدار أحدث من التطبيق. يرجى تحديث Fuxpost.',
   'lock.prompt': 'فتح قفل Fuxpost',
   'editFacts.amountLabel': 'المبلغ باليورو (فارغ = بلا مبلغ)',
   'toast.backedUp': 'تم النسخ الاحتياطي',

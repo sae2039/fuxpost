@@ -30,6 +30,8 @@ export const createEncryptedFiles = (inner: FilePort, key: Uint8Array, random: (
       return decryptFile(key, await inner.read(path));
     },
     write: (name, data) => store(name, data),
+    /** Files that leave the phone are not wrapped in the device key. */
+    writeRaw: (name, data) => inner.writeRaw(name, data),
     /** A readable temporary copy of an encrypted file. */
     async view(path) {
       return cache.writeView(`${path.split('/').pop() ?? 'page'}.jpg`, decryptFile(key, await inner.read(path)));

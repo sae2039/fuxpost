@@ -718,6 +718,8 @@ export const es: Dictionary = {
   'error.driveFull': 'Google Drive está lleno o se denegó el acceso.',
   'error.driveStatus': 'Google Drive responde con el error {status}.',
   'error.noBackup': 'Aquí no hay ninguna copia de seguridad de Fuxpost.',
+  'error.backupIncomplete': 'La copia está incompleta: faltan imágenes de páginas. No se cambió nada.',
+  'error.backupUnsupported': 'Esta copia viene de una versión más nueva de la app. Actualiza Fuxpost.',
   'lock.prompt': 'Desbloquear Fuxpost',
   'editFacts.amountLabel': 'Importe en € (vacío = sin importe)',
   'toast.backedUp': 'Copia hecha',

@@ -82,7 +82,7 @@ describe('backup in the profile', () => {
     await fireEvent.changeText(sheet.getByLabelText('PIN'), PASSWORD);
     await fireEvent.changeText(sheet.getByLabelText('PIN wiederholen'), PASSWORD);
     await fireEvent.press(sheet.getByLabelText('Als Datei exportieren'));
-    await waitFor(() => expect(deps.output.calls.some((c) => c.kind === 'share' && c.arg.endsWith('fuxpost-sicherung.fxb'))).toBe(true));
+    await waitFor(() => expect(deps.output.calls.some((c) => c.kind === 'share' && /FuxPost-Sicherung-\d{4}-\d{2}-\d{2}-\d{4}\.fxb$/.test(c.arg))).toBe(true));
     expect((await deps.repo.getSettings()).backup.enabled).toBe(false);
   });
   it('shows a cancelled Google sign-in', async () => {
