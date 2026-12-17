@@ -3,7 +3,7 @@ import { normalizeEmail, validateBackupPin } from '../domain/account';
 import { composeProfile } from '../domain/profile';
 import { UserError } from '../domain/userError';
 import type { ServiceDeps } from './deps';
-import { cloudHasBackup, setupBackup } from './backupService';
+import { cloudHasBackup, setupBackup, type BackupResult, type BackupProgress } from './backupService';
 import { hasLocalMirror } from './mirrorService';
 import type { ProviderConfig } from '../platform/ports';
 
@@ -57,16 +57,17 @@ export const signInGoogle = async (deps: ServiceDeps): Promise<GoogleResult> => 
 
 /**
  * Finishes the first Google sign-in: creates the account, sets the backup PIN and switches the backup on in Google Drive.
- * @param deps Services. @param backupPassword New backup PIN.
+ * @param deps Services. @param backupPassword New backup PIN. @param onProgress Progress of the first backup run.
+ * @returns How the first backup run ended.
  */
-export const completeGoogleSignUp = async (deps: ServiceDeps, backupPassword: string): Promise<void> => {
+export const completeGoogleSignUp = async (deps: ServiceDeps, backupPassword: string, onProgress?: (p: BackupProgress) => void, lockHeld = false): Promise<BackupResult> => {
   const invalid = validateBackupPin(backupPassword);
   if (invalid) throw new UserError(invalid);
   deps.cloud.use(GOOGLE);
   const email = normalizeEmail(await deps.cloud.signIn());
   await deps.account.set({ email, provider: 'google', hash: null, salt: null });
   await setSignedIn(deps, true);
-  await setupBackup(deps, GOOGLE, backupPassword);
+  return setupBackup(deps, GOOGLE, backupPassword, onProgress, lockHeld);
 };
 
 /**

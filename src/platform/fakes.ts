@@ -20,8 +20,9 @@ export class FakeScanner implements ScannerPort {
 /** Picker that returns preset paths or null. */
 export class FakeDocumentPicker implements DocumentPickerPort {
   result: string[] | null = ['file://import1.jpg'];
-  backupFile: Uint8Array | null = null;
+  backupFile: { name: string; bytes: Uint8Array } | null = null;
   backupFolder: string | null = 'content://sync-folder';
+  saveFolder: string | null = 'content://save-folder';
   publicFolderSupported = false;
   publicFolderGranted = false;
   /** Pretends the user granted the public folder. */
@@ -29,7 +30,9 @@ export class FakeDocumentPicker implements DocumentPickerPort {
   /** Returns whether the public folder was granted. */
   async hasPublicBackupFolder(): Promise<boolean> { return this.publicFolderGranted; }
   /** Returns the preset backup file. */
-  async pickBackupFile(): Promise<Uint8Array | null> { return this.backupFile; }
+  async pickBackupFile(): Promise<{ name: string; bytes: Uint8Array } | null> { return this.backupFile; }
+  /** Returns the preset save folder. */
+  async pickSaveFolder(): Promise<string | null> { return this.saveFolder; }
   /** Returns the preset folder. */
   async pickBackupFolder(): Promise<string | null> { return this.backupFolder; }
   /** Returns the preset PDF pages. */
@@ -92,7 +95,17 @@ export class FakeDocumentOutput implements DocumentOutputPort {
   /** Records a PDF creation and returns a fake path. */
   async htmlToPdf(html: string, paper: PaperFormat): Promise<string> { this.calls.push({ kind: 'pdf', arg: html }); this.papers.push(paper); return 'file://letter.pdf'; }
   /** Records a share. */
-  async share(path: string): Promise<void> { this.calls.push({ kind: 'share', arg: path }); }
+  async share(path: string, mime?: string): Promise<void> { this.calls.push({ kind: 'share', arg: path }); this.shareTypes.push(mime ?? 'application/pdf'); }
+  /** Type of every share call, in order. */
+  shareTypes: string[] = [];
+  /** File names per folder (existing ones preset by tests; saveFile adds to them). */
+  folderFiles: Record<string, string[]> = {};
+  /** Files saved into folders, in order. */
+  savedFiles: { dirUri: string; name: string; path: string; mime: string }[] = [];
+  /** Names in the folder. */
+  async listFolder(dirUri: string): Promise<string[]> { return [...(this.folderFiles[dirUri] ?? [])]; }
+  /** Records a file save and remembers the name in the folder. */
+  async saveFile(dirUri: string, name: string, path: string, mime: string): Promise<void> { this.savedFiles.push({ dirUri, name, path, mime }); this.folderFiles[dirUri] = [...(this.folderFiles[dirUri] ?? []), name]; }
   /** Folder saves of PDFs, in order. */
   saved: { dirUri: string; name: string; pdfPath: string }[] = [];
   /** Records the save into a folder. */
@@ -123,6 +136,12 @@ export class FakeFiles implements FilePort {
   /** Stores the bytes and returns their path. */
   async write(name: string, data: Uint8Array): Promise<string> {
     const path = `file://store/${name}`;
+    this.contents.set(path, data);
+    return path;
+  }
+  /** Stores the bytes unchanged under file://export/. */
+  async writeRaw(name: string, data: Uint8Array): Promise<string> {
+    const path = `file://export/${name}`;
     this.contents.set(path, data);
     return path;
   }

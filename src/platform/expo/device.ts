@@ -66,8 +66,17 @@ export const expoDocumentOutput: DocumentOutputPort = {
     return (await Print.printToFileAsync({ html, ...paperPoints(paper) })).uri;
   },
   /** Opens the share sheet for a PDF. */
-  async share(path) {
-    await Sharing.shareAsync(path, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
+  async share(path, mime = 'application/pdf') {
+    await Sharing.shareAsync(path, mime === 'application/pdf' ? { mimeType: mime, UTI: 'com.adobe.pdf' } : { mimeType: mime, UTI: 'public.data' });
+  },
+  /** Names of the files in the folder. */
+  async listFolder(dirUri) {
+    return new Directory(dirUri).list().filter((e): e is File => e instanceof File).map((f) => f.name);
+  },
+  /** Copies a file into the folder the user picked. */
+  async saveFile(dirUri, name, path, mime) {
+    const target = new Directory(dirUri).createFile(name, mime);
+    await target.write(await new File(path).bytes());
   },
   /** Writes the PDF as a new file into the folder the user picked. */
   async savePdf(dirUri, name, pdfPath) {
@@ -120,6 +129,16 @@ export const expoFiles: FilePort = {
   /** Writes bytes as a new page image. */
   async write(name, data) {
     const target = new File(pagesDirectory(), name);
+    if (target.exists) target.delete();
+    target.create();
+    await target.write(data);
+    return target.uri;
+  },
+  /** Writes the bytes unchanged into the export folder of the app storage. */
+  async writeRaw(name, data) {
+    const dir = new Directory(Paths.document, 'exports');
+    dir.create({ intermediates: true, idempotent: true });
+    const target = new File(dir, name);
     if (target.exists) target.delete();
     target.create();
     await target.write(data);

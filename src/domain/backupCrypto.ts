@@ -46,6 +46,7 @@ export const encryptBackup = (key: Uint8Array, salt: Uint8Array, nonce: Uint8Arr
  * @param blob File content.
  */
 export const readBackupSalt = (blob: Uint8Array): Uint8Array => {
+  if (blob.length > HEADER_LENGTH && blob[0] > FORMAT_VERSION) throw new UserError('error.backupUnsupported');
   if (blob.length <= HEADER_LENGTH || blob[0] !== FORMAT_VERSION) throw new WrongBackupPassword();
   return blob.slice(1, 1 + SALT_LENGTH);
 };

@@ -1,5 +1,6 @@
 /** @file composeMirror.ts — Joins the private and the public mirror folder into one MirrorPort; the public folder is a bonus and may fail without stopping the backup. */
 import type { MirrorPort } from './ports';
+import { UserError } from '../domain/userError';
 
 /**
  * Swallows the failure of the optional public folder.
@@ -35,6 +36,20 @@ export const composeMirror = (primary: MirrorPort, secondary: MirrorPort): Mirro
   async remove(name) {
     await primary.remove(name);
     await optional(() => secondary.remove(name), undefined);
+  },
+  /** Copies all files of the private folder into the public one (right after the user granted it) and checks that every file arrived: no access gives error.publicFolderDenied, a missing file error.backupIncomplete. */
+  async copyToSecondary() {
+    const names = await primary.list();
+    try {
+      for (const name of names) {
+        const data = await primary.read(name);
+        if (data) await secondary.write(name, data);
+      }
+    } catch {
+      throw new UserError('error.publicFolderDenied');
+    }
+    const copied = new Set(await secondary.list().catch(() => [] as string[]));
+    if (!names.every((n) => copied.has(n))) throw new UserError('error.backupIncomplete');
   },
   /** Deletes all files in both folders; a failure of the public folder is reported (after the private one is empty), because "Konto löschen" promises both are gone. */
   async clear() {

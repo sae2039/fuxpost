@@ -118,19 +118,19 @@ describe('letter text views', () => {
     await fireEvent.press(await card.findByTestId('explain-original'));
     return card;
   };
-  it('original_text_directions', async () => {
+  it('original_text_directions: the original sheet shows no extracted text in any direction', async () => {
     const card = await openOriginal('fa-IR', GERMAN_ORIGINAL);
     expect(style(card.getByTestId('explanation-text'))).toEqual(expect.objectContaining({ writingDirection: 'ltr', textAlign: 'left' }));
     await fireEvent.press(card.getByText(translate('fa', 'letter.originalLetter')));
     const sheet = within(await screen.findByTestId('sheet-original'));
-    expect(style(sheet.getByTestId('original-text'))).toEqual(expect.objectContaining({ writingDirection: 'ltr', textAlign: 'left' }));
-    expect(sheet.getAllByTestId('highlight').length).toBeGreaterThan(0);
+    expect(sheet.queryByTestId('original-text')).toBeNull();
+    expect(sheet.queryAllByTestId('highlight')).toHaveLength(0);
     await screen.unmount();
 
     const persian = await openOriginal('de-DE', PERSIAN_ORIGINAL);
     expect(style(persian.getByTestId('explanation-text'))).toEqual(expect.objectContaining({ writingDirection: 'rtl', textAlign: 'right' }));
     await fireEvent.press(persian.getByText('Original-Brief'));
     const sheet2 = within(await screen.findByTestId('sheet-original'));
-    expect(style(sheet2.getByTestId('original-text'))).toEqual(expect.objectContaining({ writingDirection: 'rtl', textAlign: 'right' }));
+    expect(sheet2.queryByTestId('original-text')).toBeNull();
   });
 });

@@ -28,6 +28,9 @@ const setUp = async (deps: TestServiceDeps, config: ProviderConfig = GOOGLE) => 
   return PASSWORD;
 };
 
+/** Cloud file name of a page image: key tag (first two salt bytes in hex) in the name. */
+const pageName = async (deps: TestServiceDeps, pageId: string): Promise<string> => `page-${pageId}.${((await deps.repo.getSettings()).backup.salt ?? '').slice(0, 4)}.fxb`;
+
 /** Fresh phone that shares the same Google Drive folder as the given one. */
 const newPhoneSharing = async (old: TestServiceDeps) => {
   const deps = await createServiceTestDeps();
@@ -61,7 +64,7 @@ describe('backup setup', () => {
     expect(s).toMatchObject({ enabled: true, account: 'ali@example.com', provider: 'google', lastError: null });
     expect(s.salt).toMatch(/^[0-9a-f]{32}$/);
     expect(s.lastBackupAt).toBe(new Date(2026, 10, 15, 9).toISOString());
-    expect([...deps.cloud.files.keys()].sort()).toEqual(['page-p1.fxb', 'snapshot.fxb']);
+    expect([...deps.cloud.files.keys()].sort()).toEqual([await pageName(deps, 'p1'), 'snapshot.fxb']);
     expect(deps.backupKey.key).toHaveLength(32);
   });
   it('writes the chosen WebDAV target to the settings and the password only to the credential store', async () => {
@@ -103,7 +106,8 @@ describe('runBackup', () => {
     const deps = await phoneWithData();
     await setUp(deps);
     await runBackup(deps);
-    expect(deps.cloud.uploads.filter((n) => n === 'page-p1.fxb')).toHaveLength(1);
+    const name = await pageName(deps, 'p1');
+    expect(deps.cloud.uploads.filter((n) => n === name)).toHaveLength(1);
     await deps.repo.deleteLetter('l1');
     await runBackup(deps);
     expect([...deps.cloud.files.keys()]).toEqual(['snapshot.fxb']);
@@ -233,9 +237,9 @@ describe('restoreBackup', () => {
 describe('export and import', () => {
   it('round-trips through one encrypted file; the automatic backup stays off', async () => {
     const old = await phoneWithData();
-    const path = await exportBackup(old, PASSWORD);
+    const { path } = await exportBackup(old, PASSWORD);
     const bytes = old.files.contents.get(path) as Uint8Array;
-    expect(unpackBundle(bytes).map((f) => f.name).sort()).toEqual(['page-p1.fxb', 'snapshot.fxb']);
+    expect(unpackBundle(bytes).map((f) => f.name).sort()).toEqual([expect.stringMatching(/^page-p1\.[0-9a-f]{4}\.fxb$/), 'snapshot.fxb']);
     expect(new TextDecoder('latin1').decode(bytes)).not.toContain('Kfz-Steuer');
     const phone = await createServiceTestDeps();
     expect((await importBackup(phone, bytes, PASSWORD)).letters).toBe(1);
@@ -245,7 +249,7 @@ describe('export and import', () => {
   });
   it('rejects a wrong password and a file that is no backup', async () => {
     const old = await phoneWithData();
-    const bytes = old.files.contents.get(await exportBackup(old, PASSWORD)) as Uint8Array;
+    const bytes = old.files.contents.get((await exportBackup(old, PASSWORD)).path) as Uint8Array;
     const phone = await createServiceTestDeps();
     await expect(importBackup(phone, bytes, 'falsch12345')).rejects.toBeInstanceOf(WrongBackupPassword);
     await expect(importBackup(phone, new Uint8Array([1, 2, 3]), PASSWORD)).rejects.toMatchObject({ key: 'backup.bundleInvalid' });

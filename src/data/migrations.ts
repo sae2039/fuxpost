@@ -34,6 +34,15 @@ const addDraftPaper = async (db: SqlDatabase): Promise<void> => {
 };
 
 /**
+ * Adds the sender column (profile, signature and reference at the time of sending) to sent letters stored before it existed.
+ * @param db Open database.
+ */
+const addDraftSender = async (db: SqlDatabase): Promise<void> => {
+  const columns = await db.query<{ name: string }>('PRAGMA table_info(drafts)');
+  if (!columns.some((c) => c.name === 'sender')) await db.execute('ALTER TABLE drafts ADD COLUMN sender TEXT');
+};
+
+/**
  * Creates all tables and indexes if they do not exist yet, then adds newer columns.
  * @param db Open database.
  */
@@ -41,4 +50,5 @@ export const migrate = async (db: SqlDatabase): Promise<void> => {
   for (const sql of STATEMENTS) await db.execute(sql);
   await addDraftLayout(db);
   await addDraftPaper(db);
+  await addDraftSender(db);
 };

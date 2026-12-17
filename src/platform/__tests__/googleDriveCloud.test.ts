@@ -23,6 +23,7 @@ const fakeDrive = (files: Map<string, Uint8Array>, overrides: Record<string, num
   const calls: Call[] = [];
   const ids = new Map<string, string>([...files.keys()].map((n, i) => [`id${i}`, n]));
   const json = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body, arrayBuffer: async () => new ArrayBuffer(0) }) as unknown as Response;
+  // fallow-ignore-next-line complexity
   const fetchFn = (async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET';
     calls.push({ url, method, headers: (init.headers ?? {}) as Record<string, string>, body: init.body });
@@ -98,5 +99,16 @@ describe('createGoogleDriveCloud', () => {
   it('reports a full Drive in German', async () => {
     const cloud = createGoogleDriveCloud(fakeAuth(), fakeDrive(new Map(), { 'POST ': 403 }).fetchFn);
     await expect(cloud.upload('snapshot.fxb', bytes('x'))).rejects.toThrow('Google Drive ist voll oder der Zugriff wurde verweigert.');
+  });
+});
+
+describe('createGoogleDriveCloud: interrupted upload', () => {
+  it('failed_content_upload_removes_the_empty_entry_so_it_is_not_skipped_later', async () => {
+    const files = new Map<string, Uint8Array>();
+    const drive = fakeDrive(files, { PATCH: 500 });
+    const cloud = createGoogleDriveCloud(fakeAuth(), drive.fetchFn);
+    await expect(cloud.upload('page-p1.fxb', bytes('bild'))).rejects.toBeTruthy();
+    expect(drive.calls.some((c) => c.method === 'DELETE')).toBe(true);
+    expect(await cloud.list()).not.toContain('page-p1.fxb');
   });
 });

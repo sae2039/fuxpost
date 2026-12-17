@@ -74,16 +74,78 @@ describe('backup in the profile', () => {
     await fireEvent.press(p.getByText('Automatische Sicherung einrichten'));
     expect(await screen.findByTestId('sheet-backupPassword')).toBeTruthy();
   });
-  it('exports an encrypted file and hands it to the share sheet', async () => {
-    const deps = await seededDeps({ letters: [makeLetter()], senders: [makeSender()] });
+  /** Opens the export sheet and types the PIN twice. */
+  const openExportSheet = async (deps: TestAppDeps) => {
     const p = await openProfile(deps);
     await fireEvent.press(p.getByText('Als Datei exportieren'));
     const sheet = within(await screen.findByTestId('sheet-backupPassword'));
     await fireEvent.changeText(sheet.getByLabelText('PIN'), PASSWORD);
     await fireEvent.changeText(sheet.getByLabelText('PIN wiederholen'), PASSWORD);
-    await fireEvent.press(sheet.getByLabelText('Als Datei exportieren'));
-    await waitFor(() => expect(deps.output.calls.some((c) => c.kind === 'share' && c.arg.endsWith('fuxpost-sicherung.fxb'))).toBe(true));
+    return sheet;
+  };
+  it('export_asks_target_after_pin', async () => {
+    const deps = await seededDeps({ letters: [makeLetter()], senders: [makeSender()] });
+    const sheet = await openExportSheet(deps);
+    expect(sheet.getByText('Lokal speichern')).toBeTruthy();
+    expect(sheet.getByText('Teilen')).toBeTruthy();
+    expect(deps.output.calls).toEqual([]);
+  });
+  it('exports an encrypted file and hands it to the share sheet', async () => {
+    const deps = await seededDeps({ letters: [makeLetter()], senders: [makeSender()] });
+    const sheet = await openExportSheet(deps);
+    await fireEvent.press(sheet.getByText('Teilen'));
+    await waitFor(() => expect(deps.output.calls.some((c) => c.kind === 'share' && /FuxPost-Sicherung-\d{4}-\d{2}-\d{2}-\d{4}\.fxb$/.test(c.arg))).toBe(true));
+    expect(deps.output.shareTypes).toEqual(['application/octet-stream']);
     expect((await deps.repo.getSettings()).backup.enabled).toBe(false);
+  });
+  it('export_done_message_after_write_only', async () => {
+    const deps = await seededDeps({ letters: [makeLetter()], senders: [makeSender()] });
+    deps.output.folderFiles['content://save-folder'] = ['FuxPost-Sicherung-2026-11-15-0900.fxb'];
+    const sheet = await openExportSheet(deps);
+    await fireEvent.press(sheet.getByText('Lokal speichern'));
+    expect(await screen.findByText('Gespeichert: FuxPost-Sicherung-2026-11-15-0900 (2).fxb (Ordner: save-folder)')).toBeTruthy();
+    expect(deps.output.savedFiles.map((x) => x.name)).toEqual(['FuxPost-Sicherung-2026-11-15-0900 (2).fxb']);
+    expect(deps.output.savedFiles[0]?.mime).toBe('application/octet-stream');
+    expect(screen.queryByTestId('sheet-backupPassword')).toBeNull();
+  });
+  it('export_cancel_shows_nothing', async () => {
+    const deps = await seededDeps({ letters: [makeLetter()], senders: [makeSender()] });
+    deps.picker.saveFolder = null;
+    const sheet = await openExportSheet(deps);
+    await fireEvent.press(sheet.getByText('Lokal speichern'));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByText(/Gespeichert:/)).toBeNull();
+    expect(screen.queryByText('Sicherungsdatei ist fertig')).toBeNull();
+    expect(deps.output.savedFiles).toEqual([]);
+    expect(screen.getByTestId('sheet-backupPassword')).toBeTruthy();
+    expect(screen.queryByTestId('progress-dialog')).toBeNull();
+  });
+  it('setup_failure_shown_not_success', async () => {
+    const deps = await seededDeps({ letters: [makeLetter()], senders: [makeSender()] });
+    deps.cloud.upload = async () => { throw new Error('Google Drive ist voll.'); };
+    const p = await openProfile(deps);
+    await fireEvent.press(p.getByText('Automatische Sicherung einrichten'));
+    const sheet = within(await screen.findByTestId('sheet-backupPassword'));
+    await fireEvent.changeText(sheet.getByLabelText('PIN'), PASSWORD);
+    await fireEvent.changeText(sheet.getByLabelText('PIN wiederholen'), PASSWORD);
+    await fireEvent.press(sheet.getByText('Sicherung einschalten'));
+    expect(await sheet.findByText('Google Drive ist voll.')).toBeTruthy();
+    expect(screen.queryByText('Sicherung ist eingeschaltet')).toBeNull();
+  });
+  it('target_warning_before_replacing_an_existing_backup', async () => {
+    const old = await depsWithBackup();
+    const deps = await seededDeps();
+    deps.cloud.files = old.deps.cloud.files;
+    const p = await openProfile(deps);
+    await fireEvent.press(p.getByText('Automatische Sicherung einrichten'));
+    expect(await p.findByText(/Am Ziel liegt schon eine Sicherung \(Google Drive\)/)).toBeTruthy();
+    expect(screen.queryByTestId('sheet-backupPassword')).toBeNull();
+    await fireEvent.press(p.getByText('Abbrechen'));
+    expect(p.queryByText(/Am Ziel liegt schon eine Sicherung/)).toBeNull();
+    expect(screen.queryByTestId('sheet-backupPassword')).toBeNull();
+    await fireEvent.press(p.getByText('Automatische Sicherung einrichten'));
+    await fireEvent.press(await p.findByText('Ersetzen'));
+    expect(await screen.findByTestId('sheet-backupPassword')).toBeTruthy();
   });
   it('shows a cancelled Google sign-in', async () => {
     const deps = await seededDeps();

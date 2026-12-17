@@ -29,7 +29,7 @@ describe('local mirror', () => {
     const { deps } = await phoneWithBackup();
     const names = await deps.mirror.list();
     expect(names).toContain('snapshot.fxb');
-    expect(names).toContain('page-p1.fxb');
+    expect(names.some((n) => /^page-p1\.[0-9a-f]{4}\.fxb$/.test(n))).toBe(true);
   });
   it('mirror_written_when_offline', async () => {
     const { deps } = await phoneWithBackup();

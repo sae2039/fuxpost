@@ -239,7 +239,7 @@ describe('K4 done', () => {
 });
 
 describe('S6 original view', () => {
-  it('shows the pages, marks the quotes and shares', async () => {
+  it('shows only the scanned pages with print, share and save right below, and shares one PDF', async () => {
     const deps = await seededDeps({ letters: [makeLetter({ originalText: 'Der Betrag ist bis zum 18.11.2026 zu entrichten.', dueSource: 'bis zum 18.11.2026 zu entrichten' })], senders: [sender] });
     await deps.repo.savePage({ id: 'p1', letterId: 'l1', number: 1, imagePath: 'file://p1.jpg', ocrConfidence: 0.9 });
     await deps.repo.savePage({ id: 'p2', letterId: 'l1', number: 2, imagePath: 'file://p2.jpg', ocrConfidence: 0.9 });
@@ -249,7 +249,16 @@ describe('S6 original view', () => {
     const sheet = within(await screen.findByTestId('sheet-original'));
     expect(await sheet.findByLabelText('Seite 1')).toBeTruthy();
     expect(sheet.getByLabelText('Seite 2')).toBeTruthy();
-    expect(sheet.getAllByTestId('highlight').map((h) => h.props.children)).toContain('bis zum 18.11.2026 zu entrichten');
+    expect(sheet.queryByTestId('original-text')).toBeNull();
+    expect(sheet.queryAllByTestId('highlight')).toHaveLength(0);
+    const whole = JSON.stringify(screen.toJSON());
+    const tree = whole.slice(whole.indexOf('sheet-original'));
+    expect(tree).not.toContain('Der Betrag ist bis zum');
+    const at = (t: string) => tree.indexOf(t);
+    expect(at('Seite 2')).toBeGreaterThan(-1);
+    expect(at('Seite 2')).toBeLessThan(at('Drucken'));
+    expect(at('Drucken')).toBeLessThan(at('Teilen'));
+    expect(at('Teilen')).toBeLessThan(at('Speichern'));
     await fireEvent.press(sheet.getByText('Teilen'));
     await waitFor(() => expect(deps.output.calls.map((c) => c.kind)).toEqual(['pdf', 'share']));
   });

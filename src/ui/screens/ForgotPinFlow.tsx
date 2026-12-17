@@ -4,6 +4,7 @@ import { useApp } from '../../state/AppContext';
 import { Card, BodyText, ErrorText } from '../components/Screen';
 import { Button } from '../components/Button';
 import { PinFields, usePinForm } from '../components/PinFields';
+import type { ProviderConfig } from '../../platform/ports';
 import { useT } from '../i18n';
 
 /**
@@ -34,9 +35,9 @@ const NewPinForm = ({ save, label }: { save: (pin: string) => Promise<string | n
 
 /**
  * Forgotten-PIN flow.
- * @param props hasLocalData = this phone still holds the data; onDone = the PIN is set.
+ * @param props hasLocalData = this phone still holds the data; onDone = the PIN is set; target = the backup place that the deletion affects.
  */
-export const ForgotPinFlow = ({ hasLocalData, onDone }: { hasLocalData: boolean; onDone: () => void }) => {
+export const ForgotPinFlow = ({ hasLocalData, onDone, target, config }: { hasLocalData: boolean; onDone: () => void; target?: string; config?: ProviderConfig }) => {
   const t = useT();
   const changeBackupPin = useApp((s) => s.changeBackupPin);
   const startOverWithNewPin = useApp((s) => s.startOverWithNewPin);
@@ -64,6 +65,7 @@ export const ForgotPinFlow = ({ hasLocalData, onDone }: { hasLocalData: boolean;
     return (
       <Card>
         <BodyText>{t('forgot.warnText')}</BodyText>
+        {target ? <BodyText>{t('forgot.target', { target })}</BodyText> : null}
         <Button label={t('forgot.deleteBackup')} variant="danger" icon="trash" onPress={() => setWarned(true)} />
       </Card>
     );
@@ -71,7 +73,7 @@ export const ForgotPinFlow = ({ hasLocalData, onDone }: { hasLocalData: boolean;
   return (
     <Card>
       <BodyText>{t('forgot.newText')}</BodyText>
-      <NewPinForm save={startOverWithNewPin} label={t('forgot.save')} />
+      <NewPinForm save={(pin) => startOverWithNewPin(pin, config)} label={t('forgot.save')} />
     </Card>
   );
 };

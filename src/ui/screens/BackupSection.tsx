@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useApp, useDeps } from '../../state/AppContext';
 import { cloudHasBackup, disableBackup } from '../../services/backupService';
+import { copyMirrorToPublicFolder } from '../../services/mirrorService';
 import type { BackupProvider } from '../../domain/types';
 import type { ProviderConfig } from '../../platform/ports';
 import { formatGerman, formatTime } from '../../domain/dates';
@@ -55,7 +56,12 @@ const PublicFolderCard = () => {
   /** Asks once for the folder. */
   const grant = async () => {
     setError(null);
-    try { setGranted(await deps.picker.grantPublicBackupFolder()); } catch (e) { setError(errorText(e)); }
+    try {
+      const ok = await deps.picker.grantPublicBackupFolder();
+      // The copy must be complete before the folder counts as set.
+      if (ok) await copyMirrorToPublicFolder(deps);
+      setGranted(ok);
+    } catch (e) { setError(errorText(e)); }
   };
 
   return (
@@ -69,6 +75,7 @@ const PublicFolderCard = () => {
 };
 
 /** Choice of the target and the start of the setup (backup is off). */
+// fallow-ignore-next-line complexity
 const BackupSetup = () => {
   const t = useT();
   const deps = useDeps();
@@ -78,6 +85,8 @@ const BackupSetup = () => {
   const [folderUri, setFolderUri] = useState<string | null>(null);
   const [dav, setDav] = useState<WebDavForm>({ url: '', user: '', password: '' });
   const [setupError, setSetupError] = useState<string | null>(null);
+  /** Target that already holds a backup; waits for the answer "Ersetzen" or "Abbrechen". */
+  const [replacing, setReplacing] = useState<ProviderConfig | null>(null);
 
   /** Lets the user pick the sync folder. */
   const pickFolder = async () => {
@@ -91,8 +100,9 @@ const BackupSetup = () => {
     if (provider === 'folder' && !folderUri) { setSetupError(t('restore.needTarget')); return; }
     try {
       const config: ProviderConfig = { provider, folderUri, webdavUrl: dav.url.trim(), webdavUser: dav.user.trim(), webdavPassword: dav.password };
-      await cloudHasBackup(deps, config);
-      openSheet({ kind: 'backupPassword', config });
+      // An existing backup at the target would be replaced by this phone's data: the user decides first.
+      if (await cloudHasBackup(deps, config)) setReplacing(config);
+      else openSheet({ kind: 'backupPassword', config });
     } catch (e) {
       setSetupError(errorText(e));
     }
@@ -105,7 +115,7 @@ const BackupSetup = () => {
         <BodyText muted>{t('backup.explain')}</BodyText>
         <BodyText>{t('backup.provider')}</BodyText>
         <View style={styles.chips}>
-          {PROVIDERS.map((p) => <Chip key={p.id} label={t(p.label)} selected={provider === p.id} onPress={() => { setProvider(p.id); setSetupError(null); }} />)}
+          {PROVIDERS.map((p) => <Chip key={p.id} label={t(p.label)} selected={provider === p.id} onPress={() => { setProvider(p.id); setSetupError(null); setReplacing(null); }} />)}
         </View>
         {provider === 'folder' ? (
           <>
@@ -115,7 +125,13 @@ const BackupSetup = () => {
         ) : null}
         {provider === 'webdav' ? <WebDavFields value={dav} onChange={setDav} /> : null}
         {setupError ? <ErrorText>{setupError}</ErrorText> : null}
-        <Button label={t('backup.setUp')} icon="cloud" onPress={() => void setUp()} />
+        {replacing ? (
+          <>
+            <ErrorText>{t('backup.replaceWarn', { target: replacing.provider === 'webdav' ? replacing.webdavUrl ?? '' : t(PROVIDERS.find((p) => p.id === replacing.provider)?.label ?? 'backup.providerGoogle') })}</ErrorText>
+            <Button label={t('backup.replace')} variant="danger" icon="cloud" onPress={() => { openSheet({ kind: 'backupPassword', config: replacing }); setReplacing(null); }} />
+            <Button label={t('common.cancel')} variant="ghost" onPress={() => setReplacing(null)} />
+          </>
+        ) : <Button label={t('backup.setUp')} icon="cloud" onPress={() => void setUp()} />}
       </Card>
     </>
   );

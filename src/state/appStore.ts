@@ -8,7 +8,9 @@ import { createSampleLetter } from '../domain/sampleLetter';
 import type { AppDeps } from './appDeps';
 import type { OutgoingLetter } from '../services/sendService';
 import type { LetterLayout } from '../domain/letterLayouts';
-import { runBackup, restoreBackup, setupBackup, importBackup, exportBackup, restoreFromMirror as restoreFromMirrorService, deleteCloudBackup, type BackupResult, type RestoreStage } from '../services/backupService';
+import { withBackupLock, runBackup, restoreBackup, setupBackup, importBackup, exportBackup, restoreFromMirror as restoreFromMirrorService, deleteCloudBackup, type BackupProgress, type BackupResult, type RestoreStage } from '../services/backupService';
+import { folderLabel } from '../domain/backupName';
+import type { MessageKey } from '../i18n/translate';
 import { deleteAccountEverywhere } from '../services/accountDeletion';
 import { signInGoogle, completeGoogleSignUp, signOut, type GoogleResult } from '../services/accountService';
 import type { ProviderConfig, StoredAccount } from '../platform/ports';
@@ -18,6 +20,15 @@ import { decodeEvent, encodeEvent } from '../domain/eventText';
 import { SignInCancelled } from '../platform/ports';
 import { resolveLanguage, type Language } from '../i18n/languages';
 import type { Tone } from '../domain/tone';
+
+/** A running backup, restore or export for the progress dialog. */
+type ProgressState = { title: MessageKey; percent: number; page?: number; pages?: number; step?: BackupProgress['step'] };
+
+/** Type of the exported backup file when it is shared or saved. */
+const BACKUP_FILE_MIME = 'application/octet-stream';
+
+/** Result of an export: the saved file, an error text, or the user closed the folder dialog. */
+type ExportOutcome = { path: string; name: string; folder: string | null } | { error: string } | { cancelled: true };
 
 /** The AI's revision of a letter: who runs it (a draft id) and the proposal waiting for "Übernehmen". */
 type ReviseState = { owner: string | null; result: { owner: string; body: string; tone?: Tone } | null };
@@ -87,6 +98,10 @@ export type AppState = {
   ready: boolean;
   /** Step of a running restore ('files', then 'database'), or null; the restore page shows it. */
   restoreStage: RestoreStage | null;
+  /** The running backup, restore or export (shown in the progress dialog), or null. */
+  progress: ProgressState | null;
+  /** True while a manual backup, restore or export runs; a second one is refused. */
+  backupBusy: boolean;
   /** The local account (e-mail and how it signs in), or null. */
   account: Pick<StoredAccount, 'email' | 'provider'> | null;
   letters: Letter[];
@@ -133,7 +148,7 @@ export type AppState = {
   /** Sets a new backup PIN after the system confirmation (fingerprint, Face ID or device lock); the backup is written again. */
   changeBackupPin(pin: string): Promise<string | null>;
   /** Forgotten PIN on a phone without data: deletes the old backup, then sets the new PIN. */
-  startOverWithNewPin(pin: string): Promise<string | null>;
+  startOverWithNewPin(pin: string, target?: ProviderConfig): Promise<string | null>;
   handleAppState(state: string): void;
   /** Runs a form action and returns its error text, or null. */
   form(action: () => Promise<void>): Promise<string | null>;
@@ -147,7 +162,7 @@ export type AppState = {
   signOutAccount(): Promise<void>;
   /** Deletes the account and all data (cloud, mirror, phone) after the owner confirmed; returns an error text, 'cancelled' or null on success. */
   deleteAccount(): Promise<string | 'cancelled' | null>;
-  /** Restores from the local mirror with the backup password or the 24 words; returns an error text or null on success. */
+  /** Restores from the local copy with the backup PIN; returns an error text or null on success. */
   restoreFromMirror(pin: string): Promise<string | null>;
   /** Restores the backup of the chosen cloud with the backup password; returns an error text or null on success. */
   restoreFromCloud(config: ProviderConfig, password: string): Promise<string | null>;
@@ -155,8 +170,8 @@ export type AppState = {
   restoreFromFile(bytes: Uint8Array, password: string): Promise<string | null>;
   /** Switches the automatic backup on; returns an error text or null on success. */
   enableBackup(config: ProviderConfig, password: string): Promise<string | null>;
-  /** Exports an encrypted file and returns its path, or an error text. */
-  exportBackupFile(password: string): Promise<{ path: string } | { error: string }>;
+  /** Exports an encrypted file into a folder the user picks ('folder') or to the share sheet ('share'). */
+  exportBackupFile(password: string, target: 'folder' | 'share'): Promise<ExportOutcome>;
 };
 
 /** A store bound to one dependency set. */
@@ -217,10 +232,39 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
 
     /** Remembers the restore step for the restore page. */
     const onStage = (stage: RestoreStage): void => { set({ restoreStage: stage }); };
-    /** Runs a restore, opens the app unlocked and says how many letters came back. */
-    const restoreAndOpen = async (restore: () => Promise<{ letters: number }>): Promise<void> => {
+
+    /** Text for a refused second start. */
+    const busyText = (): string => translate(get().language(), 'error.backupBusy');
+
+    /**
+     * Runs one manual action with the progress dialog; the busy flag and the dialog are cleared at the end, also after an error.
+     * @param title Title in the dialog. @param action What to run; it reports its progress.
+     */
+    const track = async <T>(title: MessageKey, action: (report: (p: BackupProgress) => void) => Promise<T>): Promise<T> => {
+      set({ backupBusy: true, progress: { title, percent: 0 } });
       try {
-        const { letters } = await restore();
+        return await action((p) => set({ progress: { title, percent: p.percent, page: p.page, pages: p.pages, step: p.step } }));
+      } finally {
+        set({ backupBusy: false, progress: null });
+      }
+    };
+
+    /**
+     * The error text of a backup run that did not end well (offline or failed), or null.
+     * @param result Outcome of the run.
+     */
+    const outcomeError = (result: BackupResult): string | null => {
+      const lang = get().language();
+      if (result === 'failed') {
+        const stored = get().settings.backup.lastError;
+        return stored ? decodeEvent(stored, lang) : translate(lang, 'toast.backupFailed');
+      }
+      return result === 'offline' ? translate(lang, 'toast.offlineBackup') : null;
+    };
+    /** Runs a restore, opens the app unlocked and says how many letters came back. */
+    const restoreAndOpen = async (title: MessageKey, restore: (report: (p: BackupProgress) => void) => Promise<{ letters: number }>): Promise<void> => {
+      try {
+        const { letters } = await track(title, restore);
         set({ startLetterId: null, startOnScan: false, locked: false });
         get().showToast(restoredToast(get().language(), letters));
       } finally {
@@ -231,6 +275,8 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     return {
     ready: false,
     restoreStage: null,
+    progress: null,
+    backupBusy: false,
     account: null,
     letters: [],
     senders: [],
@@ -393,19 +439,28 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
       // The system confirmation proves the owner; a signed-out phone is signed in again so the new backup is written.
       const wasSignedIn = get().settings.signedIn;
       if (!wasSignedIn) await get().updateSettings({ signedIn: true });
-      const failed = await get().form(async () => { await setupBackup(deps, config, pin); });
+      if (get().backupBusy) return busyText();
+      let result: BackupResult = 'done';
+      const error = await get().form(() => track('progress.backup', async (report) => { result = await setupBackup(deps, config, pin, report); }));
+      const failed = error ?? outcomeError(result);
       if (failed && !wasSignedIn) await get().updateSettings({ signedIn: false });
       return failed;
     },
 
-    async startOverWithNewPin(pin) {
+    async startOverWithNewPin(pin, target) {
       const invalid = validateBackupPin(pin);
       if (invalid) return translate(get().language(), invalid);
-      return get().form(async () => {
-        await deleteCloudBackup(deps);
-        await deps.mirror.clear();
-        await completeGoogleSignUp(deps, pin);
+      if (get().backupBusy) return busyText();
+      let result: BackupResult = 'done';
+      const error = await get().form(async () => {
+        // Deleting, clearing the copy and setting up again run under the backup lock, so no automatic run publishes in between.
+        result = await track('progress.backup', (report) => withBackupLock(async () => {
+          await deleteCloudBackup(deps, target);
+          await deps.mirror.clear();
+          return completeGoogleSignUp(deps, pin, report, true);
+        }));
       });
+      return error ?? outcomeError(result);
     },
 
     /** Saves the touch time and the latest changes when the app goes to the background; checks the idle time when it returns. */
@@ -422,9 +477,10 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     /** Backs up now (one run at a time); a planned backup is no longer needed. */
     async backupNow(quiet = false) {
       cancelPlannedBackup();
+      if (get().backupBusy) return;
       if (backupRunning) await backupRunning;
       let result: BackupResult = 'off';
-      backupRunning = (async () => { result = await runBackup(deps); })();
+      backupRunning = (async () => { result = quiet ? await runBackup(deps) : await track('progress.backup', (report) => runBackup(deps, report)); })();
       try { await backupRunning; } finally { backupRunning = null; }
       await get().refresh();
       const msg = backupToast(result, get().settings.backup.lastError, get().language());
@@ -460,7 +516,10 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     },
 
     async finishGoogleSignUp(backupPassword) {
-      return get().form(() => completeGoogleSignUp(deps, backupPassword));
+      if (get().backupBusy) return busyText();
+      let result: BackupResult = 'done';
+      const error = await get().form(async () => { result = await track('progress.backup', (report) => completeGoogleSignUp(deps, backupPassword, report)); });
+      return error ?? outcomeError(result);
     },
 
     async deleteAccount() {
@@ -474,8 +533,9 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
     },
 
     async restoreFromMirror(pin) {
+      if (get().backupBusy) return busyText();
       return get().form(async () => {
-        await restoreAndOpen(() => restoreFromMirrorService(deps, pin, onStage));
+        await restoreAndOpen('progress.restore', (report) => restoreFromMirrorService(deps, pin, onStage, report));
       });
     },
 
@@ -489,27 +549,56 @@ export const createAppStore = (deps: AppDeps, options: StoreOptions = {}): AppSt
 
     /** Restores the backup and opens the app unlocked (the password proves it is the owner). */
     async restoreFromCloud(config, password) {
+      if (get().backupBusy) return busyText();
       const error = await get().form(async () => {
-        await restoreAndOpen(() => restoreBackup(deps, config, password, onStage));
+        await restoreAndOpen('progress.restore', (report) => restoreBackup(deps, config, password, onStage, report));
       });
       return error;
     },
 
     async restoreFromFile(bytes, password) {
+      if (get().backupBusy) return busyText();
       return get().form(async () => {
-        await restoreAndOpen(() => importBackup(deps, bytes, password, onStage));
+        await restoreAndOpen('progress.import', (report) => importBackup(deps, bytes, password, onStage, report));
       });
     },
 
     async enableBackup(config, password) {
-      return get().form(async () => { await setupBackup(deps, config, password); });
+      if (get().backupBusy) return busyText();
+      let result: BackupResult = 'done';
+      const error = await get().form(async () => { result = await track('progress.backup', (report) => setupBackup(deps, config, password, report)); });
+      const failed = error ?? outcomeError(result);
+      if (!failed) get().showToast(translate(get().language(), 'backup.enabledToast'));
+      return failed;
     },
 
-    async exportBackupFile(password) {
+    async exportBackupFile(password, target) {
+      if (get().backupBusy) return { error: busyText() };
+      set({ backupBusy: true });
       try {
-        return { path: await exportBackup(deps, password) };
+        let dirUri: string | null = null;
+        let taken: string[] = [];
+        if (target === 'folder') {
+          dirUri = await deps.picker.pickSaveFolder();
+          if (!dirUri) return { cancelled: true };
+          taken = await deps.output.listFolder(dirUri).catch(() => []);
+        }
+        const title: MessageKey = 'progress.export';
+        set({ progress: { title, percent: 0 } });
+        const report = (p: BackupProgress) => set({ progress: { title, percent: p.percent, page: p.page, pages: p.pages, step: p.step } });
+        const file = await exportBackup(deps, password, report, taken);
+        if (dirUri) {
+          await deps.output.saveFile(dirUri, file.name, file.path, BACKUP_FILE_MIME);
+          await deps.files.delete(file.path).catch(() => undefined);
+        } else {
+          await deps.output.share(file.path, BACKUP_FILE_MIME);
+        }
+        report({ percent: 100, step: 'finish' });
+        return { path: file.path, name: file.name, folder: dirUri ? folderLabel(dirUri) : null };
       } catch (e) {
         return { error: errorText(e, get().language()) };
+      } finally {
+        set({ backupBusy: false, progress: null });
       }
     },
   };

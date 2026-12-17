@@ -21,7 +21,7 @@ export const SEND_WAY_KEY: Record<SendWay, MessageKey> = { print: 'sendWay.print
  * The temporary PDF is deleted afterwards, also when sharing fails, so no letter copy stays in the cache.
  * @param deps Services. @param html Letter HTML. @param subject Subject. @param way Chosen way. @param paper Sheet of the PDF or print.
  */
-const deliver = async (deps: ServiceDeps, html: string, subject: string, way: SendWay, paper: PaperFormat): Promise<void> => {
+export const deliver = async (deps: ServiceDeps, html: string, subject: string, way: SendWay, paper: PaperFormat): Promise<void> => {
   if (way === 'print') return deps.output.printHtml(html, paper);
   const pdf = await deps.output.htmlToPdf(html, paper);
   try {
@@ -50,7 +50,7 @@ export const deliverLetter = async (deps: ServiceDeps, draft: OutgoingLetter, wa
 export const recordSent = async (deps: ServiceDeps, draft: OutgoingLetter, way: SendWay, layout: LetterLayout = 'din5008', workDraftId?: string): Promise<SentDraft> => {
   const letter = draft.letterId ? await deps.repo.getLetter(draft.letterId) : null;
   const settings = await deps.repo.getSettings();
-  const record: SentDraft = { id: deps.ids.next(), letterId: letter?.id ?? null, way, to: draft.to, subject: draft.subject, body: draft.body, sentAt: deps.clock.now().toISOString(), layout, paper: settings.paper };
+  const record: SentDraft = { id: deps.ids.next(), letterId: letter?.id ?? null, way, to: draft.to, subject: draft.subject, body: draft.body, sentAt: deps.clock.now().toISOString(), layout, paper: settings.paper, sender: { profile: settings.profile, signaturePath: settings.signaturePath, reference: letter?.reference ?? null } };
   // All writes happen together or not at all, so a failed step never leaves a half-logged letter.
   await deps.repo.transaction(async () => {
     await deps.repo.saveSentDraft(record);
