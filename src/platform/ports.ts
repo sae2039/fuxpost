@@ -14,6 +14,8 @@ export type DocumentPickerPort = {
   pickImage(): Promise<string[] | null>;
   /** Picks an exported backup file (.fxb) and returns its bytes, or null when cancelled. */
   pickBackupFile(): Promise<Uint8Array | null>;
+  /** Lets the user pick a folder for one save (PDF or backup file) without keeping any permission; null when cancelled. */
+  pickSaveFolder(): Promise<string | null>;
   /** Lets the user pick a sync folder once (Android); returns its persistent URI, or null when cancelled. */
   pickBackupFolder(): Promise<string | null>;
   /** True where the phone can keep a backup copy in the public folder Documents/FuxPost (Android). */

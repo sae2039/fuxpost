@@ -132,7 +132,7 @@ describe('S1 K1 K2 original', () => {
     expect(deps.output.calls.find((c) => c.kind === 'pdf')!.arg).not.toContain('Bescheid über die Festsetzung');
     await fireEvent.press(sheet.getByText('Speichern'));
     await waitFor(() => expect(deps.output.saved).toHaveLength(1));
-    expect(deps.output.saved[0].dirUri).toBe('content://sync-folder');
+    expect(deps.output.saved[0].dirUri).toBe('content://save-folder');
   });
 });
 

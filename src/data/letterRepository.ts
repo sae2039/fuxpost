@@ -1,6 +1,6 @@
 /** @file letterRepository.ts — Reads and writes all local data through the SqlDatabase interface. */
 import type { SqlDatabase } from './sqlDatabase';
-import { SETUP_STEPS, type Letter, type Sender, type TimelineEvent, type Settings } from '../domain/types';
+import { SETUP_STEPS, type Letter, type Sender, type TimelineEvent, type Settings, type Profile } from '../domain/types';
 import { normalizeProfile } from '../domain/profile';
 import type { LetterLayout } from '../domain/letterLayouts';
 import type { DraftContent } from '../domain/types';
@@ -18,7 +18,10 @@ type Reminder = { id: string; letterId: string; at: string; channel: 'push'; not
 export type SendWay = 'print' | 'pdf' | 'email';
 
 /** An outgoing letter in the send log and the "Gesendet" folder. */
-export type SentDraft = { id: string; letterId: string | null; way: SendWay; to: string; subject: string; body: string; sentAt: string; layout: LetterLayout; paper?: PaperFormat };
+export type SentDraft = { id: string; letterId: string | null; way: SendWay; to: string; subject: string; body: string; sentAt: string; layout: LetterLayout; paper?: PaperFormat; sender?: SentSender };
+
+/** Sender data of a letter as it was when the letter was sent, so the archive can print it again unchanged. Missing in older entries. */
+export type SentSender = { profile: Profile; signaturePath: string | null; reference: string | null };
 
 /** A letter in progress that is not sent yet; it survives leaving the editor and restarting the app. */
 export type WorkDraft = { id: string; letterId: string | null; content: DraftContent; layout: LetterLayout; source: DraftSource; updatedAt: string; paper?: PaperFormat; style?: DraftStyle };
@@ -66,7 +69,7 @@ type DataRow = { data: string };
 type PageRow = { id: string; letter_id: string; number: number; image_path: string; ocr_confidence: number };
 type EventRow = { id: string; letter_id: string; date: string; kind: TimelineEvent['kind']; text: string };
 type ReminderRow = { id: string; letter_id: string; at: string; channel: 'push'; notification_id: string };
-type DraftRow = { id: string; letter_id: string | null; way: SendWay; recipient: string; subject: string; body: string; sent_at: string; layout: LetterLayout; paper: string | null };
+type DraftRow = { id: string; letter_id: string | null; way: SendWay; recipient: string; subject: string; body: string; sent_at: string; layout: LetterLayout; paper: string | null; sender: string | null };
 
 /**
  * Maps a page row to a Page.
@@ -193,13 +196,13 @@ export class LetterRepository {
 
   /** Stores an outgoing letter in the send log. */
   async saveSentDraft(d: SentDraft): Promise<void> {
-    await this.db.execute('INSERT OR REPLACE INTO drafts (id, letter_id, way, recipient, subject, body, sent_at, layout, paper) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [d.id, d.letterId, d.way, d.to, d.subject, d.body, d.sentAt, d.layout ?? 'din5008', d.paper ? JSON.stringify(d.paper) : null]);
+    await this.db.execute('INSERT OR REPLACE INTO drafts (id, letter_id, way, recipient, subject, body, sent_at, layout, paper, sender) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [d.id, d.letterId, d.way, d.to, d.subject, d.body, d.sentAt, d.layout ?? 'din5008', d.paper ? JSON.stringify(d.paper) : null, d.sender ? JSON.stringify(d.sender) : null]);
   }
 
   /** Returns the send log, newest first. */
   async listSentDrafts(): Promise<SentDraft[]> {
     const rows = await this.db.query<DraftRow>('SELECT * FROM drafts ORDER BY sent_at DESC');
-    return rows.map((r) => ({ id: r.id, letterId: r.letter_id, way: r.way, to: r.recipient, subject: r.subject, body: r.body, sentAt: r.sent_at, layout: r.layout ?? 'din5008', ...(r.paper ? { paper: JSON.parse(r.paper) as PaperFormat } : {}) }));
+    return rows.map((r) => ({ id: r.id, letterId: r.letter_id, way: r.way, to: r.recipient, subject: r.subject, body: r.body, sentAt: r.sent_at, layout: r.layout ?? 'din5008', ...(r.paper ? { paper: JSON.parse(r.paper) as PaperFormat } : {}), ...(r.sender ? { sender: JSON.parse(r.sender) as SentSender } : {}) }));
   }
 
   /** Runs several writes as one: all happen or none. */

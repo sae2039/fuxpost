@@ -50,3 +50,15 @@ export const pickSyncFolder = async (initialUri: string = FIXED_FOLDER_URI): Pro
     return null;
   }
 };
+
+/**
+ * Lets the user pick a folder for one save (PDF or backup file) on Android and iOS; nothing is remembered. Closing the dialog gives null, any other failure an error.
+ */
+export const pickSaveFolder = async (): Promise<string | null> => {
+  try {
+    return (await Directory.pickDirectoryAsync()).uri;
+  } catch (e) {
+    if (/cancel|abort|dismiss/i.test(String(e))) return null;
+    throw new UserError('toast.saveFailed');
+  }
+};

@@ -7,7 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import type { ScannerPort, DocumentPickerPort, OcrPort } from '../ports';
 import { estimateOcrConfidence } from '../../domain/ocrQuality';
 import { File } from 'expo-file-system';
-import { pickSyncFolder } from './safAccess';
+import { pickSaveFolder, pickSyncFolder } from './safAccess';
 import { grantPublicMirror, hasPublicMirror, publicMirrorSupported } from './publicMirror';
 
 const MAX_PAGES = 20;
@@ -37,6 +37,8 @@ export const expoDocumentPicker: DocumentPickerPort = {
     if (res.canceled || !res.assets[0]) return null;
     return new File(res.assets[0].uri).bytes();
   },
+  /** Lets the user pick a folder for one save; keeps no permission. */
+  pickSaveFolder: () => pickSaveFolder(),
   /** Lets the user pick the sync folder (Android). */
   pickBackupFolder: () => pickSyncFolder(),
   /** True on Android, where the public backup folder works. */

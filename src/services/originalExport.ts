@@ -1,6 +1,7 @@
-/** @file originalExport.ts — The scanned original as one PDF (page images only, no OCR text) to share or to save in a folder (K1, K2, A1). */
+/** @file originalExport.ts — The scanned original as one PDF (page images only, no OCR text) to print, share or save in a folder (K1, K2, K3, A1). */
 import type { ServiceDeps } from './deps';
 import { requireLetter } from './deps';
+import { UserError } from '../domain/userError';
 import { DEFAULT_PAPER, pageSizeCss, paperMm } from '../domain/paper';
 
 /**
@@ -14,14 +15,17 @@ const toBase64 = (bytes: Uint8Array): string => {
 };
 
 /**
- * Builds a temporary PDF with one scanned page per sheet; the caller deletes it.
+ * HTML with one sheet per scanned page in letter order. A letter without pages or a page that cannot be read gives an error, never a PDF with fewer pages.
  * @param deps Services. @param letterId Letter.
  */
-export const buildOriginalPdf = async (deps: ServiceDeps, letterId: string): Promise<string> => {
+const buildOriginalHtml = async (deps: ServiceDeps, letterId: string): Promise<string> => {
   const pages = await deps.repo.listPages(letterId);
+  if (pages.length === 0) throw new UserError('error.noPages');
   const images: string[] = [];
   for (const p of pages) {
-    images.push(`<div class="sheet"><img src="data:image/jpeg;base64,${toBase64(await deps.files.read(p.imagePath))}"/></div>`);
+    const bytes = await deps.files.read(p.imagePath).catch(() => null);
+    if (!bytes || bytes.length === 0) throw new UserError('error.pageUnreadable');
+    images.push(`<div class="sheet"><img src="data:image/jpeg;base64,${toBase64(bytes)}"/></div>`);
   }
   const { width, height } = paperMm(DEFAULT_PAPER);
   const css = `@page { size: ${pageSizeCss(DEFAULT_PAPER)}; margin: 0; }
@@ -29,9 +33,22 @@ body { margin: 0; }
 .sheet { width: ${width}mm; height: ${height}mm; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .sheet:not(:last-child) { page-break-after: always; break-after: page; }
 img { max-width: 100%; max-height: 100%; object-fit: contain; }`;
-  const html = `<html><head><style>${css}</style></head><body>${images.join('')}</body></html>`;
-  return deps.output.htmlToPdf(html, DEFAULT_PAPER);
+  return `<html><head><style>${css}</style></head><body>${images.join('')}</body></html>`;
 };
+
+/**
+ * Builds a temporary PDF with one scanned page per sheet; the caller deletes it.
+ * @param deps Services. @param letterId Letter.
+ */
+export const buildOriginalPdf = async (deps: ServiceDeps, letterId: string): Promise<string> =>
+  deps.output.htmlToPdf(await buildOriginalHtml(deps, letterId), DEFAULT_PAPER);
+
+/**
+ * Opens the print dialog with all scanned pages (no OCR text).
+ * @param deps Services. @param letterId Letter.
+ */
+export const printOriginal = async (deps: ServiceDeps, letterId: string): Promise<void> =>
+  deps.output.printHtml(await buildOriginalHtml(deps, letterId), DEFAULT_PAPER);
 
 /**
  * Opens the share sheet with the original; the temporary PDF is deleted afterwards, also on failure.
