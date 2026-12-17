@@ -72,3 +72,27 @@ describe('composeMirror', () => {
     expect(new TextDecoder().decode((await composeMirror(a, b).read('snapshot.fxb'))!)).toBe('privat');
   });
 });
+
+describe('composeMirror.copyToSecondary (A13)', () => {
+  it('kopiert_den_ganzen_privaten_bestand_und_restore_aus_dem_oeffentlichen_ordner_allein_geht', async () => {
+    const a = new FakeMirror(); const b = new FakeMirror();
+    await a.write('snapshot.fxb', bytes('s'));
+    await a.write('page-p1.fxb', bytes('p'));
+    await composeMirror(a, b).copyToSecondary?.();
+    expect([...b.files.keys()].sort()).toEqual(['page-p1.fxb', 'snapshot.fxb']);
+    a.files.clear();
+    const alone = composeMirror(a, b);
+    expect(await alone.read('page-p1.fxb')).toEqual(bytes('p'));
+  });
+  it('zugriff_entzogen_meldet_publicFolderDenied', async () => {
+    const a = new FakeMirror();
+    await a.write('snapshot.fxb', bytes('s'));
+    await expect(composeMirror(a, brokenMirror()).copyToSecondary?.()).rejects.toMatchObject({ key: 'error.publicFolderDenied' });
+  });
+  it('unvollstaendige_kopie_meldet_backupIncomplete', async () => {
+    const a = new FakeMirror(); const b = new FakeMirror();
+    await a.write('snapshot.fxb', bytes('s'));
+    b.write = async () => undefined;
+    await expect(composeMirror(a, b).copyToSecondary?.()).rejects.toMatchObject({ key: 'error.backupIncomplete' });
+  });
+});

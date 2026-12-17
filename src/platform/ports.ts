@@ -12,8 +12,8 @@ export type ScannerPort = { scan(): Promise<string[]> };
 export type DocumentPickerPort = {
   pickPdf(): Promise<string[] | null>;
   pickImage(): Promise<string[] | null>;
-  /** Picks an exported backup file (.fxb) and returns its bytes, or null when cancelled. */
-  pickBackupFile(): Promise<Uint8Array | null>;
+  /** Picks an exported backup file (.fxb) and returns its name and bytes, or null when cancelled. */
+  pickBackupFile(): Promise<{ name: string; bytes: Uint8Array } | null>;
   /** Lets the user pick a folder for one save (PDF or backup file) without keeping any permission; null when cancelled. */
   pickSaveFolder(): Promise<string | null>;
   /** Lets the user pick a sync folder once (Android); returns its persistent URI, or null when cancelled. */
@@ -45,7 +45,12 @@ export type DocumentOutputPort = {
   printHtml(html: string, paper: PaperFormat): Promise<void>;
   /** Renders the HTML to a PDF page of the given paper. */
   htmlToPdf(html: string, paper: PaperFormat): Promise<string>;
-  share(path: string): Promise<void>;
+  /** Opens the share sheet for a file; the type defaults to PDF. */
+  share(path: string, mime?: string): Promise<void>;
+  /** Names of the files in a folder the user picked. */
+  listFolder(dirUri: string): Promise<string[]>;
+  /** Copies any file into a folder the user picked under the given name (the folder keeps existing files). */
+  saveFile(dirUri: string, name: string, path: string, mime: string): Promise<void>;
   /** Copies a PDF file into a folder the user picked (Android folder access) under the given name. */
   savePdf(dirUri: string, name: string, pdfPath: string): Promise<void>;
   /** Puts text on the clipboard. */
@@ -149,6 +154,8 @@ export type MirrorPort = {
   clear(): Promise<void>;
   /** Last change of a file in milliseconds since epoch, or null when unknown; lets two mirrors tell which copy is newer. */
   modifiedAt?(name: string): Promise<number | null>;
+  /** Copies every file of the private folder into the public folder and checks the copy; only the combined mirror has it. */
+  copyToSecondary?(): Promise<void>;
 };
 
 /** Hashing and random values. */

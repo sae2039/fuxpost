@@ -80,7 +80,27 @@ type Snapshot = {
 export type RestoreStage = 'files' | 'database';
 
 /** Outcome of one backup run. */
-export type BackupResult = 'done' | 'off' | 'offline' | 'failed';
+export type BackupResult = 'done' | 'off' | 'offline' | 'failed' | 'busy';
+
+/** True while a backup, restore or target check runs; they never run side by side. */
+let lockHeld = false;
+/** Callers waiting for the lock, in order. */
+const lockQueue: (() => void)[] = [];
+
+/**
+ * Runs one backup action alone: setup, restore, import and target checks wait for each other; an automatic run does not wait (see runBackup). The lock is freed after an error as well.
+ * @param action What to run.
+ */
+export const withBackupLock = async <T>(action: () => Promise<T>): Promise<T> => {
+  if (lockHeld) await new Promise<void>((resolve) => { lockQueue.push(resolve); });
+  else lockHeld = true;
+  try {
+    return await action();
+  } finally {
+    const next = lockQueue.shift();
+    if (next) next(); else lockHeld = false;
+  }
+};
 
 /** Thrown when the cloud holds no Fuxpost backup. */
 export class NoBackupFound extends UserError {
@@ -155,17 +175,17 @@ const configOf = async (deps: ServiceDeps, b: BackupState): Promise<ProviderConf
  * True when the chosen cloud already holds a Fuxpost backup (signs in first).
  * @param deps Services. @param config Provider and target.
  */
-export const cloudHasBackup = async (deps: ServiceDeps, config: ProviderConfig): Promise<boolean> => {
+export const cloudHasBackup = (deps: ServiceDeps, config: ProviderConfig): Promise<boolean> => withBackupLock(async () => {
   selectProvider(deps, config);
   await deps.cloud.signIn();
   return (await deps.cloud.list()).includes(SNAPSHOT_FILE);
-};
+});
 
 /**
  * Switches the automatic backup on: new salt, key from the password, first run. The pages of an older key stay in the cloud until the new set is complete, so a failed run never costs the last backup.
  * @param deps Services. @param config Provider and target (WebDAV password only here). @param password Backup PIN (four digits). @param onProgress Progress of the first run.
  */
-export const setupBackup = async (deps: ServiceDeps, config: ProviderConfig, password: string, onProgress?: ReportProgress): Promise<BackupResult> => {
+export const setupBackup = (deps: ServiceDeps, config: ProviderConfig, password: string, onProgress?: ReportProgress): Promise<BackupResult> => withBackupLock(async () => {
   const invalid = validateBackupPin(password);
   if (invalid) throw new UserError(invalid);
   selectProvider(deps, config);
@@ -177,8 +197,8 @@ export const setupBackup = async (deps: ServiceDeps, config: ProviderConfig, pas
     enabled: true, provider: config.provider, account, salt: bytesToHex(salt), folderUri: config.folderUri ?? null,
     webdavUrl: config.webdavUrl ?? null, webdavUser: config.webdavUser ?? null, lastBackupAt: null, lastError: null,
   });
-  return runBackup(deps, onProgress);
-};
+  return runBackupUnlocked(deps, onProgress);
+});
 
 /**
  * Encrypts one page image; null when the image is gone locally.
@@ -245,6 +265,15 @@ const obsoleteFiles = (existing: string[], kept: Set<string>, pages: Page[]): st
  * @param deps Services. @param onProgress Progress callback (the page images count 0 to 80, the data 90, the end 100).
  */
 export const runBackup = async (deps: ServiceDeps, onProgress?: ReportProgress): Promise<BackupResult> => {
+  if (lockHeld) return 'busy';
+  return withBackupLock(() => runBackupUnlocked(deps, onProgress));
+};
+
+/**
+ * The backup run itself; the caller holds the lock.
+ * @param deps Services. @param onProgress Progress callback.
+ */
+const runBackupUnlocked = async (deps: ServiceDeps, onProgress?: ReportProgress): Promise<BackupResult> => {
   const key = await deps.backupKey.get();
   const settings = await deps.repo.getSettings();
   const state = settings.backup;
@@ -261,7 +290,8 @@ export const runBackup = async (deps: ServiceDeps, onProgress?: ReportProgress):
     await saveBackupState(deps, { lastError: storedFailure(e, 'toast.backupFailed') });
     return 'failed';
   }
-  if (!(await deps.network.isOnline())) return 'offline';
+  // A folder on the phone needs no network; the other targets do.
+  if (state.provider !== 'folder' && !(await deps.network.isOnline())) return 'offline';
   try {
     selectProvider(deps, await configOf(deps, state));
     const existingNames = await deps.cloud.list();
@@ -470,7 +500,7 @@ const saveSignedIn = async (deps: ServiceDeps): Promise<void> => {
  * Restores the backup from the chosen cloud on this phone and keeps backing up there with the same password.
  * @param deps Services. @param config Provider and target. @param password Backup password. @param onStage Stage callback. @param onProgress Progress callback.
  */
-export const restoreBackup = async (deps: ServiceDeps, config: ProviderConfig, password: string, onStage?: (stage: RestoreStage) => void, onProgress?: ReportProgress): Promise<{ letters: number }> => {
+export const restoreBackup = (deps: ServiceDeps, config: ProviderConfig, password: string, onStage?: (stage: RestoreStage) => void, onProgress?: ReportProgress): Promise<{ letters: number }> => withBackupLock(async () => {
   selectProvider(deps, config);
   const account = await deps.cloud.signIn();
   const result = await restoreFrom(deps, deps.cloud, password, (snap, salt) => ({
@@ -480,14 +510,14 @@ export const restoreBackup = async (deps: ServiceDeps, config: ProviderConfig, p
   await deps.backupKey.set(result.key);
   if (config.provider === 'webdav' && config.webdavPassword) await deps.backupCredentials.setWebDavPassword(config.webdavPassword);
   return { letters: result.letters };
-};
+});
 
 /**
  * Exports everything as one portable encrypted file (own salt and key from the password; not wrapped in the device key, so another phone opens it with the PIN alone). A page image that cannot be read stops the export.
- * @param deps Services. @param password PIN that protects the file (four digits). @param onProgress Progress callback; the export stops at 90, the delivery to the target finishes it.
+ * @param deps Services. @param password PIN that protects the file (four digits). @param onProgress Progress callback; the export stops at 90, the delivery to the target finishes it. @param taken File names already in the target folder; the new name differs from all of them.
  * @returns Path of the file and its name.
  */
-export const exportBackup = async (deps: ServiceDeps, password: string, onProgress?: ReportProgress): Promise<{ path: string; name: string }> => {
+export const exportBackup = async (deps: ServiceDeps, password: string, onProgress?: ReportProgress, taken: string[] = []): Promise<{ path: string; name: string }> => {
   const invalid = validateBackupPin(password);
   if (invalid) throw new UserError(invalid);
   const salt = deps.crypto.randomBytes(SALT_LENGTH);
@@ -503,7 +533,7 @@ export const exportBackup = async (deps: ServiceDeps, password: string, onProgre
   }
   files.push({ name: SNAPSHOT_FILE, data: seal(deps, keys, utf8ToBytes(JSON.stringify(snapshot))) });
   onProgress?.({ percent: DATA_DONE, step: 'data' });
-  const name = exportFileName(deps.clock.now(), []);
+  const name = exportFileName(deps.clock.now(), taken);
   return { path: await deps.files.writeRaw(name, packBundle(files)), name };
 };
 
@@ -511,11 +541,11 @@ export const exportBackup = async (deps: ServiceDeps, password: string, onProgre
  * Restores from an exported file; the automatic backup stays off on this phone until the user switches it on.
  * @param deps Services. @param bytes Content of the exported file. @param password Password of the file. @param onStage Stage callback. @param onProgress Progress callback.
  */
-export const importBackup = async (deps: ServiceDeps, bytes: Uint8Array, password: string, onStage?: (stage: RestoreStage) => void, onProgress?: ReportProgress): Promise<{ letters: number }> => {
+export const importBackup = (deps: ServiceDeps, bytes: Uint8Array, password: string, onStage?: (stage: RestoreStage) => void, onProgress?: ReportProgress): Promise<{ letters: number }> => withBackupLock(async () => {
   const files = new Map(unpackBundle(bytes).map((f) => [f.name, f.data]));
   const { letters } = await restoreFrom(deps, { download: async (name) => files.get(name) ?? null }, password, () => ({ ...DEFAULT_SETTINGS.backup }), onStage, onProgress);
   return { letters };
-};
+});
 
 /**
  * Switches the automatic backup off on this phone; the copy in Google Drive stays.
@@ -531,10 +561,10 @@ export const disableBackup = async (deps: ServiceDeps): Promise<void> => {
  * Restores from the local mirror after a reinstall (backup PIN); the cloud backup settings of the snapshot stay off until the user signs in.
  * @param deps Services. @param pin Backup PIN. @param onStage Stage callback. @param onProgress Progress callback.
  */
-export const restoreFromMirror = async (deps: ServiceDeps, pin: string, onStage?: (stage: RestoreStage) => void, onProgress?: ReportProgress): Promise<{ letters: number }> => {
+export const restoreFromMirror = (deps: ServiceDeps, pin: string, onStage?: (stage: RestoreStage) => void, onProgress?: ReportProgress): Promise<{ letters: number }> => withBackupLock(async () => {
   const { letters } = await restoreFrom(deps, { download: (name) => deps.mirror.read(name) }, pin, () => ({ ...DEFAULT_SETTINGS.backup }), onStage, onProgress);
   return { letters };
-};
+});
 
 /**
  * Deletes the files of the Fuxpost backup in the cloud (used when the account is deleted): the snapshot, the tagged page files and the untagged page files of known pages. Other files stay.

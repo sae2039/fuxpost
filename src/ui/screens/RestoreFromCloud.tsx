@@ -1,5 +1,5 @@
 /** @file RestoreFromCloud.tsx — Restore a backup on a new phone: pick where it is (Google Drive, sync folder, WebDAV, exported file), enter the backup PIN, replace the local data. */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useApp, useDeps } from '../../state/AppContext';
 import type { ProviderConfig } from '../../platform/ports';
@@ -8,6 +8,10 @@ import { Button } from '../components/Button';
 import { Chip } from '../components/Chip';
 import { PinFields } from '../components/PinFields';
 import { WebDavFields, type WebDavForm } from '../components/WebDavFields';
+import { UserError } from '../../domain/userError';
+import { isBackupFileName } from '../../domain/backupName';
+import { unpackBundle } from '../../domain/backupBundle';
+import { hasLocalMirror } from '../../services/mirrorService';
 import { useErrorText, useT } from '../i18n';
 import { ArchiveSearchScreen } from './ArchiveSearchScreen';
 import { ForgotPinFlow } from './ForgotPinFlow';
@@ -16,6 +20,15 @@ import { ForgotPinFlow } from './ForgotPinFlow';
 export type RestoreKind = 'google' | 'folder' | 'webdav' | 'file' | 'local';
 
 const KINDS: Exclude<RestoreKind, 'local'>[] = ['google', 'folder', 'webdav', 'file'];
+
+/**
+ * Lets only a Fuxpost backup file through: the name ends in .fxb and the content is a backup bundle.
+ * @param file Name and bytes the user picked.
+ */
+const checkBackupFile = (file: { name: string; bytes: Uint8Array }): void => {
+  if (!isBackupFileName(file.name)) throw new UserError('backup.bundleInvalid');
+  unpackBundle(file.bytes);
+};
 
 const PROVIDER_OF: Record<RestoreKind, ProviderConfig['provider']> = { google: 'google', folder: 'folder', webdav: 'webdav', file: 'google', local: 'google' };
 
@@ -61,13 +74,16 @@ const TargetCard = ({ kind, folderChosen, fileChosen, dav, onDav, onPickFolder, 
 const useRestoreForm = (initial: RestoreKind) => {
   const t = useT();
   const errorText = useErrorText();
-  const { picker } = useDeps();
+  const deps = useDeps();
+  const { picker } = deps;
   const restoreFromCloud = useApp((s) => s.restoreFromCloud);
   const restoreFromFile = useApp((s) => s.restoreFromFile);
   const restoreFromMirror = useApp((s) => s.restoreFromMirror);
   const [kind, setKind] = useState<RestoreKind>(initial);
   const [folderUri, setFolderUri] = useState<string | null>(null);
   const [file, setFile] = useState<Uint8Array | null>(null);
+  const [localCopy, setLocalCopy] = useState(false);
+  useEffect(() => { void hasLocalMirror(deps).then(setLocalCopy).catch(() => setLocalCopy(false)); }, [deps]);
   const [dav, setDav] = useState<WebDavForm>({ url: '', user: '', password: '' });
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -99,7 +115,15 @@ const useRestoreForm = (initial: RestoreKind) => {
     folderChosen: Boolean(folderUri), fileChosen: Boolean(file),
     choose: (k: RestoreKind) => { setKind(k); setError(null); },
     pickFolder: () => void attempt(async () => setFolderUri(await picker.pickBackupFolder())),
-    pickFile: () => void attempt(async () => setFile(await picker.pickBackupFile())),
+    pickFile: () => void attempt(async () => {
+      // A rejected file also drops the one chosen before, so an old choice is never restored by mistake.
+      setFile(null);
+      const picked = await picker.pickBackupFile();
+      if (!picked) return;
+      checkBackupFile(picked);
+      setFile(picked.bytes);
+    }),
+    localCopy,
   };
 };
 
@@ -112,11 +136,14 @@ export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial
   const f = useRestoreForm(initial);
   const hasLocalData = useApp((s) => s.settings.onboardingDone);
   const [forgot, setForgot] = useState(false);
+  // Without Internet the file and the copy on this phone still work, so both are offered next to the clouds.
+  const kinds: RestoreKind[] = f.localCopy && f.kind !== 'local' ? [...KINDS, 'local'] : KINDS;
+  const cloudKind = f.kind === 'google' || f.kind === 'folder' || f.kind === 'webdav';
   if (f.busy) return <ArchiveSearchScreen />;
   if (forgot) {
     return (
       <Screen testID="screen-restore" title={t('forgot.link')} onBack={() => setForgot(false)} fuxi="help">
-        <ForgotPinFlow hasLocalData={hasLocalData} onDone={onBack} />
+        <ForgotPinFlow hasLocalData={hasLocalData} onDone={onBack} target={t(`restore.${f.kind}`)} />
       </Screen>
     );
   }
@@ -125,14 +152,14 @@ export const RestoreFromCloud = ({ initial = 'google', hint, onBack }: { initial
       <BodyText muted>{hint ?? t('restore.hintCloud')}</BodyText>
       {f.kind === 'local' ? null : (
         <View style={styles.chips}>
-          {KINDS.map((k) => <Chip key={k} label={t(`restore.${k}`)} selected={f.kind === k} onPress={() => f.choose(k)} />)}
+          {kinds.map((k) => <Chip key={k} label={t(`restore.${k}`)} selected={f.kind === k} onPress={() => f.choose(k)} />)}
         </View>
       )}
       <TargetCard kind={f.kind} folderChosen={f.folderChosen} fileChosen={f.fileChosen} dav={f.dav} onDav={f.setDav} onPickFolder={f.pickFolder} onPickFile={f.pickFile} />
       <PinFields pin={f.password} repeat="" onPin={f.setPassword} onRepeat={() => undefined} repeatRequired={false} />
       {f.error ? <ErrorText>{f.error}</ErrorText> : null}
       <Button label={t('restore.button')} icon="download" disabled={!f.password} onPress={() => void f.submit()} />
-      <Button label={t('forgot.link')} variant="ghost" onPress={() => setForgot(true)} />
+      {cloudKind ? <Button label={t('forgot.link')} variant="ghost" onPress={() => setForgot(true)} /> : null}
     </Screen>
   );
 };

@@ -20,3 +20,11 @@ export const syncMirror = async (deps: ServiceDeps, files: { name: string; data:
  * @param deps Services.
  */
 export const hasLocalMirror = async (deps: ServiceDeps): Promise<boolean> => (await deps.mirror.list()).includes(SNAPSHOT_FILE);
+
+/**
+ * Copies the whole local backup into the public backup folder after the user granted it, so a restore works from that folder alone.
+ * @param deps Services.
+ */
+export const copyMirrorToPublicFolder = async (deps: ServiceDeps): Promise<void> => {
+  await deps.mirror.copyToSecondary?.();
+};

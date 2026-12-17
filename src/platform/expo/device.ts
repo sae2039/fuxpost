@@ -66,8 +66,17 @@ export const expoDocumentOutput: DocumentOutputPort = {
     return (await Print.printToFileAsync({ html, ...paperPoints(paper) })).uri;
   },
   /** Opens the share sheet for a PDF. */
-  async share(path) {
-    await Sharing.shareAsync(path, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
+  async share(path, mime = 'application/pdf') {
+    await Sharing.shareAsync(path, mime === 'application/pdf' ? { mimeType: mime, UTI: 'com.adobe.pdf' } : { mimeType: mime, UTI: 'public.data' });
+  },
+  /** Names of the files in the folder. */
+  async listFolder(dirUri) {
+    return new Directory(dirUri).list().filter((e): e is File => e instanceof File).map((f) => f.name);
+  },
+  /** Copies a file into the folder the user picked. */
+  async saveFile(dirUri, name, path, mime) {
+    const target = new Directory(dirUri).createFile(name, mime);
+    await target.write(await new File(path).bytes());
   },
   /** Writes the PDF as a new file into the folder the user picked. */
   async savePdf(dirUri, name, pdfPath) {

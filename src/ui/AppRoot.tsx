@@ -16,6 +16,7 @@ import { SetupAssistant } from './screens/SetupAssistant';
 import { LockScreen } from './screens/LockScreen';
 import { SheetHost } from './sheets/SheetHost';
 import { Toast } from './components/Toast';
+import { ProgressDialog } from './components/ProgressDialog';
 import { useTheme } from './theme/useTheme';
 
 /** How often the app checks the idle time while it is in the foreground. */
@@ -107,6 +108,7 @@ export const AppRoot = ({ deps, backupDelayMs }: { deps: AppDeps; backupDelayMs?
       <SafeAreaProvider initialMetrics={initialWindowMetrics ?? FALLBACK_METRICS}>
         <View style={{ flex: 1 }} onStartShouldSetResponderCapture={() => { store.getState().touch(); return false; }}>
           <Gate navRef={navRef} />
+          <ProgressDialog />
         </View>
       </SafeAreaProvider>
     </AppProvider>
