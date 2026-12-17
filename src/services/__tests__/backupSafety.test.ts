@@ -283,3 +283,74 @@ describe('PIN-Wechsel und fremde Dateien', () => {
     expect([...deps.cloud.files.keys()].sort()).toEqual(['notizen.txt', 'page-fremd.fxb']);
   });
 });
+
+describe('review: ownership, atomic restore, unreadable page on key change', () => {
+  it('own_files_only_by_record: a look-alike foreign file survives clean-up, key change and delete', async () => {
+    const deps = await plainPhone();
+    const fremd = new Uint8Array([1]);
+    deps.cloud.files.set('page-urlaub.2026.fxb', fremd);
+    deps.mirror.files.set('page-urlaub.2026.fxb', fremd);
+    await setupBackup(deps, GOOGLE, PASSWORD);
+    expect(await setupBackup(deps, GOOGLE, '5678')).toBe('done');
+    await deps.repo.deleteLetter('l1');
+    await runBackup(deps);
+    expect(deps.cloud.files.get('page-urlaub.2026.fxb')).toEqual(fremd);
+    expect(deps.mirror.files.get('page-urlaub.2026.fxb')).toEqual(fremd);
+    expect([...deps.cloud.files.keys()].filter((n) => n.startsWith('page-') && n !== 'page-urlaub.2026.fxb')).toEqual([]);
+    await deleteCloudBackup(deps);
+    expect([...deps.cloud.files.keys()]).toEqual(['page-urlaub.2026.fxb']);
+  });
+  it('delete_on_a_new_phone_with_confirmed_target_keeps_foreign_files', async () => {
+    const old = await plainPhone();
+    await setupBackup(old, GOOGLE, PASSWORD);
+    const uuidPage = 'page-123e4567-e89b-12d3-a456-426614174000.abcd.fxb';
+    old.cloud.files.set(uuidPage, new Uint8Array([2]));
+    old.cloud.files.set('page-urlaub.2026.fxb', new Uint8Array([1]));
+    const fresh = await createServiceTestDeps();
+    fresh.cloud.files = old.cloud.files;
+    await deleteCloudBackup(fresh, GOOGLE);
+    expect([...fresh.cloud.files.keys()].filter((n) => n !== 'snapshot.fxb').sort()).toEqual(expect.arrayContaining(['page-urlaub.2026.fxb']));
+    expect(fresh.cloud.files.has(uuidPage)).toBe(false);
+    expect(fresh.cloud.files.has('snapshot.fxb')).toBe(false);
+  });
+  it('restore_is_atomic: when writing fails and even putting back fails, the old data is still there', async () => {
+    const old = await plainPhone();
+    const bytes = await exportBytes(old);
+    const phone = await createServiceTestDeps();
+    await phone.repo.saveSender(makeSender({ id: 'sOld' }));
+    await phone.repo.saveLetter(makeLetter({ id: 'lOld', senderId: 'sOld' }));
+    phone.repo.saveLetter = async () => { throw new Error('Platte voll'); };
+    await expect(importBackup(phone, bytes, PASSWORD)).rejects.toThrow();
+    expect((await phone.repo.listLetters()).map((l) => l.id)).toEqual(['lOld']);
+  });
+  it('cloud_restore_failure_after_the_data_step_keeps_the_old_phone', async () => {
+    const old = await plainPhone();
+    await setupBackup(old, GOOGLE, PASSWORD);
+    const phone = await createServiceTestDeps();
+    await phone.repo.saveSender(makeSender({ id: 'sOld' }));
+    await phone.repo.saveLetter(makeLetter({ id: 'lOld', senderId: 'sOld' }));
+    const pageBefore = await phone.files.write('old.jpg', PAGE_BYTES);
+    await phone.repo.savePage({ id: 'pOld', letterId: 'lOld', number: 1, imagePath: pageBefore, ocrConfidence: 1 });
+    phone.cloud.files = old.cloud.files;
+    phone.backupKey.set = async () => { throw new Error('Schlüsselspeicher gesperrt'); };
+    await expect(restoreBackup(phone, GOOGLE, PASSWORD)).rejects.toThrow();
+    expect((await phone.repo.listLetters()).map((l) => l.id)).toEqual(['lOld']);
+    expect(await phone.files.read(pageBefore)).toEqual(PAGE_BYTES);
+  });
+  it('pin_change_with_unreadable_local_page_keeps_the_old_generation', async () => {
+    const deps = await plainPhone();
+    const path = (await deps.repo.listPages('l1'))[0].imagePath;
+    await setupBackup(deps, GOOGLE, PASSWORD);
+    const read = deps.files.read.bind(deps.files);
+    deps.files.read = async (p: string) => { if (p === path) throw new Error('weg'); return read(p); };
+    expect(await setupBackup(deps, GOOGLE, '5678')).toBe('failed');
+    const phone = await createServiceTestDeps();
+    phone.cloud.files = deps.cloud.files;
+    await restoreBackup(phone, GOOGLE, PASSWORD);
+    expect(await phone.files.read((await phone.repo.listPages('l1'))[0].imagePath)).toEqual(PAGE_BYTES);
+    const fromMirror = await createServiceTestDeps();
+    fromMirror.mirror.files = new Map(deps.mirror.files);
+    await restoreFromMirror(fromMirror, PASSWORD);
+    expect(await fromMirror.repo.listPages('l1')).toHaveLength(1);
+  });
+});

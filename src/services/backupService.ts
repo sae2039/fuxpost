@@ -11,19 +11,17 @@ import { storedFailure } from '../domain/eventText';
 import { translate } from '../i18n/translate';
 import { resolveLanguage } from '../i18n/languages';
 import { packBundle, unpackBundle } from '../domain/backupBundle';
-import { exportFileName } from '../domain/backupName';
+import { exportFileName, isOwnBackupFile } from '../domain/backupName';
 import type { ProviderConfig } from '../platform/ports';
 import { calcDueDate } from '../domain/dueDate';
 import { pushText } from '../domain/reminders';
-import { wipeEverything } from './dataReset';
-import { PAGE_PREFIX, SNAPSHOT_FILE, syncMirror } from './mirrorService';
+import { clearDeviceKeys } from './dataReset';
+import { PAGE_PREFIX, SNAPSHOT_FILE, syncMirror, type NameSet } from './mirrorService';
 import type { ServiceDeps } from './deps';
 import { AI_PROVIDERS, type AiConnection } from '../domain/aiConnection';
 
 const NONCE_LENGTH = 12;
 const NOTIFICATION_TITLE = 'Fuxpost';
-/** Page files carry a key tag: page-<id>.<first two salt bytes in hex>.fxb (older backups: page-<id>.fxb). */
-const TAGGED_PAGE_FILE = /^page-.+\.[0-9a-f]{4}\.fxb$/;
 /** Share of the progress bar that the page images take; the rest is data and finish. */
 const PAGES_SHARE = 80;
 const DATA_DONE = 90;
@@ -213,7 +211,7 @@ const sealPage = async (deps: ServiceDeps, keys: KeySet, page: Page): Promise<Ui
  * Writes the local mirror (snapshot and new page images) and returns the sealed snapshot. A page whose image is gone is left out of the snapshot, so the snapshot never points at a missing file.
  * @param deps Services. @param keys Key and salt. @param snapshot Current snapshot; its page list is reduced to the pages that are in the mirror.
  */
-const writeLocalMirror = async (deps: ServiceDeps, keys: KeySet, snapshot: Snapshot): Promise<Uint8Array> => {
+const writeLocalMirror = async (deps: ServiceDeps, keys: KeySet, snapshot: Snapshot, owned: NameSet): Promise<Uint8Array> => {
   const inMirror = new Set(await deps.mirror.list());
   const files: { name: string; data: Uint8Array }[] = [];
   const present: Page[] = [];
@@ -221,14 +219,18 @@ const writeLocalMirror = async (deps: ServiceDeps, keys: KeySet, snapshot: Snaps
     const name = pageFile(p.id, keys.salt);
     if (inMirror.has(name)) { present.push(p); continue; }
     const sealed = await sealPage(deps, keys, p);
-    if (!sealed) continue;
+    if (!sealed) {
+      // A copy of this page from an older key still exists: dropping the page now would lose it for good, so the run stops and the old generation stays.
+      if ([...inMirror].some((n) => n === legacyPageFile(p.id) || (n.startsWith(`${PAGE_PREFIX}${p.id}.`) && n.endsWith('.fxb')))) throw new UserError('error.backupIncomplete');
+      continue;
+    }
     files.push({ name, data: sealed });
     present.push(p);
   }
   snapshot.pages = present;
   const snapshotBlob = seal(deps, keys, utf8ToBytes(JSON.stringify(snapshot)));
   files.push({ name: SNAPSHOT_FILE, data: snapshotBlob });
-  await syncMirror(deps, files, new Set(present.map((p) => pageFile(p.id, keys.salt))));
+  await syncMirror(deps, files, new Set(present.map((p) => pageFile(p.id, keys.salt))), owned);
   return snapshotBlob;
 };
 
@@ -253,11 +255,11 @@ const uploadNewPages = async (deps: ServiceDeps, keys: KeySet, pages: Page[], ex
 
 /**
  * Names in the cloud that belong to this backup but are not needed any more: tagged page files that are not kept, and untagged page files of pages that are now stored with a tag. Foreign files stay.
- * @param existing File names in the cloud. @param kept Names that must stay. @param pages Pages of the snapshot.
+ * @param existing File names in the cloud. @param kept Names that must stay. @param pages Pages of the snapshot. @param owned Page files this app wrote earlier (the record in the settings); nothing else is removed.
  */
-const obsoleteFiles = (existing: string[], kept: Set<string>, pages: Page[]): string[] => {
+const obsoleteFiles = (existing: string[], kept: Set<string>, pages: Page[], owned: NameSet): string[] => {
   const legacy = new Set(pages.map((p) => legacyPageFile(p.id)));
-  return existing.filter((name) => (TAGGED_PAGE_FILE.test(name) && !kept.has(name)) || legacy.has(name));
+  return existing.filter((name) => (owned.has(name) && !kept.has(name)) || legacy.has(name));
 };
 
 /**
@@ -281,11 +283,14 @@ const runBackupUnlocked = async (deps: ServiceDeps, onProgress?: ReportProgress)
   // An account that is signed out is not backed up until the user signs in again.
   if ((await deps.account.get()) && !settings.signedIn) return 'off';
   const keys: KeySet = { key, salt: hexToBytes(state.salt) };
+  const owned = new Set(state.pageFiles ?? []);
   let snapshot: Snapshot;
   let snapshotBlob: Uint8Array;
   try {
     snapshot = await buildSnapshot(deps);
-    snapshotBlob = await writeLocalMirror(deps, keys, snapshot);
+    snapshotBlob = await writeLocalMirror(deps, keys, snapshot, owned);
+    // The names are recorded as soon as they exist, so a run that stops half way still knows its own files.
+    await saveBackupState(deps, { pageFiles: [...new Set([...owned, ...snapshot.pages.map((p) => pageFile(p.id, keys.salt))])] });
   } catch (e) {
     await saveBackupState(deps, { lastError: storedFailure(e, 'toast.backupFailed') });
     return 'failed';
@@ -300,8 +305,8 @@ const runBackupUnlocked = async (deps: ServiceDeps, onProgress?: ReportProgress)
     onProgress?.({ percent: DATA_DONE, step: 'upload' });
     await deps.cloud.upload(SNAPSHOT_FILE, snapshotBlob);
     const kept = new Set(snapshot.pages.map((p) => pageFile(p.id, keys.salt)));
-    for (const name of obsoleteFiles(existingNames, kept, snapshot.pages)) await deps.cloud.remove(name);
-    await saveBackupState(deps, { lastBackupAt: snapshot.createdAt, lastError: null });
+    for (const name of obsoleteFiles(existingNames, kept, snapshot.pages, owned)) await deps.cloud.remove(name);
+    await saveBackupState(deps, { lastBackupAt: snapshot.createdAt, lastError: null, pageFiles: [...kept] });
     onProgress?.({ percent: ALL_DONE, step: 'finish' });
     return 'done';
   } catch (e) {
@@ -429,8 +434,7 @@ const captureLocalState = async (deps: ServiceDeps): Promise<LocalState> => ({
  * @param deps Services. @param before State before the restore.
  */
 const putBackLocalState = async (deps: ServiceDeps, before: LocalState): Promise<void> => {
-  await deps.repo.wipeAll();
-  await writeSnapshot(deps, before.snapshot, before.snapshot.pages, before.backup);
+  await deps.repo.replaceAll(() => writeSnapshot(deps, before.snapshot, before.snapshot.pages, before.backup));
   await deps.repo.saveSettings({ ...(await deps.repo.getSettings()), signedIn: before.snapshot.settings.signedIn });
   if (before.aiKey) await deps.aiKey.set(before.aiKey);
   if (before.backupKey) await deps.backupKey.set(before.backupKey);
@@ -444,7 +448,7 @@ const putBackLocalState = async (deps: ServiceDeps, before: LocalState): Promise
  * @param deps Services. @param source Cloud, mirror or bundle. @param password Backup PIN. @param backup New backup state for this phone.
  * @param onStage Told when the page images ('files') and then the data ('database') are restored. @param onProgress Progress callback.
  */
-const restoreFrom = async (deps: ServiceDeps, source: FileSource, password: string, backup: (snapshot: Snapshot, salt: Uint8Array) => BackupState, onStage?: (stage: RestoreStage) => void, onProgress?: ReportProgress): Promise<{ letters: number; key: Uint8Array }> => {
+const restoreFrom = async (deps: ServiceDeps, source: FileSource, password: string, backup: (snapshot: Snapshot, salt: Uint8Array) => BackupState, onStage?: (stage: RestoreStage) => void, onProgress?: ReportProgress, commit?: (key: Uint8Array) => Promise<void>): Promise<{ letters: number; key: Uint8Array }> => {
   const blob = await source.download(SNAPSHOT_FILE);
   if (!blob) throw new NoBackupFound();
   const salt = readBackupSalt(blob);
@@ -457,11 +461,14 @@ const restoreFrom = async (deps: ServiceDeps, source: FileSource, password: stri
   onProgress?.({ percent: DATA_DONE, step: 'data' });
   const before = await captureLocalState(deps);
   try {
-    await wipeEverything(deps, { keepFiles: true });
+    for (const r of await deps.repo.listAllReminders()) await deps.notifications.cancel(r.notificationId);
+    await clearDeviceKeys(deps);
     if (snap.aiKey) await deps.aiKey.set(snap.aiKey);
-    await writeSnapshot(deps, snap, pages, backup(snap, salt));
+    // All rows are replaced in one transaction: an abort at any moment leaves the old data.
+    await deps.repo.replaceAll(() => writeSnapshot(deps, snap, pages, backup(snap, salt)));
     await restoreAccount(deps, snap, password);
     await rescheduleReminders(deps, snap);
+    await commit?.(key);
   } catch (e) {
     await putBackLocalState(deps, before);
     for (const p of pages) await deps.files.delete(p.imagePath).catch(() => undefined);
@@ -506,9 +513,12 @@ export const restoreBackup = (deps: ServiceDeps, config: ProviderConfig, passwor
   const result = await restoreFrom(deps, deps.cloud, password, (snap, salt) => ({
     ...DEFAULT_SETTINGS.backup, enabled: true, provider: config.provider, account, salt: bytesToHex(salt), folderUri: config.folderUri ?? null,
     webdavUrl: config.webdavUrl ?? null, webdavUser: config.webdavUser ?? null, lastBackupAt: snap.createdAt,
-  }), onStage, onProgress);
-  await deps.backupKey.set(result.key);
-  if (config.provider === 'webdav' && config.webdavPassword) await deps.backupCredentials.setWebDavPassword(config.webdavPassword);
+    pageFiles: snap.pages.map((p) => pageFile(p.id, salt)),
+  }), onStage, onProgress, async (key) => {
+    // Key and password are saved before the old images are released, so a failure here still restores the old phone.
+    await deps.backupKey.set(key);
+    if (config.provider === 'webdav' && config.webdavPassword) await deps.backupCredentials.setWebDavPassword(config.webdavPassword);
+  });
   return { letters: result.letters };
 });
 
@@ -574,5 +584,6 @@ export const deleteCloudBackup = async (deps: ServiceDeps, config?: ProviderConf
   selectProvider(deps, config ?? await configOf(deps, (await deps.repo.getSettings()).backup));
   await deps.cloud.signIn();
   const legacy = new Set((await deps.repo.listAllPages()).map((p) => legacyPageFile(p.id)));
-  for (const name of await deps.cloud.list()) if (name === SNAPSHOT_FILE || TAGGED_PAGE_FILE.test(name) || legacy.has(name)) await deps.cloud.remove(name);
+  const recorded = new Set((await deps.repo.getSettings()).backup.pageFiles ?? []);
+  for (const name of await deps.cloud.list()) if (isOwnBackupFile(name) || recorded.has(name) || legacy.has(name)) await deps.cloud.remove(name);
 };

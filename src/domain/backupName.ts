@@ -35,3 +35,12 @@ export const folderLabel = (uri: string): string => {
  * @param name File name from the picker.
  */
 export const isBackupFileName = (name: string): boolean => /\.fxb$/i.test(name.trim());
+
+/** Page file of a backup with a real page id (a UUID): page-<uuid>.fxb or page-<uuid>.<4 hex>.fxb. */
+const UUID_PAGE_FILE = /^page-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.[0-9a-f]{4})?\.fxb$/;
+
+/**
+ * True when the name can only come from this app: the snapshot or a page file with a UUID. Used where no record of the own files exists (public folder, deleting a backup on a new phone); a file with another name is never touched.
+ * @param name File name.
+ */
+export const isOwnBackupFile = (name: string): boolean => name === 'snapshot.fxb' || UUID_PAGE_FILE.test(name);

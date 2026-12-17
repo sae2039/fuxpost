@@ -259,8 +259,19 @@ export class LetterRepository {
 
   /** Deletes every row of every table. */
   async wipeAll(): Promise<void> {
+    await this.db.transaction(() => this.deleteAllRows());
+  }
+
+  /** Replaces all data in one transaction: the rows are deleted and then written by fn; if fn fails, nothing changes. */
+  async replaceAll(fn: () => Promise<void>): Promise<void> {
     await this.db.transaction(async () => {
-      for (const table of ['letters', 'pages', 'senders', 'events', 'reminders', 'drafts', 'work_drafts', 'settings']) await this.db.execute(`DELETE FROM ${table}`);
+      await this.deleteAllRows();
+      await fn();
     });
+  }
+
+  /** Deletes the rows of every table (the caller holds the transaction). */
+  private async deleteAllRows(): Promise<void> {
+    for (const table of ['letters', 'pages', 'senders', 'events', 'reminders', 'drafts', 'work_drafts', 'settings']) await this.db.execute(`DELETE FROM ${table}`);
   }
 }

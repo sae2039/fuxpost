@@ -125,6 +125,8 @@ export type BackupState = {
   folderUri: string | null;
   webdavUrl: string | null;
   webdavUser: string | null;
+  /** Names of the page files this app wrote to the target and the local copy; only these are cleaned up later. */
+  pageFiles?: string[];
 };
 
 /** Pages of the setup assistant, in order; the stored one is where an interrupted setup continues. */

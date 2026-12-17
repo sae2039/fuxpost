@@ -3,6 +3,7 @@ import { Directory, File } from 'expo-file-system';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import type { MirrorPort } from '../ports';
+import { isOwnBackupFile } from '../../domain/backupName';
 import { FIXED_FOLDER_URI, pickSyncFolder } from './safAccess';
 
 const URI_NAME = 'fuxpost-public-mirror-uri';
@@ -66,7 +67,8 @@ export const expoPublicMirror: MirrorPort = {
   async clear() {
     const dir = await grantedFolder();
     try {
-      if (dir) filesOf(dir).forEach((f) => f.delete());
+      // Only files that can come from this app; other documents in the folder stay.
+      if (dir) filesOf(dir).filter((f) => isOwnBackupFile(f.name)).forEach((f) => f.delete());
     } finally {
       await SecureStore.deleteItemAsync(URI_NAME);
     }

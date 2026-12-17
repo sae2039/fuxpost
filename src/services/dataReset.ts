@@ -9,6 +9,14 @@ export const wipeEverything = async (deps: ServiceDeps, options: { keepFiles?: b
   for (const r of await deps.repo.listAllReminders()) await deps.notifications.cancel(r.notificationId);
   if (!options.keepFiles) for (const p of await deps.repo.listAllPages()) await deps.files.delete(p.imagePath);
   await deps.repo.wipeAll();
+  await clearDeviceKeys(deps);
+};
+
+/**
+ * Removes the keys and the account of this phone (not the database).
+ * @param deps Services.
+ */
+export const clearDeviceKeys = async (deps: ServiceDeps): Promise<void> => {
   // Without the key the empty phone can never overwrite the backup in Google Drive.
   await deps.backupKey.clear();
   await deps.aiKey.clear();
