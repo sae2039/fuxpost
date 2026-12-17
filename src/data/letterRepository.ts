@@ -21,7 +21,7 @@ export type SendWay = 'print' | 'pdf' | 'email';
 export type SentDraft = { id: string; letterId: string | null; way: SendWay; to: string; subject: string; body: string; sentAt: string; layout: LetterLayout; paper?: PaperFormat; sender?: SentSender };
 
 /** Sender data of a letter as it was when the letter was sent, so the archive can print it again unchanged. Missing in older entries. */
-export type SentSender = { profile: Profile; signaturePath: string | null; reference: string | null };
+type SentSender = { profile: Profile; signaturePath: string | null; reference: string | null };
 
 /** A letter in progress that is not sent yet; it survives leaving the editor and restarting the app. */
 export type WorkDraft = { id: string; letterId: string | null; content: DraftContent; layout: LetterLayout; source: DraftSource; updatedAt: string; paper?: PaperFormat; style?: DraftStyle };

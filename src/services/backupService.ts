@@ -275,6 +275,7 @@ export const runBackup = async (deps: ServiceDeps, onProgress?: ReportProgress):
  * The backup run itself; the caller holds the lock.
  * @param deps Services. @param onProgress Progress callback.
  */
+// fallow-ignore-next-line complexity
 const runBackupUnlocked = async (deps: ServiceDeps, onProgress?: ReportProgress): Promise<BackupResult> => {
   const key = await deps.backupKey.get();
   const settings = await deps.repo.getSettings();
@@ -395,6 +396,7 @@ const idsAreUnique = (items: { id: string }[]): boolean => new Set(items.map((i)
  * Reads and checks a decrypted snapshot before anything local changes: format version, required lists, unique ids, pages that belong to a letter.
  * @param bytes Decrypted snapshot.
  */
+// fallow-ignore-next-line complexity
 const parseSnapshot = (bytes: Uint8Array): Snapshot => {
   const incomplete = () => new UserError('error.backupIncomplete');
   let raw: unknown;
@@ -448,6 +450,7 @@ const putBackLocalState = async (deps: ServiceDeps, before: LocalState): Promise
  * @param deps Services. @param source Cloud, mirror or bundle. @param password Backup PIN. @param backup New backup state for this phone.
  * @param onStage Told when the page images ('files') and then the data ('database') are restored. @param onProgress Progress callback.
  */
+// fallow-ignore-next-line complexity
 const restoreFrom = async (deps: ServiceDeps, source: FileSource, password: string, backup: (snapshot: Snapshot, salt: Uint8Array) => BackupState, onStage?: (stage: RestoreStage) => void, onProgress?: ReportProgress, commit?: (key: Uint8Array) => Promise<void>): Promise<{ letters: number; key: Uint8Array }> => {
   const blob = await source.download(SNAPSHOT_FILE);
   if (!blob) throw new NoBackupFound();

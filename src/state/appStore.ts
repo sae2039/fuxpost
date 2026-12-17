@@ -22,13 +22,13 @@ import { resolveLanguage, type Language } from '../i18n/languages';
 import type { Tone } from '../domain/tone';
 
 /** A running backup, restore or export for the progress dialog. */
-export type ProgressState = { title: MessageKey; percent: number; page?: number; pages?: number; step?: BackupProgress['step'] };
+type ProgressState = { title: MessageKey; percent: number; page?: number; pages?: number; step?: BackupProgress['step'] };
 
 /** Type of the exported backup file when it is shared or saved. */
 const BACKUP_FILE_MIME = 'application/octet-stream';
 
 /** Result of an export: the saved file, an error text, or the user closed the folder dialog. */
-export type ExportOutcome = { path: string; name: string; folder: string | null } | { error: string } | { cancelled: true };
+type ExportOutcome = { path: string; name: string; folder: string | null } | { error: string } | { cancelled: true };
 
 /** The AI's revision of a letter: who runs it (a draft id) and the proposal waiting for "Übernehmen". */
 type ReviseState = { owner: string | null; result: { owner: string; body: string; tone?: Tone } | null };

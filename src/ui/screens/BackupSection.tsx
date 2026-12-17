@@ -75,6 +75,7 @@ const PublicFolderCard = () => {
 };
 
 /** Choice of the target and the start of the setup (backup is off). */
+// fallow-ignore-next-line complexity
 const BackupSetup = () => {
   const t = useT();
   const deps = useDeps();

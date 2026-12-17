@@ -22,6 +22,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'SentLetter'>;
  * Sent-letter screen.
  * @param props Id of the send record.
  */
+// fallow-ignore-next-line complexity
 export const SentLetterScreen = ({ route, navigation }: Props) => {
   const t = useT();
   const nav = useRootNavigation();

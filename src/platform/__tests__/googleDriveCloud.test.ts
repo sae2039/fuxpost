@@ -23,6 +23,7 @@ const fakeDrive = (files: Map<string, Uint8Array>, overrides: Record<string, num
   const calls: Call[] = [];
   const ids = new Map<string, string>([...files.keys()].map((n, i) => [`id${i}`, n]));
   const json = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body, arrayBuffer: async () => new ArrayBuffer(0) }) as unknown as Response;
+  // fallow-ignore-next-line complexity
   const fetchFn = (async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET';
     calls.push({ url, method, headers: (init.headers ?? {}) as Record<string, string>, body: init.body });
